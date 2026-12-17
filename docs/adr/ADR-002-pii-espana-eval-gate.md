@@ -26,7 +26,7 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 | `ES_DNI` | 8 dígitos + letra; mayúsculas o minúsculas; separador opcional `-` o espacio | letra = `TRWAGMYFPDXBNJZSQVHLCKE[n mod 23]` |
 | `ES_NIE` | `X/Y/Z` + 7 dígitos + letra; misma normalización | prefijo → `0/1/2`, luego módulo 23 |
 | `ES_IBAN` | `ES` + 22 dígitos; espacios en grupos de 4 o sin ellos; mayúsculas o minúsculas | ISO 13616: reordenar, letras → números, `mod 97 == 1` |
-| `ES_CIF` | letra de `ABCDEFGHJNPQRSUVW` + 7 dígitos + control | algoritmo AEAT: suma de pares + suma de dígitos de impares ×2 → `d = (10 − s mod 10) mod 10`. Control **solo letra** (`JABCDEFGHI[d]`) para `N, P, Q, R, S, W` y cuando los 2 primeros dígitos son `00`; **solo dígito** para `A, B, E, H`; **cualquiera de los dos** para el resto |
+| `ES_CIF` | letra de `ABCDEFGHJNPQRSUVW` + 7 dígitos + control | algoritmo AEAT: suma de pares + suma de dígitos de impares ×2 → `d = (10 − s mod 10) mod 10`. Control **solo letra** (`JABCDEFGHI[d]`) para `N, P, Q, R, S, W` y cuando los 2 primeros dígitos son `00` (esta regla prevalece sobre el tipo de organización); **solo dígito** para `A, B, E, H`; **cualquiera de los dos** para el resto |
 | `ES_PHONE` | 9 dígitos que empiezan por 6/7 (móvil) u 8/9 (fijo); separadores aceptados: espacio, `-`, `.` en grupos `3-3-3` o `3-2-2-2`; prefijo `+34`, `0034` o `(+34)` | sin checksum → `None`. Se excluyen los números corporativos `800/900/901/902/905` |
 | `EMAIL_ADDRESS` | reconocedor de Presidio | — |
 
