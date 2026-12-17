@@ -129,3 +129,21 @@ Origen: hallazgo del Orquestador al revisar T1a, con pre-revisión de Neon `high
   1. **Medición base en `calibration`, antes del cambio (2026-12-17):** PASS, P = R = F1 = 1,00 en las 6 entidades y 0 FP en *hard negatives* (38 textos).
   2. Implementación y nueva medición, de nuevo solo en `calibration`.
   3. `test` y el adversarial se miden una única vez en T5, sin reajustar las fronteras después.
+
+## Anexo Fase 2 · Medición única de `test` y del adversarial (T5, 2026-12-17)
+Medición hecha una sola vez por el Orquestador con el gate real (`scripts/eval_gate.py`). No hubo canary, porque no había clave, y el coste fue 0 €. Se midió tras T1c y **sin ningún ajuste posterior**.
+- **Gate determinista: PASS.** Sin errores de versionado ni de tarifas.
+- **`test`** (58 textos): P = R = F1 = 1,00 en las 6 entidades y 0 FP en *hard negatives*. Sigue siendo una cifra optimista, porque el dataset es sintético.
+- **Adversarial: 0 FP** en los 16 falsos amigos, que es la condición que bloquea.
+- **Recall informativo de las variantes fuera de la spec v1** (no bloquea, D1):
+
+| Entidad | Recall | Detectado | No detectado |
+|---|---|---|---|
+| DNI | 0,67 | guion, minúsculas | puntos (`48.213.976-L`) |
+| NIE | 0,00 | — | guiones (`Y-4829173-S`) |
+| IBAN | 0,50 | espacios | guiones |
+| CIF | 1,00 | minúsculas | — |
+| Teléfono | 0,50 | espacios con `+34` | `0034` con guiones |
+| Email | 1,00 | mayúsculas | — |
+
+- Las variantes no detectadas (DNI con puntos, NIE e IBAN con guiones, teléfono con guiones) quedan como candidatas a una ampliación de la spec. Esa ampliación exige ADR y calibración previa en `calibration`, y no se ajusta contra este conjunto.
