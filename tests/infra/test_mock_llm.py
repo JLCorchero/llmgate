@@ -148,3 +148,119 @@ def test_mock_llm_unknown_route_returns_404(mock_server: tuple[str, ModuleType])
     base_url, _ = mock_server
     status, _ = _request(base_url, "/unknown-endpoint")
     assert status == 404
+
+
+def _request_stream(base_url: str, payload: dict[str, Any]) -> tuple[int, str, str]:
+    """POST al chat con stream y devuelve (estado, Content-Type, cuerpo crudo)."""
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(  # noqa: S310
+        f"{base_url}/v1/chat/completions",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=5) as resp:  # noqa: S310
+        return resp.status, resp.headers.get("Content-Type", ""), resp.read().decode("utf-8")
+
+
+def _sse_data_events(base_url: str, payload: dict[str, Any]) -> list[str]:
+    """Valida el framing SSE (`data: <json>\\n\\n`) y devuelve los payloads en orden."""
+    status, ctype, raw = _request_stream(base_url, payload)
+    assert status == 200
+    assert ctype.startswith("text/event-stream")
+    assert raw.endswith("\n\n")
+    blocks = raw[: -len("\n\n")].split("\n\n")
+    for block in blocks:
+        assert block.startswith("data: ")
+        assert "\n" not in block
+    return [block[len("data: ") :] for block in blocks]
+
+
+def _chunks(events: list[str]) -> list[dict[str, Any]]:
+    """Devuelve los chunks JSON previos a [DONE]."""
+    assert events[-1] == "[DONE]"
+    return [json.loads(event) for event in events[:-1]]
+
+
+_STREAM_MESSAGES = [{"role": "user", "content": "hola"}]
+
+
+def test_mock_llm_stream_emits_ordered_openai_chunks(mock_server: tuple[str, ModuleType]) -> None:
+    base_url, _ = mock_server
+    events = _sse_data_events(
+        base_url, {"model": "mock-chat", "stream": True, "messages": _STREAM_MESSAGES}
+    )
+    chunks = _chunks(events)
+
+    assert all(chunk["object"] == "chat.completion.chunk" for chunk in chunks)
+    assert chunks[0]["choices"][0]["delta"].get("role") == "assistant"
+    assert "finish_reason" not in chunks[0]["choices"][0] or (
+        chunks[0]["choices"][0]["finish_reason"] is None
+    )
+    content_chunks = [c for c in chunks[1:-1] if c["choices"][0]["delta"].get("content")]
+    assert 1 <= len(content_chunks) <= 2
+    assert chunks[-1]["choices"][0]["finish_reason"] == "stop"
+    assert all(c["choices"][0]["finish_reason"] is None for c in chunks[:-1])
+    assert all(c.get("usage") is None for c in chunks)
+
+
+@pytest.mark.parametrize(
+    ("stream_options", "expect_usage"),
+    [
+        (None, False),
+        ({"include_usage": False}, False),
+        ({"include_usage": True}, True),
+    ],
+    ids=["sin_stream_options", "include_usage_false", "include_usage_true"],
+)
+def test_mock_llm_stream_usage_chunk_only_with_include_usage(
+    mock_server: tuple[str, ModuleType],
+    stream_options: dict[str, Any] | None,
+    expect_usage: bool,
+) -> None:
+    base_url, _ = mock_server
+    payload: dict[str, Any] = {"model": "mock-chat", "stream": True, "messages": _STREAM_MESSAGES}
+    if stream_options is not None:
+        payload["stream_options"] = stream_options
+    chunks = _chunks(_sse_data_events(base_url, payload))
+
+    usage_chunks = [c for c in chunks if c.get("usage") is not None]
+    if not expect_usage:
+        assert usage_chunks == []
+        assert chunks[-1]["choices"][0]["finish_reason"] == "stop"
+        return
+
+    assert len(usage_chunks) == 1
+    usage_chunk = chunks[-1]
+    assert usage_chunk is usage_chunks[0]
+    assert usage_chunk["choices"] == []
+    assert isinstance(usage_chunk["usage"]["prompt_tokens"], int)
+    assert isinstance(usage_chunk["usage"]["completion_tokens"], int)
+    assert isinstance(usage_chunk["usage"]["total_tokens"], int)
+    assert chunks[-2]["choices"][0]["finish_reason"] == "stop"
+
+
+def test_mock_llm_stream_records_request_in_requests(mock_server: tuple[str, ModuleType]) -> None:
+    base_url, _ = mock_server
+    _request(base_url, "/_reset", method="POST")
+    payload = {"model": "mock-chat", "stream": True, "messages": _STREAM_MESSAGES}
+    _sse_data_events(base_url, payload)
+
+    list_status, recorded = _request(base_url, "/_requests")
+    assert list_status == 200
+    assert recorded == [payload]
+
+
+def test_mock_llm_without_stream_keeps_json_response(mock_server: tuple[str, ModuleType]) -> None:
+    base_url, _ = mock_server
+    data = json.dumps({"model": "mock-chat", "messages": _STREAM_MESSAGES}).encode("utf-8")
+    req = urllib.request.Request(  # noqa: S310
+        f"{base_url}/v1/chat/completions",
+        data=data,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=5) as resp:  # noqa: S310
+        assert resp.headers.get("Content-Type", "").startswith("application/json")
+        body = json.loads(resp.read().decode("utf-8"))
+    assert body["object"] == "chat.completion"
