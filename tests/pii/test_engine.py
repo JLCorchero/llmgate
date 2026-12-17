@@ -415,3 +415,13 @@ def test_email_no_consulta_la_lista_de_sufijos_publicos(
     monkeypatch.setattr(tldextract.TLDExtract, "__call__", _prohibido)
     texto = f"Escribe a {EMAIL}."
     assert _tuplas(PiiEngine(policy).analyze(texto)) == [_span(texto, EMAIL, "EMAIL_ADDRESS")]
+
+
+# ---------------------------------------------------------------------------
+# Ronda 2 de auditoría (P1) · CIF con letra de control en minúscula
+# ---------------------------------------------------------------------------
+
+
+def test_audit_r2_cif_con_control_en_minuscula_se_detecta(motor: PiiEngine) -> None:
+    texto = "CIF p0012345e"
+    assert _tuplas(motor.analyze(texto)) == [_span(texto, "p0012345e", "ES_CIF")]

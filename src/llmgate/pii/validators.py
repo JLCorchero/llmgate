@@ -31,8 +31,8 @@ NIE_PATTERN = re.compile(r"([XYZxyz])([0-9]{7})[- ]?([A-Za-z])")
 # IBAN español: forma compacta (24 caracteres) o grupos de 4 separados por un espacio.
 IBAN_PATTERN = re.compile(r"ES[0-9]{22}|ES[0-9]{2}(?: [0-9]{4}){5}", re.IGNORECASE)
 
-# CIF: letra de organización, 7 dígitos y control (dígito o letra en mayúscula).
-CIF_PATTERN = re.compile(r"([A-Za-z])([0-9]{7})([0-9A-J])")
+# CIF: letra de organización, 7 dígitos y control (dígito o letra, en mayúscula o minúscula).
+CIF_PATTERN = re.compile(r"([A-Za-z])([0-9]{7})([0-9A-Ja-j])")
 
 # Prefijo internacional opcional, seguido de como mucho un espacio.
 PHONE_PREFIX_PATTERN = re.compile(r"^(?:\+34|0034|\(\+34\)) ?")
@@ -94,7 +94,7 @@ def is_valid_cif(value: str) -> bool:
         return False
     organization = match.group(1).upper()
     body = match.group(2)
-    control = match.group(3)
+    control = match.group(3).upper()
     if organization not in CIF_ORGANIZATIONS:
         return False
     digit = _cif_digit_control(body)

@@ -27,7 +27,7 @@ from llmgate.pii.engine import PiiPolicy
 DNI_REGEX = r"(?<!\w)[0-9]{8}[- ]?[A-Za-z](?!\w)"
 NIE_REGEX = r"(?<!\w)[XYZxyz][0-9]{7}[- ]?[A-Za-z](?!\w)"
 IBAN_REGEX = r"(?<!\w)ES(?:[0-9]{22}|[0-9]{2}(?: [0-9]{4}){5})(?!\w)"
-CIF_REGEX = r"(?<!\w)[A-Za-z][0-9]{7}[0-9A-J](?!\w)"
+CIF_REGEX = r"(?<!\w)[A-Za-z][0-9]{7}[0-9A-Ja-j](?!\w)"
 
 # Prefijo internacional: +34, 0034 o (+34), con un espacio opcional.
 PHONE_PREFIX_REGEX = r"(?:\+34|0034|\(\+34\)) ?"

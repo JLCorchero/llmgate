@@ -528,3 +528,33 @@ def test_ca1_7_digit_strings_of_other_length_are_rejected(digits: str) -> None:
     # Una cadena que empieza por 0034 contiene un prefijo internacional, no es "sin prefijo".
     assume(not digits.startswith("0034"))
     assert normalize_es_phone(digits) is None
+
+
+# ---------------------------------------------------------------------------
+# Ronda 2 de auditoría (P1) · CIF con letra de control en minúscula
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "P0012345e",  # control letra en minúscula (organización en mayúscula)
+        "p0012345e",  # todo en minúscula
+        "p0012345E",  # organización en minúscula con control en mayúscula
+        "b12345674",  # organización en minúscula con control dígito (tipo A/B)
+    ],
+)
+def test_audit_r2_cif_lowercase_forms_are_valid(value: str) -> None:
+    assert is_valid_cif(value) is True
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "p0012345a",  # letra en minúscula incorrecta (control esperado E)
+        "p0012345f",  # letra en minúscula de otro residuo
+        "b12345675",  # dígito en control incorrecto con organización en minúscula
+    ],
+)
+def test_audit_r2_cif_lowercase_wrong_control_is_rejected(value: str) -> None:
+    assert is_valid_cif(value) is False
