@@ -373,3 +373,45 @@ def test_regla_de_solapes_del_adr_entre_entidades_distintas() -> None:
 
     contiguo = DetectedSpan(start=9, end=15, entity="ES_PHONE", score=0.6)
     assert _resolve_overlaps([contiguo, empate_a]) == [empate_a, contiguo]
+
+
+# ---------------------------------------------------------------------------
+# Regresión: email sin lista de sufijos públicos (0 red) y con dominios reservados
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "email",
+    [
+        "usuario.8711@ejemplo.test",
+        "soporte@intranet.empresa.local",
+        "ana_b+avisos@servicio.internal",
+        "cliente.1234@example.es",
+    ],
+)
+def test_email_con_cualquier_dominio_con_punto_se_detecta(motor: PiiEngine, email: str) -> None:
+    texto = f"Escribe a {email}."
+    assert _tuplas(motor.analyze(texto)) == [_span(texto, email, "EMAIL_ADDRESS")]
+
+
+@pytest.mark.parametrize(
+    "texto",
+    ["Usuario root@localhost sin dominio.", "Síguenos en @llmgate_es.", "Ratio 3@ 5 en tabla."],
+)
+def test_cadenas_con_arroba_que_no_son_email_no_se_detectan(motor: PiiEngine, texto: str) -> None:
+    assert motor.analyze(texto) == []
+
+
+def test_email_no_consulta_la_lista_de_sufijos_publicos(
+    monkeypatch: pytest.MonkeyPatch, policy: PiiPolicy
+) -> None:
+    """tldextract descarga la Public Suffix List de internet: el motor no debe depender de ella."""
+    import tldextract
+
+    def _prohibido(*_args, **_kwargs):
+        raise AssertionError("el reconocedor de email no debe usar tldextract (red)")
+
+    monkeypatch.setattr(tldextract, "extract", _prohibido)
+    monkeypatch.setattr(tldextract.TLDExtract, "__call__", _prohibido)
+    texto = f"Escribe a {EMAIL}."
+    assert _tuplas(PiiEngine(policy).analyze(texto)) == [_span(texto, EMAIL, "EMAIL_ADDRESS")]

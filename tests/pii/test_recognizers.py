@@ -123,7 +123,7 @@ def test_telefono_corporativo_900_se_descarta(por_entidad: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Email (reconocedor de Presidio configurado para es)
+# Email (reconocedor propio por regex, sin red)
 # ---------------------------------------------------------------------------
 
 

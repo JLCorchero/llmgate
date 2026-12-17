@@ -17,7 +17,6 @@ from presidio_analyzer import (
     RecognizerRegistry,
 )
 from presidio_analyzer.nlp_engine import SpacyNlpEngine
-from presidio_analyzer.predefined_recognizers import EmailRecognizer
 from spacy.language import Language
 
 from llmgate.pii import validators
@@ -39,6 +38,13 @@ PHONE_NATIONAL_REGEXES = (
     r"[6-9][0-9]{2}([ .-])[0-9]{3}\1[0-9]{3}",
     r"[6-9][0-9]{2}([ .-])[0-9]{2}\1[0-9]{2}\1[0-9]{2}",
 )
+
+# Email sin consultar la Public Suffix List (tldextract la descarga de internet): basta un
+# dominio con al menos un punto y un TLD alfabético; en un filtro de privacidad prima el recall.
+EMAIL_REGEX = (
+    r"(?<![\w.+%-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])"
+)
+EMAIL_PATTERN_SCORE = 0.9
 
 # Score de los patrones con checksum: la validación lo fija a 1,0 o lo descarta.
 CHECKSUM_PATTERN_SCORE = 0.5
@@ -130,7 +136,11 @@ def build_recognizers(policy: PiiPolicy) -> list[EntityRecognizer]:
         _checksum_recognizer("ES_IBAN", IBAN_REGEX, validators.is_valid_es_iban, language),
         _checksum_recognizer("ES_CIF", CIF_REGEX, validators.is_valid_cif, language),
         _phone_recognizer(policy),
-        EmailRecognizer(supported_language=language),
+        PatternRecognizer(
+            supported_entity="EMAIL_ADDRESS",
+            supported_language=language,
+            patterns=[Pattern(name="email_pattern", regex=EMAIL_REGEX, score=EMAIL_PATTERN_SCORE)],
+        ),
     ]
 
 
