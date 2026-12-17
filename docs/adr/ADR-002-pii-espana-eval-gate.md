@@ -84,3 +84,8 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 ## Anexo T0 · Motor NLP (2026-12-17)
 - Sonda real: con `spacy.blank("es")` a secas, **el contexto tampoco sube el score**, porque el tokenizador en blanco deja los lemas vacíos y el `LemmaContextAwareEnhancer` de Presidio compara lemas.
 - **Solución verificada:** componente spaCy mínimo `lower_lemma` que fija `token.lemma_ = token.lower_`. Con él, un móvil sin prefijo pasa de 0,30 a 0,65 con `móvil` o `llamar` y se queda en 0,30 sin contexto (`Pedido 612345678 enviado`). Sigue sin descargar modelos. Se implementa en T3 con su test.
+
+## Anexo Fase 1 · Desvío del split (auditoría de cierre, 2026-12-17)
+- **Desvío:** `scripts/gen_pii_dataset.py` estratifica el split por `(dominio, hard_negative)`, no por tipo de entidad como pedía la Decisión A. Resultado: `ES_CIF` queda con 4 spans en `calibration` y 10 en `test` (justo el mínimo).
+- **Decisión del usuario:** no regenerar `evals/pii/` (ya se midió `test` una vez); se documenta el desvío. El soporte mínimo en `test` se cumple para las 6 entidades.
+- **Compensación en Fase 2:** antes de usar estas métricas como línea base del Eval Gate se añade un **conjunto adversarial manual pequeño** (CIF en minúsculas, DNI con puntos, IBAN con guiones, variantes que el generador no produce), con la misma regla de no ajustar contra `test`.

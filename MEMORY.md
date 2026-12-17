@@ -46,6 +46,7 @@
 - Fase 4 · Mini servidor MCP + cierre público
 
 ## Hallazgos abiertos
+- Auditoría Fase 1: **BLOQUEADO** (1 P0 guardrail con 6 caminos de fuga confirmados, P1 CIF minúsculas, P1 smoke sin `pii_blocked`, P1 split sin estratificar por entidad). Usuario: guardrail en **lista blanca** fail-closed; split → desvío documentado en ADR-002 + conjunto adversarial manual en Fase 2. Ronda 2 (scope lock) en curso.
 - T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). Política en la imagen vía `LLMGATE_PII_POLICY`; el proxy devuelve 4xx ante `PiiBlockedError` (smoke). Pendiente auditoría: deps transitivas de Presidio/spaCy sin lock en la imagen.
 - Carriles rápidos desde la última auditoría: 2 (`fix(pii)` email, `fix(pii)` partes de content). Auditoría por lotes a los ~5 o al cierre de Fase 1.
 - Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.
