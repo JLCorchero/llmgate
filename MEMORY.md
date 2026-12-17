@@ -6,7 +6,7 @@
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
 - **Fase 1 terminada y fusionada en `main`** (merge `8b0eca3`, 2026-12-17): T0–T6 + carriles rápidos + 3 rondas de auditoría (**APROBADO** en ronda 3; resumen en `docs/phases/fase-1/auditoria-fase-1.md`). Medición única en `test`: PASS con 1,0 (optimista, dataset sintético). Guardrail según `docs/phases/fase-1/contrato-guardrail-r3.md`. Siguiente: **preguntar al usuario antes de abrir la Fase 2**.
-- **Fase 2 abierta** (rama `fase-2-eval-gate`, 2026-12-17, con OK del usuario): borrador de plan `docs/phases/fase-2/plan.md` (T0–T8) + ADR-003 propuesto. En pre-revisión de Neon `high`. **Sin tickets abiertos** hasta aprobar el plan.
+- **Fase 2 abierta** (rama `fase-2-eval-gate`, 2026-12-17, con OK del usuario): borrador de plan `docs/phases/fase-2/plan.md` (T0–T8) + ADR-003 propuesto. Pre-revisión Neon `high`: APROBADO CON CONDICIONES (3 P0 · 6 P1 · 2 P2), `aplicable-directo` incorporados en plan v2 y ADR-003 v2. Pendientes D1 (adversarial) y D2 (línea base en push a main / dataset completo) del usuario. **Sin tickets abiertos.**
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
@@ -41,14 +41,14 @@
 - Gate: códigos 0/1/2 (PASS/FAIL/INCONCLUSIVE). NER de nombres fuera de v1.
 
 ## Fases
-- Fase 0 · diseño y esqueleto — **en curso**
-- Fase 1 · PII España (T0–T6) — tickets hechos, falta cierre
-- Fase 2 · Eval Gate en CI
+- Fase 0 · diseño y esqueleto — cerrada
+- Fase 1 · PII España — cerrada y fusionada
+- Fase 2 · Eval Gate en CI — **plan v2 en revisión**
 - Fase 3 · FinOps, fallback, Postgres, Phoenix y panel (re-evaluar módulo UI con Prompt A)
 - Fase 4 · Mini servidor MCP + cierre público
 
 ## Hallazgos abiertos
-- Aplazado a Fase 2 (de la auditoría): streaming en el smoke (mock sin SSE), `api_base`/`api_key`/`api_version`/`provider_specific_header` en el cuerpo, claves `litellm_*` del cliente en `metadata`, `requester_metadata` divergente, aviso de soporte 0 en `pii_eval`, campos muertos de `PiiPolicy`, NIE `X0000000`, auditar rechazos `unsupported`, conjunto adversarial manual.
+- Aplazado a Fase 2 (de la auditoría): streaming en el smoke (mock sin SSE), `api_base`/`api_key`/`api_version`/`provider_specific_header` en el cuerpo, claves `litellm_*` del cliente en `metadata` (**confirmado por Neon: LiteLLM no las limpia → T1a**), `requester_metadata` divergente, aviso de soporte 0 en `pii_eval`, campos muertos de `PiiPolicy`, NIE `X0000000`, auditar rechazos `unsupported`, conjunto adversarial manual.
 - T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). Política en la imagen vía `LLMGATE_PII_POLICY`; el proxy devuelve 4xx ante `PiiBlockedError` (smoke). Deps de la imagen fijadas en `docker/requirements-pii.txt` (regenerar desde `uv.lock`).
 - Carriles rápidos desde la última auditoría: 0 (la auditoría de cierre de Fase 1 cubrió todos).
 - Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.

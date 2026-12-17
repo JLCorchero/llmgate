@@ -1,6 +1,6 @@
 # SPEC — LLMGate (índice vivo)
 
-> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fase 0 (diseño)**.
+> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fase 2 (Eval Gate) — plan en revisión**; Fases 0 y 1 cerradas.
 
 ## 1. Objetivo
 Capa fina de LLMOps **sobre LiteLLM Proxy** (sin reimplementar el enrutado) para operar en producción FinRAG y CampaignPilot con **3 piezas medibles** + un cierre MCP acotado.
@@ -63,8 +63,8 @@ Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, p
 - `make smoke`: smoke real determinista a 0 € (compose con Postgres + `mock-llm` + LiteLLM, env temporal aleatorio, limpieza garantizada).
 
 ## 7. Documentos
-- `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md`
-- `docs/phases/fase-0/` (encargos e informe del Auditor) · `docs/phases/fase-1/plan.md` (borrador v2, T0–T6, pendiente de aprobación)
+- `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md` · `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md` (propuesto)
+- `docs/phases/fase-0/` (encargos e informe del Auditor) · `docs/phases/fase-1/` (plan, entregable, auditoría, contrato del guardrail r3) · `docs/phases/fase-2/plan.md` (borrador v2)
 
 ## 8. Fuera de alcance
 Caché semántica, Locust, Grafana, Kubernetes, Langfuse, Azure, Streamlit, NER de nombres propios en v1, proxy público desplegado.

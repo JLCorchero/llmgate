@@ -1,6 +1,6 @@
 # ADR-003 · Arquitectura hexagonal ligera para las Fases 2–4
 
-- **Estado:** Propuesto (pendiente de pre-revisión del Auditor y aceptación del usuario)
+- **Estado:** Propuesto v2 (incorpora la pre-revisión de Neon `high`, `docs/phases/fase-2/prerevision-neon-high.md`; pendiente de aceptación del usuario)
 - **Fecha:** 2026-12-17
 - **Origen:** decisión del usuario al cerrar la Fase 1 (registrada en `MEMORY.md`).
 
@@ -8,38 +8,74 @@
 La Fase 2 (Eval Gate), la Fase 3 (FinOps, PostgreSQL, Phoenix y panel) y la Fase 4 (MCP de solo lectura) añaden lógica de negocio con dependencias externas: un LLM de pago en CI, PostgreSQL y tres adaptadores de entrada (API FastAPI, export estático para Vercel y servidor MCP). Sin una frontera clara, las reglas que deben ser deterministas (veredicto, topes de coste, presupuestos) acabarían mezcladas con red y BD, y los tests de `make check` dejarían de ser a 0 € y sin red (invariante 1).
 
 ## Decisión
-Arquitectura Hexagonal ligera + DDD ligero + SOLID, **sin sobreingeniería** y **sin refactorizar la Fase 1** (`src/llmgate/pii/` se queda como está; el gate la consume como una dependencia más).
+Arquitectura Hexagonal ligera + DDD ligero + SOLID, **sin sobreingeniería** y **sin refactorizar la Fase 1**. `src/llmgate/pii/` se queda como está. El gate no la importa desde `application/`: la usa a través de un puerto `PiiScanner`, cuyo adaptador vive en `adapters/`.
 
 ### Capas y reglas de importación
 ```
-src/llmgate/<contexto>/
-  domain/        # entidades, value objects y reglas puras; solo stdlib + pydantic
-  application/   # casos de uso; orquestan dominio y puertos; sin red ni BD
+src/llmgate/gate/
+  domain/        # entidades, value objects y reglas puras
+  application/   # casos de uso; orquestan dominio y puertos
   ports.py       # typing.Protocol pequeños (1 responsabilidad cada uno)
-  adapters/      # implementaciones reales (HTTP, LiteLLM, PostgreSQL, ficheros)
+  adapters/      # implementaciones reales (HTTP, ficheros, git, llmgate.pii)
   fakes.py       # implementaciones en memoria para tests
-entrypoints: scripts/ (CLI), api/ (Fase 3), mcp/ (Fase 4)
+entrypoints: scripts/ (CLI); api/ (Fase 3); mcp/ (Fase 4)
 ```
-- `domain/` no importa nada de `application/`, `adapters/`, red (`urllib`, `httpx`, `litellm`), BD (`sqlalchemy`, `psycopg`) ni el sistema de ficheros. Un test de arquitectura (AST, sin dependencias nuevas) lo comprueba en `make check`.
-- `application/` solo depende de `domain/` y de `ports.py`.
-- Contextos previstos: `gate` (Fase 2), `finops` (Fase 3, reutiliza el patrón), y casos de uso de **lectura** compartidos (`readmodels`) que consumen por igual la API, el export estático y el MCP.
+- **Reglas por capa, comprobadas en `make check` con un test de arquitectura por AST sin dependencias nuevas.** Usa una **lista blanca** de módulos raíz y recorre todo el AST: imports locales, `__import__` e `importlib`.
+  - `domain/`: stdlib pura sin E/S (nada de `socket`, `subprocess`, `http`, `urllib`, `os`, `pathlib`, `importlib`…), `pydantic` y el propio `llmgate.gate.domain`.
+  - `application/`: lo mismo que `domain/` más `llmgate.gate.ports`.
+- **Contextos.** En la Fase 2 solo se crea `gate`. `finops/` y los casos de uso de lectura compartidos (`readmodels/`, para la API, el export estático y el MCP) **no se crean hasta la Fase 3**.
 
-### Puertos iniciales (Fase 2)
-- `LlmClient`: `complete(request) -> LlmOutcome`. `LlmOutcome` distingue **respuesta**, **rechazo del guardrail** (`pii_blocked` / `pii_unsupported_call_type`, que es resultado del caso) y **fallo de infraestructura** (red, 429, 5xx, 503 *fail-closed*, presupuesto agotado → `INCONCLUSIVE`). Adaptador real sobre la API OpenAI-compatible del proxy (stdlib `urllib`, sin dependencias nuevas) + `FakeLlmClient` con respuestas y fallos programables.
-- `PromptSource`: prompts de la rama del PR y de la base (para comprobar el versionado). Adaptador de ficheros + git; fake en memoria.
-- `BaselineStore`: métricas del último run verde de `main` (artefacto). Adaptador de ficheros; fake en memoria.
-- `Clock` solo si algún caso de uso lo necesita (caducidad de la línea base).
-- Fase 3 añadirá `ReadRepository` (PostgreSQL) con el mismo patrón.
+### Puertos (Fase 2)
+| Puerto | Métodos | Adaptador real | Fake |
+|---|---|---|---|
+| `LlmClient` | `complete(request) -> LlmOutcome` | API OpenAI-compatible del proxy (stdlib `urllib`) | respuestas y fallos programables |
+| `PromptSource` | `load_head()`, `load_base(ref)` | ficheros + lectura de un `base_sha` ya traído | snapshots en memoria |
+| `BaselineStore` | `load() -> Baseline \| None` | JSON descargado del artefacto de `main` | valor fijo |
+| `PiiScanner` | `find_pii(text) -> list[str]` (tipos) | `llmgate.pii.PiiEngine` | lista programable |
+
+Sin `Clock`: la caducidad de la línea base la resuelve GitHub (artefacto ausente → `None`).
+
+### Clasificación cerrada de `LlmOutcome`
+El veredicto solo es correcto si cada caso del transporte cae en una sola clase. Cada fila de esta tabla lleva su test en T4.
+
+| Situación (proxy LiteLLM 1.114.0) | Clase | Efecto |
+|---|---|---|
+| `200` con `choices[0].message`, `finish_reason` ∈ {`stop`, `tool_calls`} | `Response` | se puntúa |
+| `200` con `finish_reason == "length"` (truncado por `max_tokens`) | `Response` | se puntúa (normalmente `FAIL` del caso) |
+| `200` con `content` que no valida `output_schema` | `Response` | `FAIL` del caso |
+| `400` con código `pii_blocked` / `pii_unsupported_call_type` en el JSON | `GuardrailRejection` | resultado del caso (según sus aserciones) |
+| `400`/`404` sin código del guardrail (esquema o modelo inválidos en el prompt del PR) | `PromptContractError` | **`FAIL`** (lo ha roto el PR) |
+| `401`/`403` (clave ausente, caducada o sin permiso) | `InfraError(auth)` | `INCONCLUSIVE` |
+| `422` (`BudgetExceededError`: `budget_exceeded_status_code`) | `InfraError(budget)` | `INCONCLUSIVE` + corte del canary |
+| `429`, `5xx`, `503` *fail-closed* | `InfraError(provider)` | `INCONCLUSIVE` |
+| `200` con `{"error": …}`, `choices` vacío, `finish_reason == "error"` o cuerpo no JSON | `InfraError(upstream)` | `INCONCLUSIVE` |
+| Timeout o error de red | `InfraError(network)` | `INCONCLUSIVE`; **el `CostBreaker` mantiene la reserva del peor caso** |
+| Corte del `CostBreaker` o deriva de precio | `InfraError(budget)` | `INCONCLUSIVE` |
+
+`Response` lleva `content`, `finish_reason`, `usage` y `reported_cost_usd` (cabecera `x-litellm-response-cost`).
 
 ### Dominio puro (Fase 2)
-Veredicto tri-estado `PASS`/`FAIL`/`INCONCLUSIVE` con códigos 0/1/2, cortacircuitos de coste peor caso (precio × `max_tokens` por llamada, aborta **antes** de rebasar el tope), puntuación determinista de cada caso del canary, diff frente a la línea base con tolerancia y agregaciones del informe.
+- Veredicto tri-estado.
+- `CostBreaker` secuencial y fail-closed: cota de entrada conservadora `ceil(bytes_utf8 / 2)` + overhead × factor de seguridad, reconciliación con el coste real y aborto por deriva de precio.
+- `score_case`.
+- `compare_with_baseline` con tolerancia.
+- `check_versioning`, con todas sus ramas cerradas:
+  - cambiar `template`, `model` u `output_schema` sin subir versión → fallo;
+  - bajar la versión → fallo;
+  - prompt nuevo o eliminado → permitido;
+  - cambiar solo `canary_cases` u `owner` → no exige subir versión.
+- Agregaciones del informe.
+
+### Dependencias
+`jsonschema` (validación de `output_schema`) entra en el grupo de dependencias del gate o de desarrollo, **no** en el runtime del proxy: `docker/requirements-pii.txt` no cambia.
 
 ## Alternativas descartadas
-- **Sin capas (scripts procedurales):** más rápido al principio, pero mezcla red y reglas y obliga a tests con proxy real o mocks frágiles.
+- **Sin capas (scripts procedurales):** mezcla red y reglas, y obliga a tests con el proxy real o a mocks frágiles.
 - **Hexagonal completa con contenedor de inyección, buses o eventos:** sobreingeniería para 3 adaptadores de entrada y un único equipo.
 - **Refactorizar la Fase 1 al mismo patrón:** fuera de alcance por decisión del usuario; el guardrail ya está auditado.
+- **Lista negra de imports en el test de arquitectura:** deja pasar módulos inesperados.
 
 ## Consecuencias
 - (+) El veredicto y los topes de coste se prueban a 0 € con fakes; los adaptadores se prueban en el smoke y en CI.
-- (+) La API, el export y el MCP comparten casos de uso de lectura: una sola implementación de cada consulta.
+- (+) La API, el export y el MCP compartirán casos de uso de lectura (Fase 3).
 - (−) Más ficheros por contexto y una regla de importación que mantener (cubierta por el test de arquitectura).
