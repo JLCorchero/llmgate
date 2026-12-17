@@ -345,3 +345,31 @@ def test_entidades_ajenas_a_la_politica_no_se_detectan(motor: PiiEngine) -> None
     # URL, fecha e IP los detectarían reconocedores predefinidos de Presidio, no los nuestros.
     texto = "Visita https://example.com el 12/03/2025 desde 192.168.1.10."
     assert motor.analyze(texto) == []
+
+
+def test_solape_con_contexto_gana_el_telefono_con_prefijo_completo(motor: PiiEngine) -> None:
+    # Con contexto pasan el umbral dos candidatos solapados: el número con prefijo (mayor
+    # score) y el número nacional interior. Debe ganar el de mayor score, que lo cubre entero.
+    texto = "móvil +34 612 345 678"
+    assert _tuplas(motor.analyze(texto)) == [("ES_PHONE", texto.index("+34"), len(texto))]
+
+
+def test_regla_de_solapes_del_adr_entre_entidades_distintas() -> None:
+    # Presidio ya deduplica solapes de una misma entidad; entre entidades distintas decide
+    # nuestra regla (-score, -longitud, inicio, fin, entidad) de ADR-002.
+    from llmgate.pii.engine import _resolve_overlaps
+
+    alto = DetectedSpan(start=0, end=9, entity="ES_PHONE", score=0.95)
+    bajo_largo = DetectedSpan(start=0, end=12, entity="ES_CIF", score=0.6)
+    assert _resolve_overlaps([bajo_largo, alto]) == [alto]
+
+    largo = DetectedSpan(start=0, end=12, entity="ES_CIF", score=1.0)
+    corto = DetectedSpan(start=3, end=9, entity="ES_PHONE", score=1.0)
+    assert _resolve_overlaps([corto, largo]) == [largo]
+
+    empate_a = DetectedSpan(start=0, end=9, entity="ES_DNI", score=1.0)
+    empate_b = DetectedSpan(start=0, end=9, entity="ES_NIE", score=1.0)
+    assert _resolve_overlaps([empate_b, empate_a]) == [empate_a]
+
+    contiguo = DetectedSpan(start=9, end=15, entity="ES_PHONE", score=0.6)
+    assert _resolve_overlaps([contiguo, empate_a]) == [empate_a, contiguo]

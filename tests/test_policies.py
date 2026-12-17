@@ -84,3 +84,10 @@ def test_canary_caps_match_user_decision(gate: dict) -> None:
 def test_exit_codes_are_distinct_and_pass_is_zero(gate: dict) -> None:
     codes = gate["exit_codes"]
     assert codes == {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2}
+
+
+def test_phone_excluded_prefixes_match_the_validator(pii: dict) -> None:
+    """Contrato política ↔ código: el validador aplica exactamente los prefijos de la política."""
+    from llmgate.pii.validators import PHONE_CORPORATE_PREFIXES
+
+    assert tuple(pii["phone"]["excluded_prefixes"]) == PHONE_CORPORATE_PREFIXES
