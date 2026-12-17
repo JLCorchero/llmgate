@@ -1,0 +1,55 @@
+# LLMGate — comandos del proyecto (sin red ni gasto en `check`).
+SHELL := /usr/bin/env bash
+.SHELLFLAGS := -euo pipefail -c
+.DEFAULT_GOAL := help
+
+HAS_PY  := $(wildcard pyproject.toml)
+HAS_WEB := $(wildcard web/package.json)
+HAS_COMPOSE := $(wildcard docker-compose.yml)
+
+.PHONY: help check smoke structure lint format-check test web-check
+
+help: ## Muestra los comandos disponibles
+	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
+
+check: structure lint format-check test web-check ## Lint + formato + tests + estructura (sin red, 0 €)
+	@echo "make check: OK"
+
+structure: ## Comprobaciones de esqueleto e higiene de secretos
+	@scripts/check_skeleton.sh
+
+lint: ## ruff check (desde Fase 1)
+ifneq ($(HAS_PY),)
+	uv run ruff check .
+else
+	@echo "lint: sin pyproject.toml (Fase 0), se omite"
+endif
+
+format-check: ## ruff format --check (desde Fase 1)
+ifneq ($(HAS_PY),)
+	uv run ruff format --check .
+else
+	@echo "format-check: sin pyproject.toml (Fase 0), se omite"
+endif
+
+test: ## pytest (desde Fase 1)
+ifneq ($(HAS_PY),)
+	uv run pytest -q
+else
+	@echo "test: sin pyproject.toml (Fase 0), se omite"
+endif
+
+web-check: ## lint + build del panel (desde Fase 3)
+ifneq ($(HAS_WEB),)
+	cd web && npm run lint && npm run build
+else
+	@echo "web-check: sin web/ (antes de Fase 3), se omite"
+endif
+
+smoke: structure ## Smoke real determinista (lo ejecuta el Orquestador)
+ifneq ($(HAS_COMPOSE),)
+	docker compose config --quiet
+	@echo "smoke: docker compose config OK (el smoke de extremo a extremo llega en T4)"
+else
+	@echo "smoke: Fase 0, solo esqueleto (sin docker-compose.yml todavía)"
+endif
