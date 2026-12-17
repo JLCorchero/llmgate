@@ -286,6 +286,7 @@ REPORT_FIELDS = {
     "cost_worst_case_usd",
     "reasons",
     "adversarial",
+    "pii_metrics",
 }
 
 

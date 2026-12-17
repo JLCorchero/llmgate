@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
 import pytest
 
+from llmgate.gate.adapters.render import MARKER
 from llmgate.gate.application.run_gate import GateDeps
 from llmgate.gate.domain.canary import CanaryCase, CanarySuite, JsonSchemaAssertion
 from llmgate.gate.domain.outcome import Response
@@ -196,3 +198,139 @@ def test_cli_never_leaks_canary_key_in_out_or_stdout(
     assert canary_token not in captured.out
     assert canary_token not in captured.err
     assert canary_token not in out_file.read_text(encoding="utf-8")
+
+
+CANARY_KEY = "sk-virtual-canary-999"
+
+
+def _deps_false_friend() -> GateDeps:
+    base = _make_deps(passed_pii=True, llm_client=None)
+    return dataclasses.replace(
+        base,
+        pii_evaluator=FakePiiEvaluator(
+            split_results={"test": PiiEvalResult(True, [], {"f1.global": 1.0})},
+            adversarial_result=AdversarialResult(1, {}),
+        ),
+    )
+
+
+def _deps_without_key() -> GateDeps:
+    return _make_deps(llm_client=None)
+
+
+class _CorruptBaselineStore:
+    def load(self) -> None:
+        raise ValueError("línea base corrupta")
+
+
+def _deps_corrupt_baseline() -> GateDeps:
+    base = _make_deps(llm_client=FakeLlmClient([]))
+    return dataclasses.replace(base, baseline_store=_CorruptBaselineStore())
+
+
+def _deps_canary_pass() -> GateDeps:
+    return _make_deps(
+        passed_pii=True,
+        llm_client=FakeLlmClient(
+            [Response(content=json.dumps({"ok": True}), finish_reason="stop")]
+        ),
+    )
+
+
+@pytest.mark.parametrize(
+    "build",
+    [_deps_false_friend, _deps_without_key, _deps_corrupt_baseline, _deps_canary_pass],
+)
+def test_pii_metrics_are_reported_on_every_evaluated_path(tmp_path: Path, build: object) -> None:
+    out_file = tmp_path / "report.json"
+
+    eval_gate.main(["--base-ref", "main", "--out", str(out_file)], deps=build())  # type: ignore[operator]
+
+    data = json.loads(out_file.read_text(encoding="utf-8"))
+    assert data["pii_metrics"] == {"f1.global": 1.0}
+
+
+def test_cli_writes_comment_and_html_with_marker_and_never_the_key(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("LLMGATE_CANARY_KEY", CANARY_KEY)
+    comment = tmp_path / "comment.md"
+    html_file = tmp_path / "report.html"
+    out_file = tmp_path / "report.json"
+    deps = _make_deps(
+        passed_pii=True,
+        llm_client=FakeLlmClient(
+            [Response(content=json.dumps({"ok": True}), finish_reason="stop")]
+        ),
+    )
+
+    code = eval_gate.main(
+        [
+            "--base-ref",
+            "main",
+            "--out",
+            str(out_file),
+            "--comment-md",
+            str(comment),
+            "--html",
+            str(html_file),
+        ],
+        deps=deps,
+    )
+
+    assert code == 0
+    assert comment.is_file()
+    assert html_file.is_file()
+    md_text = comment.read_text(encoding="utf-8")
+    html_text = html_file.read_text(encoding="utf-8")
+    assert md_text.startswith(MARKER)
+    assert html_text.startswith("<!DOCTYPE html>")
+    captured = capsys.readouterr()
+    for text in (
+        md_text,
+        html_text,
+        out_file.read_text(encoding="utf-8"),
+        captured.out,
+        captured.err,
+    ):
+        assert CANARY_KEY not in text
+
+
+@pytest.mark.parametrize(
+    ("passed_pii", "has_client", "expected_code"),
+    [(False, True, 1), (True, False, 2)],
+)
+def test_cli_writes_comment_and_html_also_on_fail_and_inconclusive(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    passed_pii: bool,
+    has_client: bool,
+    expected_code: int,
+) -> None:
+    monkeypatch.delenv("LLMGATE_CANARY_KEY", raising=False)
+    comment = tmp_path / "comment.md"
+    html_file = tmp_path / "report.html"
+    deps = _make_deps(
+        passed_pii=passed_pii,
+        llm_client=FakeLlmClient([]) if has_client else None,
+    )
+
+    code = eval_gate.main(
+        [
+            "--base-ref",
+            "main",
+            "--out",
+            str(tmp_path / "report.json"),
+            "--comment-md",
+            str(comment),
+            "--html",
+            str(html_file),
+        ],
+        deps=deps,
+    )
+
+    assert code == expected_code
+    assert comment.is_file()
+    assert html_file.is_file()
+    assert comment.read_text(encoding="utf-8").startswith(MARKER)
+    assert html_file.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
