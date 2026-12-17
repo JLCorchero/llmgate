@@ -32,6 +32,7 @@
 - Canary: tope total de 12 casos por PR.
 
 ## Decisiones de diseño (ADR-001/002 aceptados)
+- **Fases 2–4 (usuario, 2026-12-17):** Arquitectura Hexagonal ligera + DDD ligero + SOLID sin sobreingeniería y **sin refactorizar Fase 1**: dominio puro sin red ni BD (cortacircuitos de coste, veredicto PASS/FAIL/INCONCLUSIVE, agregaciones, reglas de presupuesto); puertos pequeños con `typing.Protocol` (cliente LLM del Eval Gate, repositorio de lectura de PostgreSQL) con adaptador real + fake en memoria; casos de uso de lectura compartidos por API FastAPI, export estático (Vercel) y servidor MCP. Se incorpora al plan de Fase 2 (con pre-revisión de Neon `high`).
 - Guardrail propio en proceso con `spacy.blank("es")` e imagen derivada `docker/litellm.Dockerfile`.
 - Dos bases en una instancia PostgreSQL: `litellm` (Prisma) y `llmgate` (Alembic); `budgets` guarda `key_alias`, nunca la clave.
 - Presupuesto aplicado por LiteLLM (`max_budget` + `fail_closed_budget_enforcement`); en CI, además, cortacircuitos propio.
