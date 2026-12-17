@@ -3,7 +3,7 @@ name = "llmgate"
 version = "0.1.0"
 description = "Capa fina de LLMOps sobre LiteLLM Proxy: PII España, Eval Gate y FinOps"
 readme = "README.md"
-requires-python = ">=3.12,<3.13"
+requires-python = ">=3.12,<3.14"
 dependencies = [
     "presidio-analyzer==2.2.366",
     "spacy==3.8.21",

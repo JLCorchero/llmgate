@@ -51,7 +51,14 @@ AuditSink = Callable[[AuditEvent], None]
 
 def json_logger_sink(logger: logging.Logger | None = None) -> AuditSink:
     """Devuelve un sink que registra cada evento como una línea JSON."""
-    target_logger = logger or logging.getLogger("llmgate.pii.audit")
+    if logger is None:
+        target_logger = logging.getLogger("llmgate.pii.audit")
+        if target_logger.level == logging.NOTSET:
+            target_logger.setLevel(logging.INFO)
+        if not any(isinstance(h, logging.StreamHandler) for h in target_logger.handlers):
+            target_logger.addHandler(logging.StreamHandler())
+    else:
+        target_logger = logger
 
     def _sink(event: AuditEvent) -> None:
         target_logger.info(event.to_json())

@@ -101,3 +101,16 @@ def test_json_logger_sink_writes_json_without_raw_pii(
     assert parsed["counts"] == {"ES_DNI": 1}
     assert parsed["value_hashes"] == [dni_hash]
     assert RAW_DNI not in caplog.text
+
+
+def test_default_sink_emits_info_to_stream_even_if_root_is_silent() -> None:
+    """LiteLLM deja el root en WARNING sin handlers: el logger de auditoría debe tener su
+    propio StreamHandler a INFO (sin duplicarlo) para que los eventos lleguen a los logs."""
+    audit_logger = logging.getLogger("llmgate.pii.audit")
+
+    json_logger_sink()
+    json_logger_sink()
+
+    stream_handlers = [h for h in audit_logger.handlers if isinstance(h, logging.StreamHandler)]
+    assert len(stream_handlers) == 1
+    assert audit_logger.isEnabledFor(logging.INFO)

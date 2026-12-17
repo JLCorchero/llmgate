@@ -2,6 +2,7 @@
 
 import copy
 import json
+import os
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +25,7 @@ BLOCK_ERROR_CODE = "pii_blocked"
 UNSUPPORTED_ERROR_CODE = "pii_unsupported_call_type"
 # Partes de `content` que se dejan pasar sin analizar porque no contienen texto.
 ALLOWED_NON_TEXT_PARTS = frozenset({"image_url"})
+POLICY_ENV_VAR = "LLMGATE_PII_POLICY"
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[3] / "policies" / "pii.yaml"
 
 
@@ -192,7 +194,8 @@ class LLMGatePiiGuardrail(CustomGuardrail):
             raise MissingSaltError("La sal de auditoría PII no puede estar vacía.")
         else:
             self._salt = salt
-        self._engine = engine or PiiEngine(load_policy(policy_path or DEFAULT_POLICY_PATH))
+        resolved_policy_path = policy_path or os.environ.get(POLICY_ENV_VAR) or DEFAULT_POLICY_PATH
+        self._engine = engine or PiiEngine(load_policy(resolved_policy_path))
         self._sink = sink or json_logger_sink()
 
     async def async_pre_call_hook(
