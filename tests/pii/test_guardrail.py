@@ -1,0 +1,460 @@
+"""Tests del guardrail LiteLLM y núcleo puro de enmascaramiento (ADR-002, CA5.1-CA5.4).
+
+Fase 1 · T5 · ETAPA 1 · ROJO: los stubs de `guardrail.py` devuelven neutros.
+"""
+
+import asyncio
+import copy
+import json
+import logging
+from pathlib import Path
+from typing import Any, Literal
+
+import pytest
+from litellm.integrations.custom_guardrail import CustomGuardrail
+
+from llmgate.pii.audit import SALT_ENV_VAR, AuditEvent, MissingSaltError, hash_value
+from llmgate.pii.engine import EntityPolicy, PiiEngine, PiiPolicy, load_policy
+from llmgate.pii.guardrail import (
+    BLOCK_ERROR_CODE,
+    SUPPORTED_CALL_TYPES,
+    UNSUPPORTED_ERROR_CODE,
+    LLMGatePiiGuardrail,
+    PiiBlockedError,
+    redact_request,
+)
+
+ROOT = Path(__file__).resolve().parents[2]
+POLICY_PATH = ROOT / "policies" / "pii.yaml"
+
+TEST_SALT = "unit-test-salt-value"
+DNI = "12345678Z"
+IBAN = "ES9121000418450200051332"
+EMAIL = "cliente.1234@example.com"
+PHONE = "+34 612 345 678"
+
+
+def _with_entity_action(
+    policy: PiiPolicy,
+    entity: str,
+    action: Literal["mask", "block"],
+) -> PiiPolicy:
+    """Copia la política cambiando solo la acción de una entidad."""
+    entities = {
+        **policy.entities,
+        entity: EntityPolicy(action=action, score_threshold=0.5, placeholder=f"<{entity}>"),
+    }
+    return policy.model_copy(update={"entities": entities})
+
+
+@pytest.fixture(scope="module")
+def policy() -> PiiPolicy:
+    return load_policy(POLICY_PATH)
+
+
+@pytest.fixture(scope="module")
+def engine(policy: PiiPolicy) -> PiiEngine:
+    """Motor único del módulo para evitar reconstruir Presidio en cada test."""
+    return PiiEngine(policy)
+
+
+@pytest.fixture(scope="module")
+def block_iban_engine(policy: PiiPolicy) -> PiiEngine:
+    """Motor con `ES_IBAN` configurado en modo `block`."""
+    return PiiEngine(_with_entity_action(policy, "ES_IBAN", "block"))
+
+
+# ---------------------------------------------------------------------------
+# CA5.1 · Cobertura de enmascaramiento (mask)
+# ---------------------------------------------------------------------------
+
+
+def test_redact_request_masks_message_content_str_and_preserves_input(
+    engine: PiiEngine,
+) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "temperature": 0.0,
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+    }
+    original = copy.deepcopy(request)
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
+    assert outcome.data["model"] == "gpt-4o-mini"
+    assert outcome.data["temperature"] == 0.0
+    assert request == original
+    assert outcome.event is not None
+    assert outcome.event.action == "mask"
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_redact_request_masks_multimodal_text_parts_and_keeps_image_url(
+    engine: PiiEngine,
+) -> None:
+    image_part = {"type": "image_url", "image_url": {"url": "https://example.invalid/doc.png"}}
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": f"Llama al {PHONE}"},
+                    image_part,
+                ],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "acompletion", engine, TEST_SALT)
+    parts = outcome.data["messages"][0]["content"]
+
+    assert parts[0] == {"type": "text", "text": "Llama al <ES_PHONE>"}
+    assert parts[1] == image_part
+
+
+def test_redact_request_masks_tool_calls_arguments_as_valid_json(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "lookup_client",
+                            "arguments": json.dumps({"dni": DNI, "email": EMAIL}),
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+    raw_args = outcome.data["messages"][0]["tool_calls"][0]["function"]["arguments"]
+    parsed_args = json.loads(raw_args)
+
+    assert outcome.data["messages"][0]["content"] is None
+    assert parsed_args == {"dni": "<ES_DNI>", "email": "<EMAIL_ADDRESS>"}
+
+
+def test_redact_request_masks_tool_role_message_content(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "tool", "tool_call_id": "call_1", "content": f"Email: {EMAIL}"}],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["messages"][0]["content"] == "Email: <EMAIL_ADDRESS>"
+
+
+@pytest.mark.parametrize(
+    ("raw_input", "expected_input"),
+    [
+        (f"Titular {DNI}", "Titular <ES_DNI>"),
+        ([f"DNI {DNI}", f"Correo {EMAIL}"], ["DNI <ES_DNI>", "Correo <EMAIL_ADDRESS>"]),
+    ],
+    ids=["str_input", "list_str_input"],
+)
+def test_redact_request_masks_embeddings_input(
+    engine: PiiEngine,
+    raw_input: str | list[str],
+    expected_input: str | list[str],
+) -> None:
+    request = {"model": "text-embedding-3-small", "input": raw_input}
+
+    outcome = redact_request(request, "embedding", engine, TEST_SALT)
+
+    assert outcome.data["input"] == expected_input
+    assert outcome.event is not None
+
+
+def test_redact_request_preserves_response_format_tools_and_tool_choice(
+    engine: PiiEngine,
+) -> None:
+    response_format = {
+        "type": "json_schema",
+        "json_schema": {"name": "out", "schema": {"type": "object"}},
+    }
+    tools = [
+        {
+            "type": "function",
+            "function": {"name": "get_account", "parameters": {"type": "object"}},
+        }
+    ]
+    tool_choice = {"type": "function", "function": {"name": "get_account"}}
+    request: dict[str, Any] = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+        "response_format": response_format,
+        "tools": tools,
+        "tool_choice": tool_choice,
+        "extra_flag": True,
+    }
+
+    outcome = redact_request(request, "acompletion", engine, TEST_SALT)
+
+    assert outcome.data["response_format"] == response_format
+    assert outcome.data["tools"] == tools
+    assert outcome.data["tool_choice"] == tool_choice
+    assert outcome.data["extra_flag"] is True
+
+
+def test_redact_request_without_pii_returns_no_event(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": "Consulta general sin datos personales."}],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+def test_redact_request_with_none_content_does_not_fail(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "assistant", "content": None}],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+# ---------------------------------------------------------------------------
+# CA5.2 · Block y tipos de llamada no soportados
+# ---------------------------------------------------------------------------
+
+
+def test_redact_request_blocks_iban_without_leaking_value(
+    block_iban_engine: PiiEngine,
+) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"Cuenta: {IBAN}"}],
+    }
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", block_iban_engine, TEST_SALT)
+
+    err = exc_info.value
+    assert err.code == BLOCK_ERROR_CODE
+    assert err.status_code == 400
+    assert err.entities == ("ES_IBAN",)
+    assert IBAN not in str(err)
+    assert IBAN not in repr(err)
+    assert all(IBAN not in str(arg) for arg in err.args)
+
+
+def test_redact_request_block_prevails_over_mask_across_messages(
+    block_iban_engine: PiiEngine,
+) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {"role": "user", "content": f"DNI: {DNI}"},
+            {"role": "user", "content": f"IBAN: {IBAN}"},
+        ],
+    }
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "acompletion", block_iban_engine, TEST_SALT)
+
+    assert exc_info.value.code == BLOCK_ERROR_CODE
+    assert exc_info.value.status_code == 400
+    assert "ES_IBAN" in exc_info.value.entities
+
+
+@pytest.mark.parametrize(
+    "call_type",
+    ["image_generation", "aresponses", "anthropic_messages", "text_completion", "atext_completion"],
+)
+def test_redact_request_rejects_unsupported_call_type(
+    engine: PiiEngine,
+    call_type: str,
+) -> None:
+    assert call_type not in SUPPORTED_CALL_TYPES
+    request = {"model": "gpt-4o-mini", "input": "Texto sin PII"}
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, call_type, engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert exc_info.value.status_code == 400
+
+
+@pytest.mark.parametrize("call_type", ["embedding", "aembedding"])
+def test_redact_request_rejects_non_string_embedding_input(
+    engine: PiiEngine,
+    call_type: str,
+) -> None:
+    request = {"model": "text-embedding-3-small", "input": [101, 202, 303]}
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, call_type, engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert exc_info.value.status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# CA5.3 · Auditoría en redact_request y sal obligatoria en el guardrail
+# ---------------------------------------------------------------------------
+
+
+def test_redact_request_audit_event_records_counts_and_ordered_hashes(
+    engine: PiiEngine,
+) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"DNI {DNI} y correo {EMAIL}"}],
+    }
+
+    outcome = redact_request(request, "acompletion", engine, TEST_SALT)
+
+    assert outcome.event is not None
+    assert outcome.event.call_type == "acompletion"
+    assert outcome.event.action == "mask"
+    assert outcome.event.counts == {"ES_DNI": 1, "EMAIL_ADDRESS": 1}
+    assert outcome.event.value_hashes == (
+        hash_value(DNI, TEST_SALT),
+        hash_value(EMAIL, TEST_SALT),
+    )
+
+
+def test_guardrail_requires_salt_on_init(
+    engine: PiiEngine,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv(SALT_ENV_VAR, raising=False)
+    with pytest.raises(MissingSaltError):
+        LLMGatePiiGuardrail(engine=engine, sink=lambda _event: None, salt=None)
+
+    with pytest.raises(MissingSaltError):
+        LLMGatePiiGuardrail(engine=engine, sink=lambda _event: None, salt="")
+
+
+# ---------------------------------------------------------------------------
+# CA5.4 · Adaptador LLMGatePiiGuardrail
+# ---------------------------------------------------------------------------
+
+
+def test_guardrail_defaults_and_inheritance(engine: PiiEngine) -> None:
+    events: list[AuditEvent] = []
+    guardrail = LLMGatePiiGuardrail(engine=engine, sink=events.append, salt=TEST_SALT)
+
+    assert isinstance(guardrail, CustomGuardrail)
+    assert guardrail.default_on is True
+    assert guardrail.event_hook == "pre_call"
+
+
+def test_guardrail_async_pre_call_hook_masks_and_emits_one_event(
+    engine: PiiEngine,
+) -> None:
+    events: list[AuditEvent] = []
+    guardrail = LLMGatePiiGuardrail(engine=engine, sink=events.append, salt=TEST_SALT)
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+    }
+
+    result = asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
+
+    assert result["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
+    assert len(events) == 1
+    assert events[0].action == "mask"
+    assert events[0].counts == {"ES_DNI": 1}
+
+
+def test_guardrail_async_pre_call_hook_audits_before_blocking(
+    block_iban_engine: PiiEngine,
+) -> None:
+    events: list[AuditEvent] = []
+    guardrail = LLMGatePiiGuardrail(
+        engine=block_iban_engine,
+        sink=events.append,
+        salt=TEST_SALT,
+    )
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"IBAN {IBAN}"}],
+    }
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
+
+    assert exc_info.value.code == BLOCK_ERROR_CODE
+    assert len(events) == 1
+    assert events[0].action == "block"
+    assert events[0].counts == {"ES_IBAN": 1}
+    assert events[0].value_hashes == (hash_value(IBAN, TEST_SALT),)
+
+
+def test_guardrail_async_pre_call_hook_without_pii_emits_zero_events(
+    engine: PiiEngine,
+) -> None:
+    events: list[AuditEvent] = []
+    guardrail = LLMGatePiiGuardrail(engine=engine, sink=events.append, salt=TEST_SALT)
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": "Pregunta sin PII."}],
+    }
+
+    result = asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
+
+    assert result == request
+    assert events == []
+
+
+def test_guardrail_never_logs_original_pii(
+    engine: PiiEngine,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    guardrail = LLMGatePiiGuardrail(engine=engine, salt=TEST_SALT)
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+    }
+
+    with caplog.at_level(logging.DEBUG):
+        result = asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
+
+    assert result["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
+    assert DNI not in caplog.text
+    # Sin sink inyectado, el evento va al logger JSON de auditoría.
+    audit_records = [r for r in caplog.records if r.name == "llmgate.pii.audit"]
+    assert len(audit_records) == 1
+    assert json.loads(audit_records[0].getMessage())["counts"] == {"ES_DNI": 1}
+
+
+def test_redact_request_masks_every_message_not_only_the_last(engine: PiiEngine) -> None:
+    """El historial completo sale hacia el proveedor: system, user y assistant previos."""
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {"role": "system", "content": f"Cliente con DNI {DNI}."},
+            {"role": "user", "content": f"Mi correo es {EMAIL}"},
+            {"role": "assistant", "content": f"Anotado {EMAIL}."},
+            {"role": "user", "content": "Gracias."},
+        ],
+    }
+
+    outcome = redact_request(request, "acompletion", engine, TEST_SALT)
+
+    assert [m["content"] for m in outcome.data["messages"]] == [
+        "Cliente con DNI <ES_DNI>.",
+        "Mi correo es <EMAIL_ADDRESS>",
+        "Anotado <EMAIL_ADDRESS>.",
+        "Gracias.",
+    ]
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1, "EMAIL_ADDRESS": 2}
