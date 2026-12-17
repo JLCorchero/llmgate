@@ -1,8 +1,12 @@
 """Auditoría de eventos PII con hash salado obligatorio (ADR-002, Decisión A)."""
 
+import hashlib
+import hmac
+import json
 import logging
+import os
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import Literal
 
 SALT_ENV_VAR = "PII_HASH_SALT"
@@ -14,14 +18,18 @@ class MissingSaltError(RuntimeError):
 
 def load_salt(environ: Mapping[str, str] | None = None) -> str:
     """Carga la sal desde el entorno; falla si está ausente, vacía o solo con espacios."""
-    _ = environ
-    return ""
+    source = os.environ if environ is None else environ
+    salt = source.get(SALT_ENV_VAR, "")
+    if not salt or not salt.strip():
+        raise MissingSaltError(
+            f"Falta la variable de entorno obligatoria {SALT_ENV_VAR} o está vacía."
+        )
+    return salt
 
 
 def hash_value(value: str, salt: str) -> str:
     """Calcula HMAC-SHA256(key=salt, msg=value) en hexadecimal de 64 caracteres."""
-    _ = (value, salt)
-    return ""
+    return hmac.new(salt.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True)
@@ -35,7 +43,7 @@ class AuditEvent:
 
     def to_json(self) -> str:
         """Serializa el evento en JSON determinista."""
-        return "{}"
+        return json.dumps(asdict(self), sort_keys=True, ensure_ascii=False)
 
 
 AuditSink = Callable[[AuditEvent], None]
@@ -43,9 +51,9 @@ AuditSink = Callable[[AuditEvent], None]
 
 def json_logger_sink(logger: logging.Logger | None = None) -> AuditSink:
     """Devuelve un sink que registra cada evento como una línea JSON."""
-    _ = logger
+    target_logger = logger or logging.getLogger("llmgate.pii.audit")
 
     def _sink(event: AuditEvent) -> None:
-        _ = event
+        target_logger.info(event.to_json())
 
     return _sink
