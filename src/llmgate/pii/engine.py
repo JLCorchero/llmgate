@@ -1,17 +1,14 @@
 """Motor de PII: análisis con Presidio y aplicación de la política (ADR-002, Decisión A).
 
-Fase 1 · T3 · ETAPA 1 · ROJO: este fichero es un stub con las firmas finales. Los
-métodos devuelven valores neutros y los tests de `tests/pii/test_engine.py` fallan por
-aserción. La lógica se implementa en la ETAPA 2.
-
 Los modelos de política viven aquí para que `recognizers.py` los importe sin ciclos.
-`PiiEngine` importa `build_analyzer` de forma diferida (dentro de `__init__`).
+`PiiEngine` importa `recognizers` de forma diferida (dentro de `__init__`).
 """
 
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import yaml
 from pydantic import BaseModel
 
 # Entidades soportadas por v1 (ADR-002). El orden es el de la tabla de reconocedores.
@@ -54,15 +51,9 @@ class PiiPolicy(BaseModel):
 
 
 def load_policy(path: str | Path) -> PiiPolicy:
-    """Carga la política desde YAML. Stub: devuelve una política vacía sin validar."""
-    return PiiPolicy.model_construct(
-        version=0,
-        language="",
-        default_action="mask",
-        unsupported_call_type="block",
-        entities={},
-        phone=None,
-    )
+    """Carga y valida la política desde YAML (`yaml.safe_load` + Pydantic)."""
+    raw = Path(path).read_text(encoding="utf-8")
+    return PiiPolicy.model_validate(yaml.safe_load(raw))
 
 
 @dataclass(frozen=True, order=True)
@@ -84,21 +75,56 @@ class PolicyResult:
     counts: dict[str, int]
 
 
+def _resolve_overlaps(candidates: list[DetectedSpan]) -> list[DetectedSpan]:
+    """Acepta candidatos por orden (-score, -longitud, inicio, fin, entidad) sin solapes."""
+    ordered = sorted(
+        candidates,
+        key=lambda c: (-c.score, -(c.end - c.start), c.start, c.end, c.entity),
+    )
+    accepted: list[DetectedSpan] = []
+    for candidate in ordered:
+        if all(candidate.end <= a.start or a.end <= candidate.start for a in accepted):
+            accepted.append(candidate)
+    return sorted(accepted, key=lambda s: (s.start, s.end, s.entity))
+
+
 class PiiEngine:
     """Analiza texto con Presidio y aplica la política. El analizador se construye una vez."""
 
     def __init__(self, policy: PiiPolicy) -> None:
+        # Importación diferida: recognizers importa este módulo y evita el ciclo.
+        from llmgate.pii import recognizers
+
         self.policy = policy
-        # Stub: todavía no se construye el analizador (lo hará build_analyzer en ETAPA 2).
-        self._analyzer = None
+        self._analyzer = recognizers.build_analyzer(policy)
 
     def analyze(self, text: str) -> list[DetectedSpan]:
-        """Stub: no detecta nada."""
-        return []
+        """Detecta entidades, filtra por umbral de su política y resuelve solapes."""
+        results = self._analyzer.analyze(
+            text=text, language=self.policy.language, entities=list(ENTITIES)
+        )
+        candidates = [
+            DetectedSpan(start=r.start, end=r.end, entity=r.entity_type, score=r.score)
+            for r in results
+            if r.score >= self.policy.entities[r.entity_type].score_threshold
+        ]
+        return _resolve_overlaps(candidates)
 
     def apply_policy(self, text: str, spans: list[DetectedSpan]) -> PolicyResult:
-        """Stub: deja pasar el texto sin enmascarar ni bloquear."""
-        return PolicyResult(action="allow", text=text, counts={})
+        """Aplica la política: `block` prevalece sobre `mask`; si no, sustituye por placeholder."""
+        if not spans:
+            return PolicyResult(action="allow", text=text, counts={})
+        counts: dict[str, int] = {}
+        for span in spans:
+            counts[span.entity] = counts.get(span.entity, 0) + 1
+        if any(self.policy.entities[span.entity].action == "block" for span in spans):
+            return PolicyResult(action="block", text=None, counts=counts)
+        # De derecha a izquierda: los offsets de los spans anteriores no cambian.
+        redacted = text
+        for span in sorted(spans, key=lambda s: s.start, reverse=True):
+            placeholder = self.policy.entities[span.entity].placeholder
+            redacted = redacted[: span.start] + placeholder + redacted[span.end :]
+        return PolicyResult(action="mask", text=redacted, counts=counts)
 
     def redact(self, text: str) -> PolicyResult:
         """Analiza y aplica la política en un solo paso."""
