@@ -5,7 +5,7 @@
 - Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
-- **Fase 1 terminada, pendiente de merge** (rama `fase-1-pii`): T0–T6 + carriles rápidos + 3 rondas de auditoría (**APROBADO** en ronda 3; resumen en `docs/phases/fase-1/auditoria-fase-1.md`). Medición única en `test`: PASS con 1,0 (optimista, dataset sintético). Guardrail según `docs/phases/fase-1/contrato-guardrail-r3.md`. Siguiente: merge a `main` con visto bueno y **preguntar al usuario antes de abrir la Fase 2**.
+- **Fase 1 terminada y fusionada en `main`** (merge `8b0eca3`, 2026-12-17): T0–T6 + carriles rápidos + 3 rondas de auditoría (**APROBADO** en ronda 3; resumen en `docs/phases/fase-1/auditoria-fase-1.md`). Medición única en `test`: PASS con 1,0 (optimista, dataset sintético). Guardrail según `docs/phases/fase-1/contrato-guardrail-r3.md`. Siguiente: **preguntar al usuario antes de abrir la Fase 2**.
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
