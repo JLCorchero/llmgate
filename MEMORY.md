@@ -40,7 +40,7 @@
 
 ## Fases
 - Fase 0 · diseño y esqueleto — **en curso**
-- Fase 1 · PII España (T0–T6) — plan en borrador v2
+- Fase 1 · PII España (T0–T6) — tickets hechos, falta cierre
 - Fase 2 · Eval Gate en CI
 - Fase 3 · FinOps, fallback, Postgres, Phoenix y panel (re-evaluar módulo UI con Prompt A)
 - Fase 4 · Mini servidor MCP + cierre público
@@ -48,10 +48,9 @@
 ## Hallazgos abiertos
 - T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). Política en la imagen vía `LLMGATE_PII_POLICY`; el proxy devuelve 4xx ante `PiiBlockedError` (smoke). Pendiente auditoría: deps transitivas de Presidio/spaCy sin lock en la imagen.
 - Carriles rápidos desde la última auditoría: 2 (`fix(pii)` email, `fix(pii)` partes de content). Auditoría por lotes a los ~5 o al cierre de Fase 1.
-- T6: fijar el digest de `ghcr.io/berriai/litellm:v1.114.0` y comprobar el Python de la imagen (requiere Docker Desktop en marcha).
 - Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.
 - Contexto de Presidio: requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
-- Skills de `.agents/skills/`: ninguna necesaria para T1–T4 (Python puro); revisar antes de T5–T6.
+- Skills de `.agents/skills/`: ninguna usada en Fase 1.
 - Check obligatorio de `main` y secreto `OPENROUTER_API_KEY` de CI: los configura el usuario en GitHub (Fase 2).
 
 ## Comandos
