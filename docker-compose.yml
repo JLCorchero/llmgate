@@ -52,3 +52,32 @@ services:
       timeout: 5s
       retries: 20
       start_period: 15s
+
+  litellm-block:
+    profiles: ["smoke"]
+    build:
+      context: .
+      dockerfile: docker/litellm.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mock-llm:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${LITELLM_BLOCK_PORT:-14001}:4000"
+    volumes:
+      - ./litellm/config.yaml:/app/config.yaml:ro
+      - ./docker/smoke/pii-block.yaml:/app/policies/pii-block.yaml:ro
+    command: ["--config", "/app/config.yaml", "--port", "4000"]
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY}
+      LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
+      LITELLM_DATABASE_URL: ${LITELLM_DATABASE_URL}
+      PII_HASH_SALT: ${PII_HASH_SALT}
+      LLMGATE_PII_POLICY: /app/policies/pii-block.yaml
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 15s

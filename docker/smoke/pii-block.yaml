@@ -1,0 +1,18 @@
+# Política PII en ejecución (guardrail). Ruta protegida: solo Orquestador + usuario.
+# Pre-registrada en T0 (2026-12-17) según ADR-002. Cambiarla exige revisar el ADR.
+version: 1
+language: es
+default_action: mask          # mask | block ; si un texto tiene ambas, block prevalece
+unsupported_call_type: block  # fail-closed para tipos de llamada no cubiertos
+entities:
+  ES_DNI:        {action: mask, score_threshold: 0.5, placeholder: "<ES_DNI>"}
+  ES_NIE:        {action: mask, score_threshold: 0.5, placeholder: "<ES_NIE>"}
+  ES_IBAN:       {action: block, score_threshold: 0.5, placeholder: "<ES_IBAN>"}
+  ES_CIF:        {action: mask, score_threshold: 0.5, placeholder: "<ES_CIF>"}
+  ES_PHONE:      {action: mask, score_threshold: 0.5, placeholder: "<ES_PHONE>"}
+  EMAIL_ADDRESS: {action: mask, score_threshold: 0.5, placeholder: "<EMAIL_ADDRESS>"}
+phone:
+  base_score_without_prefix: 0.3   # < umbral: exige contexto (decisión del usuario)
+  base_score_with_prefix: 0.6      # +34 / 0034 / (+34)
+  excluded_prefixes: ["800", "900", "901", "902", "905"]
+  context: ["móvil", "movil", "teléfono", "telefono", "tel", "tlf", "llamar", "llámame", "whatsapp", "contacto"]

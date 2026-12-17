@@ -4,10 +4,11 @@ USER root
 
 WORKDIR /tmp/llmgate-build
 
+# Regenerar docker/requirements-pii.txt desde uv.lock con:
+# uv export --frozen --no-dev --no-hashes --no-emit-project --no-annotate
+COPY docker/requirements-pii.txt ./requirements-pii.txt
 RUN /app/.venv/bin/python3 -m ensurepip --upgrade \
-    && /app/.venv/bin/python3 -m pip install --no-cache-dir \
-        presidio-analyzer==2.2.366 \
-        spacy==3.8.21
+    && /app/.venv/bin/python3 -m pip install --no-cache-dir --no-deps -r requirements-pii.txt
 
 COPY pyproject.toml README.md ./
 COPY src ./src

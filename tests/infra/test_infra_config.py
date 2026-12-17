@@ -123,3 +123,40 @@ def test_smoke_script_uses_ephemeral_env_file_and_cleans_up() -> None:
     assert "down -v" in content
     assert '.env"' not in content
     assert "source .env" not in content
+
+
+def test_smoke_block_profile_and_policy_copy() -> None:
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    block_service = compose["services"]["litellm-block"]
+    assert "smoke" in block_service.get("profiles", [])
+    ports = block_service.get("ports", [])
+    assert ports
+    assert all(str(port).startswith("127.0.0.1:") for port in ports)
+    assert "healthcheck" in block_service
+    env_keys = {key for key, _ in _extract_env_pairs(block_service.get("environment"))}
+    assert "LLMGATE_PII_POLICY" in env_keys
+
+    block_policy_path = ROOT / "docker" / "smoke" / "pii-block.yaml"
+    assert block_policy_path.is_file(), f"Falta {block_policy_path}"
+    base_policy = yaml.safe_load((ROOT / "policies" / "pii.yaml").read_text(encoding="utf-8"))
+    block_policy = yaml.safe_load(block_policy_path.read_text(encoding="utf-8"))
+    assert block_policy["entities"]["ES_IBAN"]["action"] == "block"
+    block_policy["entities"]["ES_IBAN"]["action"] = base_policy["entities"]["ES_IBAN"]["action"]
+    assert block_policy == base_policy
+
+
+def test_dockerfile_uses_pinned_requirements_pii() -> None:
+    dockerfile = (ROOT / "docker" / "litellm.Dockerfile").read_text(encoding="utf-8")
+    assert "requirements-pii.txt" in dockerfile
+
+    req_path = ROOT / "docker" / "requirements-pii.txt"
+    assert req_path.is_file(), f"Falta {req_path}"
+    lines = [
+        line.strip()
+        for line in req_path.read_text(encoding="utf-8").splitlines()
+        if line.strip() and not line.strip().startswith("#")
+    ]
+    assert lines, "docker/requirements-pii.txt no puede estar vacío"
+    pinned_re = re.compile(r"^[A-Za-z0-9_.-]+==[A-Za-z0-9_.+-]+$")
+    for line in lines:
+        assert pinned_re.fullmatch(line), f"Dependencia sin fijar exactamente: {line}"

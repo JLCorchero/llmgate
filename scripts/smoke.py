@@ -9,6 +9,7 @@ from typing import Any
 
 RAW_DNI = "12345678Z"
 MASKED_DNI = "<ES_DNI>"
+RAW_IBAN = "ES9121000418450200051332"
 
 
 def _http_json(
@@ -48,8 +49,13 @@ def _get_mock_requests(mock_url: str) -> list[dict[str, Any]]:
     return body
 
 
-def run_smoke(litellm_url: str, mock_url: str, master_key: str) -> None:
-    """Ejecuta las 4 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
+def run_smoke(
+    litellm_url: str,
+    litellm_block_url: str,
+    mock_url: str,
+    master_key: str,
+) -> None:
+    """Ejecuta las 5 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
     auth_headers = {"Authorization": f"Bearer {master_key}"}
 
     # 1. Chat sin parámetro `guardrails` con DNI -> 200 y enmascarado en mock-llm.
@@ -164,15 +170,39 @@ def run_smoke(litellm_url: str, mock_url: str, master_key: str) -> None:
     if MASKED_DNI not in emb_text or RAW_DNI in emb_text:
         raise AssertionError(f"Paso 4: PII sin enmascarar en embeddings: {emb_text}")
 
+    # 5. Chat con IBAN contra litellm-block -> 4xx con pii_blocked, sin IBAN y 0 reqs.
+    _reset_mock(mock_url)
+    status, _, raw = _http_json(
+        f"{litellm_block_url}/v1/chat/completions",
+        method="POST",
+        payload={
+            "model": "mock-chat",
+            "messages": [{"role": "user", "content": f"IBAN {RAW_IBAN}"}],
+        },
+        headers=auth_headers,
+    )
+    if not (400 <= status < 500):
+        raise AssertionError(f"Paso 5 (block): esperado 4xx, recibido {status}: {raw}")
+    if "pii_blocked" not in raw:
+        raise AssertionError(f"Paso 5 (block): falta pii_blocked en cuerpo: {raw}")
+    if RAW_IBAN in raw:
+        raise AssertionError(f"Paso 5 (block): IBAN filtrado en respuesta de error: {raw}")
+    recorded = _get_mock_requests(mock_url)
+    if len(recorded) != 0:
+        raise AssertionError(
+            f"Paso 5 (block): mock-llm recibió {len(recorded)} peticiones (esperado 0)"
+        )
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Smoke test de LLMGate contra LiteLLM + mock-llm.")
     parser.add_argument("--litellm-url", required=True)
+    parser.add_argument("--litellm-block-url", required=True)
     parser.add_argument("--mock-url", required=True)
     parser.add_argument("--master-key", required=True)
     args = parser.parse_args()
     try:
-        run_smoke(args.litellm_url, args.mock_url, args.master_key)
+        run_smoke(args.litellm_url, args.litellm_block_url, args.mock_url, args.master_key)
     except AssertionError as exc:
         print(f"SMOKE FAIL: {exc}", file=sys.stderr)
         return 1
