@@ -474,7 +474,7 @@ def test_redact_request_masks_every_message_not_only_the_last(engine: PiiEngine)
     ids=["file", "input_audio", "unknown_type", "non_dict"],
 )
 def test_redact_request_rejects_content_parts_it_cannot_scan(engine: PiiEngine, part: Any) -> None:
-    """Fail-closed: solo se aceptan partes `text` (analizadas); `image_url` también se rechaza desde la ronda 3."""
+    """Fail-closed: solo pasan partes `text`; `image_url` se rechaza desde la ronda 3."""
     request = {
         "model": "gpt-4o-mini",
         "messages": [{"role": "user", "content": [{"type": "text", "text": "Hola"}, part]}],
