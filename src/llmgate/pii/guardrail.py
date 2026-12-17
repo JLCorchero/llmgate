@@ -28,10 +28,16 @@ ALLOWED_MESSAGE_KEYS = frozenset(
 )
 ALLOWED_ROLES = frozenset({"system", "developer", "user", "assistant", "tool", "function"})
 ALLOWED_TEXT_PART_KEYS = frozenset({"type", "text", "cache_control"})
-ALLOWED_IMAGE_PART_KEYS = frozenset({"type", "image_url"})
-ALLOWED_IMAGE_URL_KEYS = frozenset({"url", "detail"})
+ALLOWED_CACHE_CONTROL_KEYS = frozenset({"type", "ttl"})
+CACHE_CONTROL_TYPE = "ephemeral"
+CACHE_CONTROL_TTLS = frozenset({"5m", "1h"})
 ALLOWED_TOOL_CALL_KEYS = frozenset({"id", "type", "function"})
+TOOL_CALL_TYPE = "function"
 ALLOWED_FUNCTION_KEYS = frozenset({"name", "arguments"})
+MAX_JSON_DEPTH = 32
+# Prefiltro léxico (contrato §1): exacto para las 6 entidades v1 (ADR-002).
+MIN_SCANNABLE_LENGTH = 6
+MIN_DIGITS_WITHOUT_AT = 7
 POLICY_ENV_VAR = "LLMGATE_PII_POLICY"
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[3] / "policies" / "pii.yaml"
 
@@ -61,14 +67,28 @@ class RedactionOutcome:
     event: AuditEvent | None
 
 
-def _redact_json_value(value: Any, scan_fn: Callable[[str], str]) -> Any:
-    """Enmascara recursivamente claves y valores cadena dentro de un JSON decodificado."""
+def _may_contain_pii(text: str) -> bool:
+    """Prefiltro: falso si el texto no puede contener ninguna de las entidades v1."""
+    if len(text) < MIN_SCANNABLE_LENGTH:
+        return False
+    if "@" in text:
+        return True
+    return sum(ch.isdigit() for ch in text) >= MIN_DIGITS_WITHOUT_AT
+
+
+def _redact_json_value(value: Any, scan_fn: Callable[[str], str], depth: int = 1) -> Any:
+    """Enmascara recursivamente claves y valores cadena dentro de un JSON decodificado.
+
+    Rechaza (sin `RecursionError`) cualquier contenedor más profundo que `MAX_JSON_DEPTH`.
+    """
     if isinstance(value, str):
         return scan_fn(value)
+    if isinstance(value, (list, dict)) and depth > MAX_JSON_DEPTH:
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
     if isinstance(value, list):
-        return [_redact_json_value(item, scan_fn) for item in value]
+        return [_redact_json_value(item, scan_fn, depth + 1) for item in value]
     if isinstance(value, dict):
-        return {scan_fn(k): _redact_json_value(v, scan_fn) for k, v in value.items()}
+        return {scan_fn(k): _redact_json_value(v, scan_fn, depth + 1) for k, v in value.items()}
     return value
 
 
@@ -81,8 +101,27 @@ def _redact_arguments(raw_args: str, scan_fn: Callable[[str], str]) -> str:
     return json.dumps(_redact_json_value(parsed, scan_fn), ensure_ascii=False)
 
 
+def _validate_cache_control(cache_control: Any) -> None:
+    """Acepta `None` o `{"type": "ephemeral"}` con `ttl` opcional en `5m`/`1h`; resto, rechazo."""
+    if cache_control is None:
+        return
+    if not isinstance(cache_control, dict) or not set(cache_control).issubset(
+        ALLOWED_CACHE_CONTROL_KEYS
+    ):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if cache_control.get("type") != CACHE_CONTROL_TYPE:
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if "ttl" in cache_control:
+        ttl = cache_control["ttl"]
+        if not isinstance(ttl, str) or ttl not in CACHE_CONTROL_TTLS:
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+
+
 def _redact_content(content: Any, scan_fn: Callable[[str], str]) -> Any:
-    """Valida y enmascara `content` (`str`, lista de partes permitidas o `None`)."""
+    """Valida y enmascara `content` (`str`, lista de partes `text` o `None`).
+
+    `image_url` y cualquier otra parte se rechazan en v1 (contrato §3).
+    """
     if content is None:
         return None
     if isinstance(content, str):
@@ -91,34 +130,13 @@ def _redact_content(content: Any, scan_fn: Callable[[str], str]) -> Any:
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
     for part in content:
-        if not isinstance(part, dict):
+        if not isinstance(part, dict) or part.get("type") != "text":
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-        part_type = part.get("type")
-        if part_type == "text":
-            if not set(part).issubset(ALLOWED_TEXT_PART_KEYS) or not isinstance(
-                part.get("text"), str
-            ):
-                raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-            part["text"] = scan_fn(part["text"])
-        elif part_type == "image_url":
-            if not set(part).issubset(ALLOWED_IMAGE_PART_KEYS):
-                raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-            _redact_image_url(part.get("image_url"), scan_fn)
-        else:
+        if not set(part).issubset(ALLOWED_TEXT_PART_KEYS) or not isinstance(part.get("text"), str):
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+        _validate_cache_control(part.get("cache_control"))
+        part["text"] = scan_fn(part["text"])
     return content
-
-
-def _redact_image_url(image_url: Any, scan_fn: Callable[[str], str]) -> None:
-    """Valida `image_url` y enmascara su URL salvo si es `data:` (contenido de imagen)."""
-    if not isinstance(image_url, dict) or not set(image_url).issubset(ALLOWED_IMAGE_URL_KEYS):
-        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-    url = image_url.get("url")
-    if not isinstance(url, str):
-        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-    # Un data URL es la imagen en base64: analizarlo daría falsos positivos y la rompería.
-    if not url.startswith("data:"):
-        image_url["url"] = scan_fn(url)
 
 
 def _scan_optional_str(container: dict[str, Any], key: str, scan_fn: Callable[[str], str]) -> None:
@@ -136,8 +154,9 @@ def _redact_function_object(fn: Any, scan_fn: Callable[[str], str]) -> None:
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
     if not set(fn).issubset(ALLOWED_FUNCTION_KEYS):
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-    if "name" in fn and fn["name"] is not None and not isinstance(fn["name"], str):
+    if not isinstance(fn.get("name"), str):
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    fn["name"] = scan_fn(fn["name"])
     if "arguments" in fn and fn["arguments"] is not None:
         if not isinstance(fn["arguments"], str):
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
@@ -167,6 +186,7 @@ def _redact_message(message: Any, scan_fn: Callable[[str], str]) -> None:
             if (
                 not isinstance(tool_call, dict)
                 or not set(tool_call).issubset(ALLOWED_TOOL_CALL_KEYS)
+                or tool_call.get("type") != TOOL_CALL_TYPE
                 or "function" not in tool_call
             ):
                 raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
@@ -196,12 +216,18 @@ def redact_request(
         if not isinstance(raw_input, str) and not valid_str_list:
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
-    cloned = copy.deepcopy(data)
+    # Copia superficial: las claves internas del proxy conservan su identidad (no son copiables).
+    cloned = dict(data)
+    for client_key in ("messages", "input", "user"):
+        if client_key in cloned:
+            cloned[client_key] = copy.deepcopy(cloned[client_key])
     counts: dict[str, int] = {}
     value_hashes: list[str] = []
     blocked_entities: set[str] = set()
 
     def _scan_text(text: str) -> str:
+        if not _may_contain_pii(text):
+            return text
         spans = engine.analyze(text)
         if not spans:
             return text

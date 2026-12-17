@@ -7,6 +7,7 @@ import asyncio
 import copy
 import json
 import logging
+import threading
 from pathlib import Path
 from typing import Any, Literal
 
@@ -91,10 +92,9 @@ def test_redact_request_masks_message_content_str_and_preserves_input(
     assert outcome.event.counts == {"ES_DNI": 1}
 
 
-def test_redact_request_masks_multimodal_text_parts_and_keeps_image_url(
+def test_redact_request_masks_text_parts_in_multimodal_content(
     engine: PiiEngine,
 ) -> None:
-    image_part = {"type": "image_url", "image_url": {"url": "https://example.invalid/doc.png"}}
     request = {
         "model": "gpt-4o-mini",
         "messages": [
@@ -102,7 +102,7 @@ def test_redact_request_masks_multimodal_text_parts_and_keeps_image_url(
                 "role": "user",
                 "content": [
                     {"type": "text", "text": f"Llama al {PHONE}"},
-                    image_part,
+                    {"type": "text", "text": "Gracias"},
                 ],
             }
         ],
@@ -111,8 +111,10 @@ def test_redact_request_masks_multimodal_text_parts_and_keeps_image_url(
     outcome = redact_request(request, "acompletion", engine, TEST_SALT)
     parts = outcome.data["messages"][0]["content"]
 
-    assert parts[0] == {"type": "text", "text": "Llama al <ES_PHONE>"}
-    assert parts[1] == image_part
+    assert parts == [
+        {"type": "text", "text": "Llama al <ES_PHONE>"},
+        {"type": "text", "text": "Gracias"},
+    ]
 
 
 def test_redact_request_masks_tool_calls_arguments_as_valid_json(engine: PiiEngine) -> None:
@@ -472,7 +474,7 @@ def test_redact_request_masks_every_message_not_only_the_last(engine: PiiEngine)
     ids=["file", "input_audio", "unknown_type", "non_dict"],
 )
 def test_redact_request_rejects_content_parts_it_cannot_scan(engine: PiiEngine, part: Any) -> None:
-    """Fail-closed: solo se aceptan partes `text` (analizadas) e `image_url` (sin texto)."""
+    """Fail-closed: solo se aceptan partes `text` (analizadas); `image_url` también se rechaza desde la ronda 3."""
     request = {
         "model": "gpt-4o-mini",
         "messages": [{"role": "user", "content": [{"type": "text", "text": "Hola"}, part]}],
@@ -846,26 +848,31 @@ def test_tool_call_ids_are_scanned(engine: PiiEngine) -> None:
     assert outcome.data["messages"][1]["tool_call_id"] == "call-<ES_DNI>"
 
 
-def test_http_image_url_is_scanned_and_data_url_is_kept(engine: PiiEngine) -> None:
-    data_url = "data:image/png;base64,iVBORw0KGgo12345678ZAAAA"
+@pytest.mark.parametrize(
+    "url",
+    [f"https://example.com/{DNI}.png", "data:image/png;base64,iVBORw0KGgo12345678ZAAAA"],
+    ids=["http_url", "data_url"],
+)
+def test_image_url_parts_are_rejected(engine: PiiEngine, url: str) -> None:
+    """Ronda 3: `image_url` se rechaza en v1 (decisión del usuario, contrato §3)."""
     request = {
         "model": "gpt-4o-mini",
         "messages": [
             {
                 "role": "user",
                 "content": [
-                    {"type": "image_url", "image_url": {"url": f"https://example.com/{DNI}.png"}},
-                    {"type": "image_url", "image_url": {"url": data_url, "detail": "low"}},
+                    {"type": "text", "text": "Mira"},
+                    {"type": "image_url", "image_url": {"url": url}},
                 ],
             }
         ],
     }
 
-    outcome = redact_request(request, "completion", engine, TEST_SALT)
-    parts = outcome.data["messages"][0]["content"]
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
 
-    assert parts[0]["image_url"]["url"] == "https://example.com/<ES_DNI>.png"
-    assert parts[1]["image_url"] == {"url": data_url, "detail": "low"}
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert DNI not in str(exc_info.value)
 
 
 @pytest.mark.parametrize(
@@ -885,3 +892,276 @@ def test_malformed_ids_and_image_urls_are_rejected(engine: PiiEngine, bad_messag
         redact_request(request, "completion", engine, TEST_SALT)
 
     assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+# ---------------------------------------------------------------------------
+# Ronda 3 · Contrato del guardrail (§0 sin deepcopy, §1 prefiltro, §3 mensajes)
+# ---------------------------------------------------------------------------
+
+
+class _NotCopyable:
+    """Objeto con un lock: `copy.deepcopy` falla, como los objetos internos de LiteLLM."""
+
+    def __init__(self) -> None:
+        self.lock = threading.Lock()
+
+
+class _SpyEngine:
+    """Envoltorio de `PiiEngine` que registra cada texto enviado a `analyze`."""
+
+    def __init__(self, inner: PiiEngine) -> None:
+        self._inner = inner
+        self.policy = inner.policy
+        self.analyzed: list[str] = []
+
+    def analyze(self, text: str) -> list[Any]:
+        self.analyzed.append(text)
+        return self._inner.analyze(text)
+
+    def apply_policy(self, text: str, spans: list[Any]) -> Any:
+        return self._inner.apply_policy(text, spans)
+
+
+def test_redact_request_does_not_copy_proxy_internal_keys(engine: PiiEngine) -> None:
+    logging_obj = _NotCopyable()
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+        "litellm_logging_obj": logging_obj,
+    }
+
+    outcome = redact_request(request, "acompletion", engine, TEST_SALT)
+
+    assert outcome.data["litellm_logging_obj"] is request["litellm_logging_obj"]
+    assert outcome.data["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
+    assert request["messages"][0]["content"] == f"Mi DNI es {DNI}"
+
+
+@pytest.mark.parametrize("text", ["hola", "function", "12345", "123456"])
+def test_prefilter_skips_presidio_for_texts_that_cannot_contain_pii(
+    engine: PiiEngine,
+    text: str,
+) -> None:
+    """Menos de 6 caracteres, o sin `@` y con menos de 7 dígitos: no llega a Presidio."""
+    spy = _SpyEngine(engine)
+    request = {"model": "gpt-4o-mini", "messages": [{"role": "user", "content": text}]}
+
+    outcome = redact_request(request, "completion", spy, TEST_SALT)  # type: ignore[arg-type]
+
+    assert spy.analyzed == []
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+@pytest.mark.parametrize("text", ["1234567", "a@b.es", f"DNI {DNI}"])
+def test_prefilter_lets_candidate_texts_reach_presidio(engine: PiiEngine, text: str) -> None:
+    """Control positivo del espía: los textos en el límite sí se analizan."""
+    spy = _SpyEngine(engine)
+    request = {"model": "gpt-4o-mini", "messages": [{"role": "user", "content": text}]}
+
+    redact_request(request, "completion", spy, TEST_SALT)  # type: ignore[arg-type]
+
+    assert spy.analyzed == [text]
+
+
+@pytest.mark.parametrize(
+    ("example", "entity"),
+    [
+        (DNI, "ES_DNI"),
+        ("X1234567L", "ES_NIE"),
+        (IBAN, "ES_IBAN"),
+        ("B12345674", "ES_CIF"),
+        (PHONE, "ES_PHONE"),
+        (EMAIL, "EMAIL_ADDRESS"),
+    ],
+    ids=["ES_DNI", "ES_NIE", "ES_IBAN", "ES_CIF", "ES_PHONE", "EMAIL_ADDRESS"],
+)
+def test_prefilter_keeps_every_positive_example_detectable(
+    engine: PiiEngine,
+    example: str,
+    entity: str,
+) -> None:
+    spy = _SpyEngine(engine)
+    request = {"model": "gpt-4o-mini", "messages": [{"role": "user", "content": example}]}
+
+    outcome = redact_request(request, "completion", spy, TEST_SALT)  # type: ignore[arg-type]
+
+    assert spy.analyzed == [example]
+    assert outcome.event is not None
+    assert outcome.event.counts == {entity: 1}
+
+
+@pytest.mark.parametrize(
+    "cache_control",
+    [
+        None,
+        {"type": "ephemeral"},
+        {"type": "ephemeral", "ttl": "5m"},
+        {"type": "ephemeral", "ttl": "1h"},
+    ],
+    ids=["none", "ephemeral", "ttl_5m", "ttl_1h"],
+)
+def test_cache_control_valid_shapes_pass_intact(engine: PiiEngine, cache_control: Any) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "user",
+                "content": [{"type": "text", "text": "Hola", "cache_control": cache_control}],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+@pytest.mark.parametrize(
+    "cache_control",
+    [
+        {"type": "ephemeral", "extra": DNI},
+        {"type": "persistent"},
+        "ephemeral",
+        {"type": "ephemeral", "ttl": "10m"},
+        {"type": "ephemeral", "ttl": 300},
+        {"type": "ephemeral", "ttl": ["5m"]},
+    ],
+    ids=["extra_key_pii", "other_type", "string", "ttl_out_of_set", "ttl_int", "ttl_list"],
+)
+def test_cache_control_other_shapes_are_rejected(engine: PiiEngine, cache_control: Any) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "user",
+                "content": [{"type": "text", "text": "Hola", "cache_control": cache_control}],
+            }
+        ],
+    }
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert DNI not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    "tool_type", ["custom", 1, DNI, None], ids=["custom", "int", "pii", "none"]
+)
+def test_tool_call_type_must_be_function(engine: PiiEngine, tool_type: Any) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": tool_type,
+                        "function": {"name": "f", "arguments": "{}"},
+                    }
+                ],
+            }
+        ],
+    }
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert DNI not in str(exc_info.value)
+
+
+def test_tool_call_and_function_call_names_are_scanned(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {"name": DNI, "arguments": "{}"},
+                    }
+                ],
+            },
+            {
+                "role": "assistant",
+                "content": None,
+                "function_call": {"name": DNI, "arguments": "{}"},
+            },
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["messages"][0]["tool_calls"][0]["function"]["name"] == "<ES_DNI>"
+    assert outcome.data["messages"][1]["function_call"]["name"] == "<ES_DNI>"
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 2}
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {"role": "assistant", "content": None, "function_call": {"arguments": "{}"}},
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [{"id": "call_1", "type": "function", "function": {"arguments": "{}"}}],
+        },
+    ],
+    ids=["function_call_without_name", "tool_call_function_without_name"],
+)
+def test_function_objects_require_str_name(engine: PiiEngine, message: dict[str, Any]) -> None:
+    request = {"model": "gpt-4o-mini", "messages": [message]}
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+@pytest.mark.parametrize(
+    ("depth", "should_pass"),
+    [(32, True), (33, False), (40, False)],
+    ids=["depth_32_ok", "depth_33_rejected", "depth_40_rejected"],
+)
+def test_arguments_json_depth_is_limited_to_32(
+    engine: PiiEngine,
+    depth: int,
+    should_pass: bool,
+) -> None:
+    nested: Any = "x"
+    for _ in range(depth):
+        nested = [nested]
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {"name": "f", "arguments": json.dumps(nested)},
+                    }
+                ],
+            }
+        ],
+    }
+
+    if should_pass:
+        outcome = redact_request(request, "completion", engine, TEST_SALT)
+        assert outcome.data == request
+    else:
+        with pytest.raises(PiiBlockedError) as exc_info:
+            redact_request(request, "completion", engine, TEST_SALT)
+        assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
