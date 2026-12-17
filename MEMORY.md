@@ -3,9 +3,10 @@
 ## Foto actual (2026-12-17)
 - **Fase 0 · diseño y preparación** en la rama `fase-0-arquitectura`. Sin código de producción.
 - Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
-- ADR-001 y ADR-002 siguen **Propuestos (revisados)**; plan de Fase 1 en **borrador v2 (T0–T6)**.
-- **Siguiente paso:** visto bueno del usuario para aceptar los ADR, hacer merge de la Fase 0 y abrir `fase-1-pii` con T0.
-- Bloqueado sin visto bueno: tickets de Fase 1, commits en `main`, merge, recarga de OpenRouter.
+- ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
+- Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
+- **Siguiente paso:** T0 en la rama `fase-1-pii`.
+- Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
 - SDD + TDD v2.3.6: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
@@ -30,7 +31,7 @@
 - `ES_PHONE`: se exige `+34` o contexto (prioridad 0 FP).
 - Canary: tope total de 12 casos por PR.
 
-## Decisiones propuestas (ADR revisados, pendientes de aceptación)
+## Decisiones de diseño (ADR-001/002 aceptados)
 - Guardrail propio en proceso con `spacy.blank("es")` e imagen derivada `docker/litellm.Dockerfile`.
 - Dos bases en una instancia PostgreSQL: `litellm` (Prisma) y `llmgate` (Alembic); `budgets` guarda `key_alias`, nunca la clave.
 - Presupuesto aplicado por LiteLLM (`max_budget` + `fail_closed_budget_enforcement`); en CI, además, cortacircuitos propio.
@@ -48,7 +49,6 @@
 - T0 debe verificar: compatibilidad imagen LiteLLM ↔ Presidio/spaCy, versión mínima de LiteLLM (≥ v1.90.0 según el Auditor) y realce por contexto con `spacy.blank("es")`.
 - Skills de `.agents/skills/`: sin instalar; decidir en T0 (Prompt A no exigió ninguna).
 - Check obligatorio de `main` y secreto `OPENROUTER_API_KEY` de CI: los configura el usuario en GitHub (Fase 2).
-- Crear el repo remoto `llmgate` (privado) cuando el usuario lo indique.
 
 ## Comandos
 - `make check` · `make smoke` · `make help`

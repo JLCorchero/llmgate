@@ -1,6 +1,6 @@
 # ADR-001 · Stack, coste marginal 0 € y límites de LiteLLM
 
-- **Estado:** Propuesto · revisado tras la pre-revisión del Auditor (`APROBADO CON CONDICIONES`, 2026-12-17) · pendiente de aceptación del usuario
+- **Estado:** **Aceptado** (2026-12-17) tras la pre-revisión del Auditor (`APROBADO CON CONDICIONES`, condiciones incorporadas)
 - **Fecha:** 2026-12-17
 - **Contexto de coste:** `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (lectura 2026-12-17)
 

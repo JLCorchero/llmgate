@@ -1,6 +1,6 @@
 # ADR-002 · Filtrado PII para España y Eval Gate *canary* en CI
 
-- **Estado:** Propuesto · revisado tras la pre-revisión del Auditor (`APROBADO CON CONDICIONES`, 2026-12-17) · pendiente de aceptación del usuario
+- **Estado:** **Aceptado** (2026-12-17) tras la pre-revisión del Auditor (`APROBADO CON CONDICIONES`, condiciones incorporadas)
 - **Fecha:** 2026-12-17
 - **Relacionado:** ADR-001 (stack, coste y límites de LiteLLM)
 
