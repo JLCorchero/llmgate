@@ -91,3 +91,12 @@ def test_phone_excluded_prefixes_match_the_validator(pii: dict) -> None:
     from llmgate.pii.validators import PHONE_CORPORATE_PREFIXES
 
     assert tuple(pii["phone"]["excluded_prefixes"]) == PHONE_CORPORATE_PREFIXES
+
+
+def test_declarative_policy_fields_match_runtime_behaviour(pii: dict) -> None:
+    """Fase 2, T0: `default_action` y `unsupported_call_type` no los lee el código, pero declaran
+    lo que el guardrail ya hace (enmascarar por defecto; rechazar lo no soportado). Se mantienen
+    como declaración pre-registrada y este candado impide que diverjan en silencio."""
+    assert pii["default_action"] == "mask"
+    assert pii["unsupported_call_type"] == "block"
+    assert {e["action"] for e in pii["entities"].values()} == {"mask"}

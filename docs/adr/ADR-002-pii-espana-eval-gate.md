@@ -94,3 +94,20 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 - La cobertura de la Decisión A se sustituye por `docs/phases/fase-1/contrato-guardrail-r3.md` (opción C de la revisión de diseño, aprobada por el usuario): lista blanca tipada también del nivel superior, claves internas del proxy intactas y sin copia profunda, escaneo de todo campo de texto del cliente.
 - **`image_url` deja de pasar intacto: se rechaza en v1** (FinRAG y CampaignPilot solo envían texto). Reabrirlo exige un ADR.
 - La PII en identificadores (nombres de función, ids, `model`) se enmascara como en el resto de campos.
+
+## Anexo Fase 2 · Contratos pre-registrados del Eval Gate (T0, 2026-12-17)
+Aprobados por el usuario con el plan v3 (`docs/phases/fase-2/plan.md`) y ADR-003. Candados en `tests/test_gate_contracts.py` y `tests/test_policies.py`.
+- **Modelo del canary:** modelo lógico `canary-chat` → `openrouter/openai/gpt-4.1-nano` (no razonador, *structured outputs*, proveedor estable). Tarifa pre-registrada en `policies/gate.yaml` (`1e-7`/`4e-7` USD por token de entrada/salida, OpenRouter a 2026-12-17). Peor caso de los 12 casos ≈ 0,005 $ con factor 1,25 (tope 0,10 $). Si OpenRouter sube el precio más de 1,5× la estimación, el canary aborta en `INCONCLUSIVE`.
+- **Contrato de prompts (concreción de la Decisión B):** `template` es la lista de mensajes `system` + `user` con campos `{variable}`. `output_schema` es JSON Schema estricto: objeto cerrado y todos los campos obligatorios. Prompts: `finrag.answer` y `campaignpilot.copy` (1.0.0).
+- **Canary:** 12 casos (6 + 6) en `evals/canary/cases.yaml`.
+  - Aserciones de un conjunto cerrado: `json_schema`, `equals`, `contains_any`, `not_contains`, `max_chars`, `array_includes`, `max_items`, `no_pii`.
+  - Un caso pasa si cumple todas sus aserciones. El canary pasa con **≥ 11 de 12** casos, además de la tolerancia frente a `main`.
+  - Un caso por proyecto lleva PII sintética en la entrada y se le exige `no_pii` en la salida.
+  - Dos casos son de inyección de instrucciones.
+- **Conjunto adversarial** (`evals/pii/adversarial.jsonl`, 26 textos manuales y sintéticos; decisión D1):
+  - **16 falsos amigos** con **0 FP bloqueante**: checksum inválido, numeración 900, SKU, referencias legales, importes, `@localhost`…
+  - **10 variantes fuera de la spec v1**, con recall **informativo**: DNI con puntos o guion, NIE con guiones, IBAN con espacios o guiones, minúsculas, teléfono con espacios o guiones, email en mayúsculas.
+  - Ampliar formatos exige ADR y calibración previa en `calibration`.
+- **Línea base (D2-a):** el canary corre también en `push` a `main` cuando cambian `prompts/**`, `policies/**` o `src/llmgate/pii/**`. La línea base solo se toma de esos runs en verde.
+- **Dataset completo (D2-b):** `eval-full.yml` y su dataset se posponen a pre-release.
+- **Campos declarativos de `policies/pii.yaml`:** `default_action: mask` y `unsupported_call_type: block` no los lee el código. Se mantienen como declaración de lo que el guardrail ya hace, con un candado que impide que diverjan.

@@ -1,6 +1,6 @@
 # ADR-003 · Arquitectura hexagonal ligera para las Fases 2–4
 
-- **Estado:** Propuesto v2 (incorpora la pre-revisión de Neon `high`, `docs/phases/fase-2/prerevision-neon-high.md`; pendiente de aceptación del usuario)
+- **Estado:** **Aceptado** (2026-12-17, aprobado por el usuario junto con el plan v3 de la Fase 2; incorpora la pre-revisión de Neon `high`, `docs/phases/fase-2/prerevision-neon-high.md`)
 - **Fecha:** 2026-12-17
 - **Origen:** decisión del usuario al cerrar la Fase 1 (registrada en `MEMORY.md`).
 
@@ -67,7 +67,7 @@ El veredicto solo es correcto si cada caso del transporte cae en una sola clase.
 - Agregaciones del informe.
 
 ### Dependencias
-`jsonschema` (validación de `output_schema`) entra en el grupo de dependencias del gate o de desarrollo, **no** en el runtime del proxy: `docker/requirements-pii.txt` no cambia.
+`jsonschema==4.26.0` (validación de `output_schema`) entra en el grupo `dev` (el gate corre en CI con `uv`), **no** en el runtime del proxy: `docker/requirements-pii.txt` no cambia.
 
 ## Alternativas descartadas
 - **Sin capas (scripts procedurales):** mezcla red y reglas, y obliga a tests con el proxy real o a mocks frágiles.
