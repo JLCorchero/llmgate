@@ -344,6 +344,9 @@ def _redact_arguments(raw_args: str, scan_fn: Callable[[str], str]) -> str:
         parsed = json.loads(raw_args)
     except json.JSONDecodeError:
         return scan_fn(raw_args)
+    except RecursionError as exc:
+        # Anidación extrema: rechazo limpio del contrato, nunca un error no controlado.
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE) from exc
     return json.dumps(_redact_json_value(parsed, scan_fn), ensure_ascii=False)
 
 
@@ -536,7 +539,10 @@ def redact_request(
     # Solo se copian en profundidad las estructuras del cliente que se mutan en sitio.
     cloned = dict(data)
     if not is_embedding:
-        cloned["messages"] = copy.deepcopy(data["messages"])
+        try:
+            cloned["messages"] = copy.deepcopy(data["messages"])
+        except RecursionError as exc:
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE) from exc
     counts: dict[str, int] = {}
     value_hashes: list[str] = []
     blocked_entities: set[str] = set()

@@ -1467,3 +1467,29 @@ def test_real_proxy_data_shape_is_handled_without_scanning_internals(engine: Pii
     assert outcome.data["metadata"]["litellm_parent_otel_span"] is span
     assert outcome.data["metadata"]["litellm_received_at"] is received_at
     assert request["messages"][0]["content"] == f"Mi DNI es {DNI}"
+
+
+@pytest.mark.parametrize("where", ["arguments", "content"])
+def test_extreme_nesting_is_rejected_cleanly(engine: PiiEngine, where: str) -> None:
+    """Auditoría ronda 3 (P2): anidación extrema → rechazo limpio, nunca `RecursionError`."""
+    depth = 20_000
+    if where == "arguments":
+        raw = "[" * depth + f'"{DNI}"' + "]" * depth
+        message = {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {"id": "c1", "type": "function", "function": {"name": "f", "arguments": raw}}
+            ],
+        }
+    else:
+        nested: Any = DNI
+        for _ in range(depth):
+            nested = [nested]
+        message = {"role": "user", "content": nested}
+    request = {"model": "gpt-4o-mini", "messages": [message]}
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
