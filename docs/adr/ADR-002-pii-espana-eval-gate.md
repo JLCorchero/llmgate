@@ -89,3 +89,8 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 - **Desvío:** `scripts/gen_pii_dataset.py` estratifica el split por `(dominio, hard_negative)`, no por tipo de entidad como pedía la Decisión A. Resultado: `ES_CIF` queda con 4 spans en `calibration` y 10 en `test` (justo el mínimo).
 - **Decisión del usuario:** no regenerar `evals/pii/` (ya se midió `test` una vez); se documenta el desvío. El soporte mínimo en `test` se cumple para las 6 entidades.
 - **Compensación en Fase 2:** antes de usar estas métricas como línea base del Eval Gate se añade un **conjunto adversarial manual pequeño** (CIF en minúsculas, DNI con puntos, IBAN con guiones, variantes que el generador no produce), con la misma regla de no ajustar contra `test`.
+
+## Anexo Fase 1 · Contrato del guardrail tras la auditoría (2026-12-17)
+- La cobertura de la Decisión A se sustituye por `docs/phases/fase-1/contrato-guardrail-r3.md` (opción C de la revisión de diseño, aprobada por el usuario): lista blanca tipada también del nivel superior, claves internas del proxy intactas y sin copia profunda, escaneo de todo campo de texto del cliente.
+- **`image_url` deja de pasar intacto: se rechaza en v1** (FinRAG y CampaignPilot solo envían texto). Reabrirlo exige un ADR.
+- La PII en identificadores (nombres de función, ids, `model`) se enmascara como en el resto de campos.
