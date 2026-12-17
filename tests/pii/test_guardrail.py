@@ -8,6 +8,8 @@ import copy
 import json
 import logging
 import threading
+import types
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal
 
@@ -198,7 +200,7 @@ def test_redact_request_preserves_response_format_tools_and_tool_choice(
         "response_format": response_format,
         "tools": tools,
         "tool_choice": tool_choice,
-        "extra_flag": True,
+        "parallel_tool_calls": True,
     }
 
     outcome = redact_request(request, "acompletion", engine, TEST_SALT)
@@ -206,7 +208,7 @@ def test_redact_request_preserves_response_format_tools_and_tool_choice(
     assert outcome.data["response_format"] == response_format
     assert outcome.data["tools"] == tools
     assert outcome.data["tool_choice"] == tool_choice
-    assert outcome.data["extra_flag"] is True
+    assert outcome.data["parallel_tool_calls"] is True
 
 
 def test_redact_request_without_pii_returns_no_event(engine: PiiEngine) -> None:
@@ -1165,3 +1167,303 @@ def test_arguments_json_depth_is_limited_to_32(
         with pytest.raises(PiiBlockedError) as exc_info:
             redact_request(request, "completion", engine, TEST_SALT)
         assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+# ---------------------------------------------------------------------------
+# Ronda 3 · §2 Nivel superior de `data` y `metadata` (contrato v3)
+# ---------------------------------------------------------------------------
+
+CHAT_MESSAGES = [{"role": "user", "content": "Consulta general sin datos personales."}]
+
+
+def _chat(**fields: Any) -> dict[str, Any]:
+    return {"model": "gpt-4o-mini", "messages": CHAT_MESSAGES, **fields}
+
+
+def _json_fields(description: str) -> dict[str, Any]:
+    """Campos JSON de chat con `description` en niveles anidados."""
+    return {
+        "tools": [
+            {
+                "type": "function",
+                "function": {
+                    "name": "get_account",
+                    "description": description,
+                    "parameters": {"type": "object"},
+                },
+            }
+        ],
+        "tool_choice": {
+            "type": "function",
+            "function": {"name": "get_account", "description": description},
+        },
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "out",
+                "description": description,
+                "schema": {"type": "object"},
+            },
+        },
+    }
+
+
+@pytest.mark.parametrize(
+    "stop",
+    [f"Fin {DNI}", [f"Fin {DNI}", "."]],
+    ids=["str", "list"],
+)
+def test_top_level_stop_is_scanned(engine: PiiEngine, stop: Any) -> None:
+    outcome = redact_request(_chat(stop=stop), "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data)
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+@pytest.mark.parametrize("stop", [123, [123]], ids=["int", "list_int"])
+def test_top_level_stop_rejects_non_string_values(engine: PiiEngine, stop: Any) -> None:
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(_chat(stop=stop), "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+@pytest.mark.parametrize(
+    "extra_key",
+    [
+        "prediction",
+        "extra_body",
+        "functions",
+        "function_call",
+        "system",
+        "prompt",
+        "litellm_system_prompt",
+        "user_continue_message",
+        "extra_headers",
+        "extra_query",
+        "headers",
+        "organization",
+        "litellm_metadata",
+        "extra_flag",
+    ],
+)
+def test_unsupported_top_level_keys_are_rejected(engine: PiiEngine, extra_key: str) -> None:
+    request = _chat(**{extra_key: f"Dato {DNI}"})
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert DNI not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("temperature", "12345678Z"),
+        ("max_tokens", True),
+        ("stream", "x"),
+        ("logit_bias", {"12345678Z": 1}),
+        ("stream_options", {"include_usage": True, "x": 1}),
+        ("reasoning_effort", "turbo"),
+    ],
+    ids=[
+        "temperature_str",
+        "max_tokens_bool",
+        "stream_str",
+        "logit_bias_key",
+        "stream_options_extra_key",
+        "reasoning_effort_enum",
+    ],
+)
+def test_chat_scalar_traps_are_rejected(engine: PiiEngine, key: str, value: Any) -> None:
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(_chat(**{key: value}), "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert DNI not in str(exc_info.value)
+
+
+def test_valid_chat_scalars_pass_intact(engine: PiiEngine) -> None:
+    request = _chat(
+        temperature=0.7,
+        top_p=1,
+        presence_penalty=0.0,
+        frequency_penalty=-0.5,
+        max_tokens=256,
+        max_completion_tokens=512,
+        n=1,
+        seed=7,
+        top_logprobs=3,
+        stream=True,
+        logprobs=True,
+        parallel_tool_calls=False,
+        store=False,
+        stream_options={"include_usage": True},
+        logit_bias={"50256": -100},
+        reasoning_effort="low",
+        service_tier="flex",
+        verbosity="high",
+        user="cliente-7",
+    )
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+@pytest.mark.parametrize("key", ["tools", "tool_choice", "response_format"])
+def test_json_fields_with_pii_in_descriptions_are_masked(engine: PiiEngine, key: str) -> None:
+    request = _chat(**{key: _json_fields(f"Cuenta del DNI {DNI}")[key]})
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data[key])
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_json_fields_without_pii_pass_identical(engine: PiiEngine) -> None:
+    fields = _json_fields("Consulta general")
+    request = _chat(**fields)
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [{"note": DNI}, {"user_id": DNI}, {DNI: "v"}],
+    ids=["value", "user_id", "key"],
+)
+def test_client_metadata_keys_and_values_are_masked(engine: PiiEngine, metadata: dict) -> None:
+    outcome = redact_request(_chat(metadata=metadata), "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data)
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_client_tags_in_metadata_are_scanned(engine: PiiEngine) -> None:
+    request = _chat(metadata={"tags": [f"cliente {DNI}", "prod"]})
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["metadata"]["tags"] == ["cliente <ES_DNI>", "prod"]
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_requester_metadata_duplicate_is_not_double_counted(engine: PiiEngine) -> None:
+    request = _chat(metadata={"note": DNI, "requester_metadata": {"note": DNI}})
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data)
+    assert outcome.data["metadata"]["note"] == "<ES_DNI>"
+    assert outcome.data["metadata"]["requester_metadata"]["note"] == "<ES_DNI>"
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_proxy_metadata_keys_keep_identity_without_counting(engine: PiiEngine) -> None:
+    span = _NotCopyable()
+    received_at = datetime(2026, 12, 17, 10, 0)
+    request = _chat(
+        metadata={
+            "user_api_key_user_email": "ops@empresa.es",
+            "litellm_parent_otel_span": span,
+            "litellm_received_at": received_at,
+        }
+    )
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["metadata"]["litellm_parent_otel_span"] is span
+    assert outcome.data["metadata"]["litellm_received_at"] is received_at
+    assert outcome.data["metadata"]["user_api_key_user_email"] == "ops@empresa.es"
+    assert outcome.event is None
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [["x"], {"requester_metadata": "texto"}, {"tags": "texto"}, {"tags": [123]}],
+    ids=["not_dict", "requester_not_dict", "tags_not_list", "tags_non_str"],
+)
+def test_invalid_metadata_shapes_are_rejected(engine: PiiEngine, metadata: Any) -> None:
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(_chat(metadata=metadata), "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+@pytest.mark.parametrize(
+    "request_data",
+    [
+        {"model": "m"},
+        {"model": "m", "input": None},
+        {"model": "m", "input": "Hola", "extra_body": {"x": 1}},
+        {"model": "m", "input": "Hola", "messages": [{"role": "user", "content": "Hola"}]},
+        {"model": "m", "input": "Hola", "dimensions": True},
+    ],
+    ids=["no_input", "input_none", "extra_body", "messages", "dimensions_bool"],
+)
+def test_embedding_contract_rejects_invalid_top_level(
+    engine: PiiEngine,
+    request_data: dict[str, Any],
+) -> None:
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request_data, "embedding", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+def test_embedding_encoding_format_base64_passes_intact(engine: PiiEngine) -> None:
+    request = {"model": "text-embedding-3-small", "input": "Hola", "encoding_format": "base64"}
+
+    outcome = redact_request(request, "embedding", engine, TEST_SALT)
+
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+def test_real_proxy_data_shape_is_handled_without_scanning_internals(engine: PiiEngine) -> None:
+    """Simula el `data` que entrega LiteLLM: claves internas con objetos no copiables."""
+    logging_obj = _NotCopyable()
+    span = _NotCopyable()
+    proxy_request = {"url": "/chat/completions", "body": {"messages": [{"content": f"DNI {DNI}"}]}}
+    router_override = types.MappingProxyType({"num_retries": 0})
+    received_at = datetime(2026, 12, 17, 10, 0)
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+        "litellm_logging_obj": logging_obj,
+        "litellm_call_id": "call-abc-123",
+        "proxy_server_request": proxy_request,
+        "secret_fields": {"raw_headers": {"authorization": "Bearer x"}},
+        "router_settings_override": router_override,
+        "_litellm_strip_stream_usage": True,
+        "metadata": {
+            "user_api_key_user_email": "ops@empresa.es",
+            "litellm_parent_otel_span": span,
+            "litellm_received_at": received_at,
+        },
+    }
+
+    outcome = redact_request(request, "acompletion", engine, TEST_SALT)
+
+    assert outcome.data["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+    assert outcome.data["litellm_logging_obj"] is logging_obj
+    assert outcome.data["proxy_server_request"] is proxy_request
+    assert outcome.data["router_settings_override"] is router_override
+    assert outcome.data["_litellm_strip_stream_usage"] is True
+    assert outcome.data["litellm_call_id"] == "call-abc-123"
+    assert outcome.data["metadata"]["litellm_parent_otel_span"] is span
+    assert outcome.data["metadata"]["litellm_received_at"] is received_at
+    assert request["messages"][0]["content"] == f"Mi DNI es {DNI}"
