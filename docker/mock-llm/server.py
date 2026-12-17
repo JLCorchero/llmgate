@@ -30,6 +30,45 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         parsed = json.loads(raw.decode("utf-8"))
         return parsed if isinstance(parsed, dict) else {}
 
+    def _send_sse(self, body: dict[str, Any], req_num: int) -> None:
+        """Responde con una secuencia `chat.completion.chunk` compatible con OpenAI (SSE)."""
+        base: dict[str, Any] = {
+            "id": f"chatcmpl-mock-{req_num}",
+            "object": "chat.completion.chunk",
+            "created": int(time.time()),
+            "model": body.get("model", "mock-chat"),
+        }
+        events: list[dict[str, Any]] = [
+            {
+                **base,
+                "choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}],
+            },
+            {
+                **base,
+                "choices": [{"index": 0, "delta": {"content": "mock-"}, "finish_reason": None}],
+            },
+            {**base, "choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": None}]},
+            {**base, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+        ]
+        stream_options = body.get("stream_options")
+        if isinstance(stream_options, dict) and stream_options.get("include_usage") is True:
+            events.append(
+                {
+                    **base,
+                    "choices": [],
+                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                }
+            )
+
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-cache")
+        self.end_headers()
+        for event in events:
+            self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+        self.wfile.write(b"data: [DONE]\n\n")
+        self.wfile.flush()
+
     def do_GET(self) -> None:
         if self.path == "/health":
             self._send_json(200, {"status": "ok"})
@@ -53,6 +92,9 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             with _LOCK:
                 RECEIVED.append(body)
                 req_num = len(RECEIVED)
+            if body.get("stream") is True:
+                self._send_sse(body, req_num)
+                return
             self._send_json(
                 200,
                 {

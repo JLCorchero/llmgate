@@ -36,6 +36,42 @@ def _http_json(
         return exc.code, parsed, raw
 
 
+def _http_stream(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str] | None = None,
+) -> tuple[int, str]:
+    """POST con stream: devuelve (estado, cuerpo SSE crudo) sin parsear el cuerpo como JSON."""
+    req_headers = dict(headers or {})
+    req_headers.setdefault("Content-Type", "application/json")
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=req_headers, method="POST")  # noqa: S310
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310
+            return resp.status, resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8")
+
+
+def _sse_data_events(raw: str, label: str) -> list[dict[str, Any] | str]:
+    """Valida el framing `data: <json>\\n\\n` y devuelve cada payload (o "[DONE]")."""
+    if not raw.endswith("\n\n"):
+        raise AssertionError(f"{label}: cuerpo SSE sin terminar en línea vacía: {raw!r}")
+    events: list[dict[str, Any] | str] = []
+    for block in raw[: -len("\n\n")].split("\n\n"):
+        if not block.startswith("data: ") or "\n" in block:
+            raise AssertionError(f"{label}: evento SSE mal formado: {block!r}")
+        content = block[len("data: ") :]
+        if content == "[DONE]":
+            events.append(content)
+            continue
+        try:
+            events.append(json.loads(content))
+        except json.JSONDecodeError as exc:
+            raise AssertionError(f"{label}: evento SSE con JSON inválido: {content!r}") from exc
+    return events
+
+
 def _reset_mock(mock_url: str) -> None:
     status, _, _ = _http_json(f"{mock_url}/_reset", method="POST")
     if status != 200:
@@ -55,7 +91,7 @@ def run_smoke(
     mock_url: str,
     master_key: str,
 ) -> None:
-    """Ejecuta las 5 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
+    """Ejecuta las 7 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
     auth_headers = {"Authorization": f"Bearer {master_key}"}
 
     # 1. Chat sin parámetro `guardrails` con DNI -> 200 y enmascarado en mock-llm.
@@ -192,6 +228,58 @@ def run_smoke(
         raise AssertionError(
             f"Paso 5 (block): mock-llm recibió {len(recorded)} peticiones (esperado 0)"
         )
+
+    # 6. stream: true sin stream_options y con DNI -> 200, SSE con [DONE] y contenido;
+    #    mock-llm recibe <ES_DNI> y stream=true (regresión de _litellm_stream_usage_injected).
+    _reset_mock(mock_url)
+    status, raw = _http_stream(
+        f"{litellm_url}/v1/chat/completions",
+        payload={
+            "model": "mock-chat",
+            "stream": True,
+            "messages": [{"role": "user", "content": f"Mi DNI es {RAW_DNI}"}],
+        },
+        headers=auth_headers,
+    )
+    if status != 200:
+        raise AssertionError(f"Paso 6: esperado 200, recibido {status}: {raw}")
+    events = _sse_data_events(raw, "Paso 6")
+    if not events or events[-1] != "[DONE]":
+        raise AssertionError(f"Paso 6: el cuerpo SSE no termina en [DONE]: {raw}")
+    chunks = [event for event in events[:-1] if isinstance(event, dict)]
+    streamed = "".join(
+        str(choice.get("delta", {}).get("content") or "")
+        for chunk in chunks
+        for choice in chunk.get("choices", [])
+    )
+    if not streamed:
+        raise AssertionError(f"Paso 6: el stream no lleva contenido: {raw}")
+    recorded = _get_mock_requests(mock_url)
+    if len(recorded) != 1:
+        raise AssertionError(f"Paso 6: mock-llm recibió {len(recorded)} peticiones (esperado 1)")
+    if recorded[0].get("stream") is not True:
+        raise AssertionError(f"Paso 6: stream no llegó a mock-llm como true: {recorded[0]}")
+    sent_text = json.dumps(recorded[0], ensure_ascii=False)
+    if MASKED_DNI not in sent_text or RAW_DNI in sent_text:
+        raise AssertionError(f"Paso 6: PII sin enmascarar en mock-llm (stream): {sent_text}")
+
+    # 7. stream: true con stream_options.include_usage y sin PII -> 200 y [DONE].
+    _reset_mock(mock_url)
+    status, raw = _http_stream(
+        f"{litellm_url}/v1/chat/completions",
+        payload={
+            "model": "mock-chat",
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [{"role": "user", "content": "Consulta de estado"}],
+        },
+        headers=auth_headers,
+    )
+    if status != 200:
+        raise AssertionError(f"Paso 7: esperado 200, recibido {status}: {raw}")
+    events = _sse_data_events(raw, "Paso 7")
+    if not events or events[-1] != "[DONE]":
+        raise AssertionError(f"Paso 7: el cuerpo SSE no termina en [DONE]: {raw}")
 
 
 def main() -> int:
