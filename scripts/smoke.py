@@ -7,6 +7,9 @@ import urllib.error
 import urllib.request
 from typing import Any
 
+from llmgate.gate.adapters.litellm_client import ProxyLlmClient
+from llmgate.gate.domain.outcome import GuardrailRejection, LlmRequest, Response
+
 RAW_DNI = "12345678Z"
 MASKED_DNI = "<ES_DNI>"
 RAW_IBAN = "ES9121000418450200051332"
@@ -91,7 +94,7 @@ def run_smoke(
     mock_url: str,
     master_key: str,
 ) -> None:
-    """Ejecuta las 7 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
+    """Ejecuta las 8 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
     auth_headers = {"Authorization": f"Bearer {master_key}"}
 
     # 1. Chat sin parámetro `guardrails` con DNI -> 200 y enmascarado en mock-llm.
@@ -280,6 +283,33 @@ def run_smoke(
     events = _sse_data_events(raw, "Paso 7")
     if not events or events[-1] != "[DONE]":
         raise AssertionError(f"Paso 7: el cuerpo SSE no termina en [DONE]: {raw}")
+
+    # 8. ProxyLlmClient contra el proxy real (mock-chat -> Response; litellm-block -> pii_blocked).
+    _reset_mock(mock_url)
+    client = ProxyLlmClient(litellm_url, api_key=master_key, timeout_s=20.0)
+    ok_outcome = client.complete(
+        LlmRequest(
+            model="mock-chat",
+            messages=[{"role": "user", "content": "Consulta de estado"}],
+            max_tokens=32,
+        )
+    )
+    if not isinstance(ok_outcome, Response):
+        raise AssertionError(f"Paso 8: esperado Response, recibido {ok_outcome!r}")
+
+    block_client = ProxyLlmClient(litellm_block_url, api_key=master_key, timeout_s=20.0)
+    blocked_outcome = block_client.complete(
+        LlmRequest(
+            model="mock-chat",
+            messages=[{"role": "user", "content": f"IBAN {RAW_IBAN}"}],
+            max_tokens=32,
+        )
+    )
+    if blocked_outcome != GuardrailRejection("pii_blocked"):
+        raise AssertionError(
+            "Paso 8 (block): esperado GuardrailRejection('pii_blocked'), "
+            f"recibido {blocked_outcome!r}"
+        )
 
 
 def main() -> int:

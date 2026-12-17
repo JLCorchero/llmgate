@@ -1,7 +1,8 @@
 """Implementaciones en memoria de los puertos, para tests (sin E/S ni red)."""
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 
+from llmgate.gate.domain.outcome import LlmOutcome, LlmRequest
 from llmgate.gate.domain.prompts import PromptSpec
 from llmgate.gate.domain.report import Baseline
 
@@ -44,3 +45,20 @@ class FakePiiScanner:
 
     def find_pii(self, text: str) -> list[str]:
         return list(self._entities.get(text, []))
+
+
+class FakeLlmClient:
+    """Cliente LLM en memoria: devuelve resultados programados en orden y registra peticiones."""
+
+    def __init__(self, script: Sequence[LlmOutcome]) -> None:
+        self._script = list(script)
+        self._index = 0
+        self.requests: list[LlmRequest] = []
+
+    def complete(self, request: LlmRequest) -> LlmOutcome:
+        self.requests.append(request)
+        if self._index >= len(self._script):
+            raise AssertionError("FakeLlmClient sin más respuestas programadas")
+        outcome = self._script[self._index]
+        self._index += 1
+        return outcome

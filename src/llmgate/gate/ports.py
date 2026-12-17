@@ -1,10 +1,11 @@
 """Puertos del Eval Gate (`typing.Protocol`, una responsabilidad cada uno; ADR-003).
 
-Solo importa del dominio. T4 añadirá `LlmClient`.
+Solo importa del dominio.
 """
 
 from typing import Protocol
 
+from llmgate.gate.domain.outcome import LlmOutcome, LlmRequest
 from llmgate.gate.domain.prompts import PromptSpec
 from llmgate.gate.domain.report import Baseline
 
@@ -27,3 +28,9 @@ class PiiScanner(Protocol):
     """Devuelve los tipos de entidad PII detectados en un texto."""
 
     def find_pii(self, text: str) -> list[str]: ...
+
+
+class LlmClient(Protocol):
+    """Envía una petición de chat al proxy LLM y devuelve un resultado clasificado."""
+
+    def complete(self, request: LlmRequest) -> LlmOutcome: ...
