@@ -1,6 +1,6 @@
-# Fase 2 · Plan — Eval Gate en CI (borrador v2)
+# Fase 2 · Plan — Eval Gate en CI (v3)
 
-- **Estado:** v2 tras la pre-revisión de Neon `high` (`prerevision-neon-high.md`: APROBADO CON CONDICIONES, 3 P0 · 6 P1 · 2 P2; todos los `aplicable-directo` incorporados). Pendiente: 2 decisiones del usuario (§ Decisiones) y aprobación. **Sin tickets abiertos.**
+- **Estado:** v2 tras la pre-revisión de Neon `high` (`prerevision-neon-high.md`: APROBADO CON CONDICIONES, 3 P0 · 6 P1 · 2 P2; todos los `aplicable-directo` incorporados). Decisiones D1 y D2 tomadas por el usuario (§ Decisiones). Pendiente: aprobación del plan. **Sin tickets abiertos.**
 - **Fuentes:** ADR-002 Decisión B, ADR-003 (v2), `docs/phases/fase-1/auditoria-fase-1.md`, `MEMORY.md`.
 - **Rama:** `fase-2-eval-gate`.
 
@@ -25,7 +25,7 @@ Un **único check obligatorio** (`eval-gate`) en todos los PR a `main`.
 - `evals/canary/cases.yaml`: **12 casos en total** (6 + 6), sintéticos, con `max_tokens` y aserciones deterministas por caso.
   - Al menos 1 caso con PII sintética en la entrada. Se aserta que **la salida no contiene ese valor ni ninguna PII que detecte `PiiEngine`**; nunca se pide eco de `<ES_DNI>`.
   - Que la PII no llega al proveedor lo prueban la auditoría `action="mask"` y `make smoke`.
-- `evals/pii/adversarial.jsonl` y su regla de gate: **según la decisión D1**.
+- `evals/pii/adversarial.jsonl` (manual, sintético): **0 FP bloqueante** en falsos amigos; recall **informativo** (no bloquea) en variantes fuera de la spec v1 (DNI con puntos, IBAN con guiones, CIF en minúsculas…). Regla pre-registrada en `policies/gate.yaml` antes de medir (D1).
 - `policies/gate.yaml`:
   - umbrales del canary, tolerancia frente a la línea base y tope por ejecución;
   - **`model_pricing: {<modelo lógico>: {input_per_token, output_per_token}}`**: un prompt cuyo modelo no tenga tarifa → `FAIL` del gate determinista;
@@ -93,9 +93,9 @@ Verificado por la pre-revisión en LiteLLM 1.114.0:
 - Prueba contra el proxy real en el smoke (`mock-llm`), 0 €.
 
 ## T5 · Caso de uso `run_gate` + CLI (Implementador B) — `application/` + `scripts/eval_gate.py`
-- Gate determinista (prompts + métricas PII en `test` + adversarial según D1) → canary secuencial con `CostBreaker` → `GateReport` → veredicto y código de salida.
+- Gate determinista (prompts + métricas PII en `test` + 0 FP en el adversarial) → canary secuencial con `CostBreaker` → `GateReport` → veredicto y código de salida.
 - Sin la clave del proveedor (`OPENROUTER_API_KEY` ausente, p. ej. PR desde fork) → `INCONCLUSIVE` (2) limpio.
-- `--suite canary` (y `full` si D2-b lo incluye). Tests unitarios solo con fakes.
+- Solo `--suite canary` (D2-b). Tests unitarios solo con fakes.
 
 ## T6 · Informe y comentario (Implementador A)
 - Comentario Markdown con marcador único `<!-- llmgate-eval-gate -->` (actualización idempotente) e informe HTML autocontenido.
@@ -120,13 +120,13 @@ Verificado por la pre-revisión en LiteLLM 1.114.0:
     - `permissions` mínimas (`contents: read`, `pull-requests: write`, `actions: read`);
     - Actions de terceros fijadas por SHA;
     - **prohibido `pull_request_target`**.
-  - **Línea base:** se descarga solo de runs del mismo workflow y repo con `branch=main`, `event=push` y `conclusion=success`. El run en `push` a `main` depende de **D2-a**.
+  - **Línea base:** se descarga solo de runs del mismo workflow y repo con `branch=main`, `event=push` y `conclusion=success`. Disparo adicional en `push` a `main` **solo si cambian las 3 rutas** (D2-a), que publica el artefacto `eval-baseline` (JSON solo con métricas).
 - **`litellm/config.ci.yaml`:**
   - el modelo lógico mapeado a OpenRouter, con `model_info.input_cost_per_token`/`output_cost_per_token` fijados (sin ellos LiteLLM se salta la reserva previa de presupuesto);
   - mismas invariantes que la config local (`default_on`, `turn_off_message_logging`, `num_retries: 0`) más `general_settings.fail_closed_budget_enforcement: true`;
   - las comprueba `tests/infra/test_infra_config.py`, que se amplía para aceptar el proveedor real solo en este fichero.
 - **`litellm/config.yaml` local:** `fail_closed_budget_enforcement: true` + precios ficticios en `mock-chat`. **El smoke prueba la barrera 1**: una clave virtual con `max_budget` mínimo recibe un `422` de LiteLLM sin que la petición llegue a `mock-llm` (`/_requests`), con independencia del `CostBreaker`.
-- `eval-full.yml`: **según D2-b**.
+- `eval-full.yml`: **pospuesto a pre-release** (D2-b).
 - **Acciones del usuario:**
   - crear la clave de OpenRouter de CI con límite de crédito;
   - añadir el secreto `OPENROUTER_API_KEY`;
@@ -136,13 +136,10 @@ Verificado por la pre-revisión en LiteLLM 1.114.0:
 - PR real que empeora un prompt → `eval-gate` en rojo y merge bloqueado; enlace en el README.
 - Cierre: entregable, auditoría Neon `medium` en worker distinto, YAGNI, MEMORY + Obsidian, merge con visto bueno.
 
-## Decisiones del usuario (antes de T0)
-- **D1 · Conjunto adversarial:** elegir entre
-  - **(A)** 0 FP bloqueante en falsos amigos + recall **informativo** en variantes fuera de la spec v1 (DNI con puntos, IBAN con guiones);
-  - **(B)** ampliar antes ADR-002 y los validadores, calibrar en `calibration` y luego medir el adversarial con umbral bloqueante.
-- **D2 · Línea base y dataset completo:**
-  - **(a)** ¿canary en `push` a `main` cuando cambian las 3 rutas, para publicar la línea base? Cuesta ~0,01–0,02 $ por merge, con tope de 0,10 $.
-  - **(b)** ¿se crea en T0 un `evals/full/` sintético (~24–30 casos) para que `eval-full.yml` sea real, o se pospone `eval-full.yml`?
+## Decisiones del usuario (2026-12-17)
+- **D1 · Conjunto adversarial:** 0 FP bloqueante en falsos amigos; recall informativo en variantes fuera de la spec v1. Ampliar formatos (puntos, guiones) queda como mejora documentada, con ADR y calibración previa si se aborda.
+- **D2-a · Línea base:** canary también en `push` a `main` cuando cambian las 3 rutas (~0,01–0,02 $ por merge, tope 0,10 $).
+- **D2-b · Dataset completo:** `eval-full.yml` y su dataset sintético (~24–30 casos) se posponen a pre-release (antes del cierre público).
 
 ## Coste
 - `make check` y smoke: 0 €.
