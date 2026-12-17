@@ -24,10 +24,10 @@ from llmgate.pii.engine import PiiPolicy
 
 # Expresiones regulares. Presidio las compila; cada patrón se compila por separado,
 # así que los backreferences `\1` solo apuntan a grupos de su propio patrón.
-DNI_REGEX = r"(?<!\w)[0-9]{8}[- ]?[A-Za-z](?!\w)"
-NIE_REGEX = r"(?<!\w)[XYZxyz][0-9]{7}[- ]?[A-Za-z](?!\w)"
-IBAN_REGEX = r"(?<!\w)ES(?:[0-9]{22}|[0-9]{2}(?: [0-9]{4}){5})(?!\w)"
-CIF_REGEX = r"(?<!\w)[A-Za-z][0-9]{7}[0-9A-Ja-j](?!\w)"
+DNI_REGEX = r"(?<![^\W_])[0-9]{8}[- ]?[A-Za-z](?![^\W_])"
+NIE_REGEX = r"(?<![^\W_])[XYZxyz][0-9]{7}[- ]?[A-Za-z](?![^\W_])"
+IBAN_REGEX = r"(?<![^\W_])ES(?:[0-9]{22}|[0-9]{2}(?: [0-9]{4}){5})(?![^\W_])"
+CIF_REGEX = r"(?<![^\W_])[A-Za-z][0-9]{7}[0-9A-Ja-j](?![^\W_])"
 
 # Prefijo internacional: +34, 0034 o (+34), con un espacio opcional.
 PHONE_PREFIX_REGEX = r"(?:\+34|0034|\(\+34\)) ?"
@@ -42,7 +42,7 @@ PHONE_NATIONAL_REGEXES = (
 # Email sin consultar la Public Suffix List (tldextract la descarga de internet): basta un
 # dominio con al menos un punto y un TLD alfabético; en un filtro de privacidad prima el recall.
 EMAIL_REGEX = (
-    r"(?<![\w.+%-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![\w-])"
+    r"(?<![\w.+%-])[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}(?![^\W_]|-)"
 )
 EMAIL_PATTERN_SCORE = 0.9
 
@@ -105,7 +105,7 @@ def _phone_recognizer(policy: PiiPolicy) -> _ValidatedPatternRecognizer:
     patterns = [
         Pattern(
             name=f"phone_without_prefix_{index}",
-            regex=rf"(?<![\w+]){national}(?!\w)",
+            regex=rf"(?<![^\W_+]){national}(?![^\W_])",
             score=policy.phone.base_score_without_prefix,
         )
         for index, national in enumerate(PHONE_NATIONAL_REGEXES)
@@ -113,7 +113,7 @@ def _phone_recognizer(policy: PiiPolicy) -> _ValidatedPatternRecognizer:
     patterns += [
         Pattern(
             name=f"phone_with_prefix_{index}",
-            regex=rf"(?<![\w+]){PHONE_PREFIX_REGEX}{national}(?!\w)",
+            regex=rf"(?<![^\W_+]){PHONE_PREFIX_REGEX}{national}(?![^\W_])",
             score=policy.phone.base_score_with_prefix,
         )
         for index, national in enumerate(PHONE_NATIONAL_REGEXES)
