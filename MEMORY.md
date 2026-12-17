@@ -5,7 +5,7 @@
 - Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
-- **Fase 1 en curso** (rama `fase-1-pii`): **T0–T6 hechos** + carril rápido `fix(pii)` (email por regex propia: el EmailRecognizer de Presidio usaba tldextract → red y descartaba `.test`). **Medición única en `test` (2026-12-17, 58 textos): PASS**, P = R = F1 = 1,0 en las 6 entidades, 0 FP en hard negatives; cifra optimista (dataset sintético generado con las mismas reglas que el detector), ya no se recalibra contra `test`. `make smoke` real en verde (~70 s; mutación `default_on: false` atrapada). Siguiente: **cierre de Fase 1** (entregable + auditoría Neon `medium` en worker distinto, incluye los 2 carriles rápidos).
+- **Fase 1 terminada, pendiente de merge** (rama `fase-1-pii`): T0–T6 + carriles rápidos + 3 rondas de auditoría (**APROBADO** en ronda 3; resumen en `docs/phases/fase-1/auditoria-fase-1.md`). Medición única en `test`: PASS con 1,0 (optimista, dataset sintético). Guardrail según `docs/phases/fase-1/contrato-guardrail-r3.md`. Siguiente: merge a `main` con visto bueno y **preguntar al usuario antes de abrir la Fase 2**.
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
@@ -46,9 +46,9 @@
 - Fase 4 · Mini servidor MCP + cierre público
 
 ## Hallazgos abiertos
-- Auditoría Fase 1: ronda 1 y 2 **BLOQUEADO** (P0 guardrail). Ronda 3 con contrato nuevo (`docs/phases/fase-1/contrato-guardrail-r3.md`, opción C de Neon high aprobada por el usuario; `image_url` rechazado; PII en identificadores enmascarada): implementado en `bfc29c8` + entrega 2, smoke y streaming manual OK. Pendiente: re-auditoría ronda 3. Fase 2 debe añadir streaming al smoke (mock sin SSE) y revisar `api_base`/`api_key` en el cuerpo y claves `litellm_*` del cliente en `metadata`.
+- Aplazado a Fase 2 (de la auditoría): streaming en el smoke (mock sin SSE), `api_base`/`api_key`/`api_version`/`provider_specific_header` en el cuerpo, claves `litellm_*` del cliente en `metadata`, `requester_metadata` divergente, aviso de soporte 0 en `pii_eval`, campos muertos de `PiiPolicy`, NIE `X0000000`, auditar rechazos `unsupported`, conjunto adversarial manual.
 - T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). Política en la imagen vía `LLMGATE_PII_POLICY`; el proxy devuelve 4xx ante `PiiBlockedError` (smoke). Deps de la imagen fijadas en `docker/requirements-pii.txt` (regenerar desde `uv.lock`).
-- Carriles rápidos desde la última auditoría: 2 (`fix(pii)` email, `fix(pii)` partes de content). Auditoría por lotes a los ~5 o al cierre de Fase 1.
+- Carriles rápidos desde la última auditoría: 0 (la auditoría de cierre de Fase 1 cubrió todos).
 - Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.
 - Contexto de Presidio: requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
 - Skills de `.agents/skills/`: ninguna usada en Fase 1.

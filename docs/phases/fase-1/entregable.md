@@ -1,7 +1,7 @@
 # Fase 1 · Entregable — Filtrado de PII española
 
-- **Rama:** `fase-1-pii` (26 commits sobre `main`) · **Fecha:** 2026-12-17
-- **Estado:** T0–T6 hechos + 2 carriles rápidos. `make check` verde (344 tests, sin red ni gasto). `make smoke` real verde (~70 s, 0 €) sobre `1a456e9`; los commits posteriores solo tocan documentación.
+- **Rama:** `fase-1-pii` (41 commits sobre `main`) · **Fecha:** 2026-12-17
+- **Estado:** T0–T6 hechos + 2 carriles rápidos + correcciones de 3 rondas de auditoría (**APROBADO** en ronda 3, ver `auditoria-fase-1.md`). `make check` verde (467 tests, sin red ni gasto) y `make smoke` real verde (~75 s, 0 €) sobre el último commit de código (`d70fbf0`).
 
 ## Qué se entrega
 | Ticket | Pieza | Ficheros principales |
@@ -15,6 +15,7 @@
 | T6 | Imagen derivada de LiteLLM 1.114.0 por digest, compose, `mock-llm` y smoke real | `docker/`, `docker-compose.yml`, `litellm/config.yaml`, `scripts/smoke.*` |
 | fix | Email por regex propia (el reconocedor de Presidio descargaba la Public Suffix List y descartaba `.test`) | `recognizers.py` |
 | fix | Partes de `content` no analizables (`file`, `input_audio`, desconocidas) rechazadas (fail-closed) | `guardrail.py` |
+| auditoría | Guardrail en lista blanca tipada (contrato r3), CIF en minúsculas, `make check` en limpio, smoke con `pii_blocked`, deps de imagen fijadas, anidación extrema | `guardrail.py`, `validators.py`, `pyproject.toml`, `docker/`, `scripts/smoke.*` |
 
 ## Métricas (medición única en `test`, 58 textos)
 | Entidad | Soporte | Precisión | Recall | Umbral recall |
@@ -39,9 +40,10 @@
 ## Decisiones durante la fase (usuario)
 - Email: reconocedor propio sin red (frente a la lista offline de Presidio + cambiar el dataset).
 - Partes de `content` no analizables: rechazo.
+- Auditoría: guardrail en lista blanca → opción C híbrida (tras revisión de diseño con Neon `high`); `image_url` rechazado; PII en identificadores enmascarada; desvío del split documentado (conjunto adversarial en Fase 2).
 
 ## Riesgos y pendientes conocidos
-- Dependencias transitivas de Presidio/spaCy en la imagen sin fijar por lock.
 - `requires-python` ampliado a `<3.14` porque la imagen de LiteLLM trae Python 3.13; los tests locales corren en 3.12.
 - CIF con soporte justo (10 en `test`, 4 en `calibration`).
-- Tipos de llamada fuera de chat/embeddings (`responses`, `anthropic_messages`, `text_completion`…) se rechazan: si FinRAG o CampaignPilot los usan, habrá que ampliar la cobertura.
+- Tipos de llamada fuera de chat/embeddings (`responses`, `anthropic_messages`, `text_completion`…), partes `image_url` y cualquier clave fuera del contrato se rechazan: si FinRAG o CampaignPilot las usan, habrá que ampliar el contrato con ADR.
+- Pendientes aplazados a Fase 2: ver `auditoria-fase-1.md`.
