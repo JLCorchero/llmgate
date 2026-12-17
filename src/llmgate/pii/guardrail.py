@@ -23,8 +23,15 @@ from llmgate.pii.engine import PiiEngine, load_policy
 SUPPORTED_CALL_TYPES = frozenset({"completion", "acompletion", "embedding", "aembedding"})
 BLOCK_ERROR_CODE = "pii_blocked"
 UNSUPPORTED_ERROR_CODE = "pii_unsupported_call_type"
-# Partes de `content` que se dejan pasar sin analizar porque no contienen texto.
-ALLOWED_NON_TEXT_PARTS = frozenset({"image_url"})
+ALLOWED_MESSAGE_KEYS = frozenset(
+    {"role", "content", "name", "tool_calls", "tool_call_id", "function_call", "refusal"}
+)
+ALLOWED_ROLES = frozenset({"system", "developer", "user", "assistant", "tool", "function"})
+ALLOWED_TEXT_PART_KEYS = frozenset({"type", "text", "cache_control"})
+ALLOWED_IMAGE_PART_KEYS = frozenset({"type", "image_url"})
+ALLOWED_IMAGE_URL_KEYS = frozenset({"url", "detail"})
+ALLOWED_TOOL_CALL_KEYS = frozenset({"id", "type", "function"})
+ALLOWED_FUNCTION_KEYS = frozenset({"name", "arguments"})
 POLICY_ENV_VAR = "LLMGATE_PII_POLICY"
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[3] / "policies" / "pii.yaml"
 
@@ -55,13 +62,13 @@ class RedactionOutcome:
 
 
 def _redact_json_value(value: Any, scan_fn: Callable[[str], str]) -> Any:
-    """Enmascara recursivamente cadenas dentro de una estructura JSON decodificada."""
+    """Enmascara recursivamente claves y valores cadena dentro de un JSON decodificado."""
     if isinstance(value, str):
         return scan_fn(value)
     if isinstance(value, list):
         return [_redact_json_value(item, scan_fn) for item in value]
     if isinstance(value, dict):
-        return {k: _redact_json_value(v, scan_fn) for k, v in value.items()}
+        return {scan_fn(k): _redact_json_value(v, scan_fn) for k, v in value.items()}
     return value
 
 
@@ -74,28 +81,100 @@ def _redact_arguments(raw_args: str, scan_fn: Callable[[str], str]) -> str:
     return json.dumps(_redact_json_value(parsed, scan_fn), ensure_ascii=False)
 
 
-def _redact_message(message: dict[str, Any], scan_fn: Callable[[str], str]) -> None:
-    """Enmascara `content` (str o partes `text`) y `tool_calls[].function.arguments`."""
-    content = message.get("content")
+def _redact_content(content: Any, scan_fn: Callable[[str], str]) -> Any:
+    """Valida y enmascara `content` (`str`, lista de partes permitidas o `None`)."""
+    if content is None:
+        return None
     if isinstance(content, str):
-        message["content"] = scan_fn(content)
-    elif isinstance(content, list):
-        for part in content:
-            # Fail-closed: lo que no es texto analizable ni imagen (file, input_audio,
-            # tipos desconocidos) podría llevar PII que no sabemos inspeccionar.
-            part_type = part.get("type") if isinstance(part, dict) else None
-            if part_type == "text" and isinstance(part.get("text"), str):
-                part["text"] = scan_fn(part["text"])
-            elif part_type not in ALLOWED_NON_TEXT_PARTS:
-                raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+        return scan_fn(content)
+    if not isinstance(content, list):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
-    tool_calls = message.get("tool_calls")
-    if isinstance(tool_calls, list):
+    for part in content:
+        if not isinstance(part, dict):
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+        part_type = part.get("type")
+        if part_type == "text":
+            if not set(part).issubset(ALLOWED_TEXT_PART_KEYS) or not isinstance(
+                part.get("text"), str
+            ):
+                raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+            part["text"] = scan_fn(part["text"])
+        elif part_type == "image_url":
+            if not set(part).issubset(ALLOWED_IMAGE_PART_KEYS):
+                raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+            _redact_image_url(part.get("image_url"), scan_fn)
+        else:
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    return content
+
+
+def _redact_image_url(image_url: Any, scan_fn: Callable[[str], str]) -> None:
+    """Valida `image_url` y enmascara su URL salvo si es `data:` (contenido de imagen)."""
+    if not isinstance(image_url, dict) or not set(image_url).issubset(ALLOWED_IMAGE_URL_KEYS):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    url = image_url.get("url")
+    if not isinstance(url, str):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    # Un data URL es la imagen en base64: analizarlo daría falsos positivos y la rompería.
+    if not url.startswith("data:"):
+        image_url["url"] = scan_fn(url)
+
+
+def _scan_optional_str(container: dict[str, Any], key: str, scan_fn: Callable[[str], str]) -> None:
+    """Enmascara `container[key]` si es cadena; rechaza cualquier otro tipo que no sea None."""
+    if container.get(key) is None:
+        return
+    if not isinstance(container[key], str):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    container[key] = scan_fn(container[key])
+
+
+def _redact_function_object(fn: Any, scan_fn: Callable[[str], str]) -> None:
+    """Valida por lista blanca un objeto `function` / `function_call` y enmascara `arguments`."""
+    if not isinstance(fn, dict):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if not set(fn).issubset(ALLOWED_FUNCTION_KEYS):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if "name" in fn and fn["name"] is not None and not isinstance(fn["name"], str):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if "arguments" in fn and fn["arguments"] is not None:
+        if not isinstance(fn["arguments"], str):
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+        fn["arguments"] = _redact_arguments(fn["arguments"], scan_fn)
+
+
+def _redact_message(message: Any, scan_fn: Callable[[str], str]) -> None:
+    """Valida por lista blanca y enmascara los campos textuales de un mensaje."""
+    if not isinstance(message, dict):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if not set(message).issubset(ALLOWED_MESSAGE_KEYS):
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if message.get("role") not in ALLOWED_ROLES:
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+
+    if "content" in message:
+        message["content"] = _redact_content(message["content"], scan_fn)
+
+    for field in ("name", "refusal", "tool_call_id"):
+        _scan_optional_str(message, field, scan_fn)
+
+    if "tool_calls" in message and message["tool_calls"] is not None:
+        tool_calls = message["tool_calls"]
+        if not isinstance(tool_calls, list):
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
         for tool_call in tool_calls:
-            if isinstance(tool_call, dict):
-                fn = tool_call.get("function")
-                if isinstance(fn, dict) and isinstance(fn.get("arguments"), str):
-                    fn["arguments"] = _redact_arguments(fn["arguments"], scan_fn)
+            if (
+                not isinstance(tool_call, dict)
+                or not set(tool_call).issubset(ALLOWED_TOOL_CALL_KEYS)
+                or "function" not in tool_call
+            ):
+                raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+            _scan_optional_str(tool_call, "id", scan_fn)
+            _redact_function_object(tool_call["function"], scan_fn)
+
+    if "function_call" in message and message["function_call"] is not None:
+        _redact_function_object(message["function_call"], scan_fn)
 
 
 def redact_request(
@@ -143,10 +222,15 @@ def redact_request(
             cloned["input"] = [_scan_text(item) for item in raw_input]
     else:
         messages = cloned.get("messages")
-        if isinstance(messages, list):
-            for message in messages:
-                if isinstance(message, dict):
-                    _redact_message(message, _scan_text)
+        if not isinstance(messages, list):
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+        for message in messages:
+            _redact_message(message, _scan_text)
+
+    if "user" in cloned and cloned["user"] is not None:
+        if not isinstance(cloned["user"], str):
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+        cloned["user"] = _scan_text(cloned["user"])
 
     if blocked_entities:
         event = AuditEvent(

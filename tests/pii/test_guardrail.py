@@ -528,3 +528,360 @@ def test_explicit_policy_path_takes_precedence_over_env_var(
     result = asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
 
     assert result["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
+
+
+# ---------------------------------------------------------------------------
+# Ronda 2 · Lista blanca (fail-closed) y cobertura ampliada
+# ---------------------------------------------------------------------------
+
+
+def test_redact_request_masks_legacy_function_call_arguments(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "function_call": {
+                    "name": "lookup_client",
+                    "arguments": json.dumps({"dni": DNI, "email": EMAIL}),
+                },
+            },
+            {
+                "role": "assistant",
+                "content": None,
+                "function_call": {
+                    "name": "raw_call",
+                    "arguments": f"texto no json {DNI}",
+                },
+            },
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    first_fc = outcome.data["messages"][0]["function_call"]
+    assert first_fc["name"] == "lookup_client"
+    assert json.loads(first_fc["arguments"]) == {"dni": "<ES_DNI>", "email": "<EMAIL_ADDRESS>"}
+    assert outcome.data["messages"][1]["function_call"]["arguments"] == "texto no json <ES_DNI>"
+
+
+def test_redact_request_masks_message_name_and_refusal(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {"role": "user", "name": f"Usuario {DNI}", "content": "Hola"},
+            {"role": "assistant", "content": None, "refusal": f"No puedo contactar a {EMAIL}"},
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["messages"][0]["name"] == "Usuario <ES_DNI>"
+    assert outcome.data["messages"][1]["refusal"] == "No puedo contactar a <EMAIL_ADDRESS>"
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1, "EMAIL_ADDRESS": 1}
+
+
+def test_redact_request_masks_json_keys_and_values_in_tool_arguments(
+    engine: PiiEngine,
+) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "fn_name",
+                            "arguments": json.dumps({DNI: "ok", "nested": [{EMAIL: "v"}]}),
+                        },
+                    }
+                ],
+            },
+            {"role": "tool", "tool_call_id": "call_1", "content": "ok"},
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    raw_args = outcome.data["messages"][0]["tool_calls"][0]["function"]["arguments"]
+    assert json.loads(raw_args) == {"<ES_DNI>": "ok", "nested": [{"<EMAIL_ADDRESS>": "v"}]}
+
+
+@pytest.mark.parametrize(
+    ("call_type", "request_data"),
+    [
+        ("completion", {"model": "m", "messages": [{"role": "user", "content": "Hola"}]}),
+        ("embedding", {"model": "m", "input": "Hola"}),
+    ],
+    ids=["chat", "embedding"],
+)
+def test_redact_request_masks_top_level_user(
+    engine: PiiEngine,
+    call_type: str,
+    request_data: dict[str, Any],
+) -> None:
+    request = {**request_data, "user": f"cliente {DNI}"}
+
+    outcome = redact_request(request, call_type, engine, TEST_SALT)
+
+    assert outcome.data["user"] == "cliente <ES_DNI>"
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+@pytest.mark.parametrize(
+    ("call_type", "base_request", "bad_user"),
+    [
+        ("completion", {"model": "m", "messages": [{"role": "user", "content": "Hola"}]}, 123),
+        ("embedding", {"model": "m", "input": "Hola"}, ["u1"]),
+    ],
+    ids=["chat_int", "embedding_list"],
+)
+def test_redact_request_rejects_non_str_top_level_user(
+    engine: PiiEngine,
+    call_type: str,
+    base_request: dict[str, Any],
+    bad_user: Any,
+) -> None:
+    request = {**base_request, "user": bad_user}
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, call_type, engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+@pytest.mark.parametrize(
+    "request_data",
+    [
+        {"model": "m"},
+        {"model": "m", "messages": "no_es_lista"},
+        {"model": "m", "messages": ["no_es_dict"]},
+        {"model": "m", "messages": [{"role": "user", "content": "Hola", "extra": DNI}]},
+        {"model": "m", "messages": [{"role": "moderator", "content": "Hola"}]},
+        {"model": "m", "messages": [{"role": "user", "content": 123}]},
+        {"model": "m", "messages": [{"role": "assistant", "content": None, "tool_calls": "bad"}]},
+        {"model": "m", "messages": [{"role": "assistant", "content": None, "tool_calls": ["x"]}]},
+        {
+            "model": "m",
+            "messages": [
+                {"role": "user", "content": [{"type": "text", "text": "Hola", "extra": DNI}]}
+            ],
+        },
+        {
+            "model": "m",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image_url",
+                            "image_url": {"url": "https://example.invalid/a.png"},
+                            "extra": DNI,
+                        }
+                    ],
+                }
+            ],
+        },
+    ],
+    ids=[
+        "missing_messages",
+        "messages_not_list",
+        "message_not_dict",
+        "unknown_message_key",
+        "invalid_role",
+        "invalid_content_type",
+        "tool_calls_not_list",
+        "tool_call_not_dict",
+        "text_part_extra_key",
+        "image_part_extra_key",
+    ],
+)
+def test_redact_request_rejects_invalid_message_structure(
+    engine: PiiEngine,
+    request_data: dict[str, Any],
+) -> None:
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request_data, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+def test_redact_request_allows_valid_name_and_cache_control_without_pii(
+    engine: PiiEngine,
+) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "user",
+                "name": "alice_1",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": "Hola",
+                        "cache_control": {"type": "ephemeral"},
+                    }
+                ],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data == request
+    assert outcome.event is None
+
+
+@pytest.mark.parametrize(
+    "message",
+    [
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": "f", "arguments": {"dni": DNI}},
+                }
+            ],
+        },
+        {
+            "role": "assistant",
+            "content": None,
+            "function_call": {"name": "f", "arguments": {"dni": DNI}},
+        },
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": "f", "arguments": "{}", "note": DNI},
+                }
+            ],
+        },
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": 123, "arguments": "{}"},
+                }
+            ],
+        },
+        {
+            "role": "assistant",
+            "content": None,
+            "function_call": {"name": 123, "arguments": "{}"},
+        },
+        {
+            "role": "assistant",
+            "content": None,
+            "tool_calls": [
+                {
+                    "id": "call_1",
+                    "type": "function",
+                    "function": {"name": "f", "arguments": "{}"},
+                    "extra": DNI,
+                }
+            ],
+        },
+    ],
+    ids=[
+        "tool_call_arguments_dict",
+        "function_call_arguments_dict",
+        "tool_call_function_extra_key",
+        "tool_call_function_name_not_str",
+        "function_call_name_not_str",
+        "tool_call_extra_key",
+    ],
+)
+def test_redact_request_rejects_invalid_tool_call_and_function_call(
+    engine: PiiEngine,
+    message: dict[str, Any],
+) -> None:
+    request = {"model": "gpt-4o-mini", "messages": [message]}
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+# ---------------------------------------------------------------------------
+# Revisión del Orquestador (ronda 2): identificadores y URL de imagen
+# ---------------------------------------------------------------------------
+
+
+def test_tool_call_ids_are_scanned(engine: PiiEngine) -> None:
+    """`tool_call_id` y `tool_calls[].id` los fija el cliente: también pueden llevar PII."""
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {"id": f"call-{DNI}", "type": "function", "function": {"name": "f"}}
+                ],
+            },
+            {"role": "tool", "tool_call_id": f"call-{DNI}", "content": "ok"},
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data)
+    assert outcome.data["messages"][1]["tool_call_id"] == "call-<ES_DNI>"
+
+
+def test_http_image_url_is_scanned_and_data_url_is_kept(engine: PiiEngine) -> None:
+    data_url = "data:image/png;base64,iVBORw0KGgo12345678ZAAAA"
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "user",
+                "content": [
+                    {"type": "image_url", "image_url": {"url": f"https://example.com/{DNI}.png"}},
+                    {"type": "image_url", "image_url": {"url": data_url, "detail": "low"}},
+                ],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+    parts = outcome.data["messages"][0]["content"]
+
+    assert parts[0]["image_url"]["url"] == "https://example.com/<ES_DNI>.png"
+    assert parts[1]["image_url"] == {"url": data_url, "detail": "low"}
+
+
+@pytest.mark.parametrize(
+    "bad_message",
+    [
+        {"role": "tool", "tool_call_id": 123, "content": "ok"},
+        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": 1}}]},
+        {"role": "user", "content": [{"type": "image_url", "image_url": {"url": "x", "n": DNI}}]},
+        {"role": "user", "content": [{"type": "image_url", "image_url": f"https://x/{DNI}"}]},
+    ],
+    ids=["tool_call_id_not_str", "url_not_str", "image_url_extra_key", "image_url_not_object"],
+)
+def test_malformed_ids_and_image_urls_are_rejected(engine: PiiEngine, bad_message: dict) -> None:
+    request = {"model": "gpt-4o-mini", "messages": [bad_message]}
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
