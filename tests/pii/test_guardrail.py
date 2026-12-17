@@ -1493,3 +1493,187 @@ def test_extreme_nesting_is_rejected_cleanly(engine: PiiEngine, where: str) -> N
         redact_request(request, "completion", engine, TEST_SALT)
 
     assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+# ---------------------------------------------------------------------------
+# Fase 2 · T1a · Seguridad del guardrail
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        {"litellm_nota": DNI},
+        {"user_api_key_x": DNI},
+        {"_x": DNI},
+        {"litellm_x": {DNI: 1}},
+    ],
+    ids=["litellm_nota", "user_api_key_x", "underscore_x", "nested_key_under_prefix"],
+)
+def test_metadata_spoofed_proxy_prefixes_are_scanned(
+    engine: PiiEngine,
+    metadata: dict[str, Any],
+) -> None:
+    outcome = redact_request(_chat(metadata=metadata), "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data)
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_fixed_proxy_metadata_keys_keep_identity_without_scanning(engine: PiiEngine) -> None:
+    span = _NotCopyable()
+    request = _chat(
+        metadata={
+            "user_api_key_user_email": EMAIL,
+            "litellm_parent_otel_span": span,
+        }
+    )
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["metadata"]["litellm_parent_otel_span"] is span
+    assert outcome.data["metadata"]["user_api_key_user_email"] == EMAIL
+    assert outcome.event is None
+
+
+def test_unknown_metadata_key_with_non_json_value_keeps_identity_and_scans_key(
+    engine: PiiEngine,
+) -> None:
+    opaque = _NotCopyable()
+    request = _chat(metadata={"unknown_obj": opaque, f"campo-{DNI}": opaque})
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["metadata"]["unknown_obj"] is opaque
+    assert outcome.data["metadata"]["campo-<ES_DNI>"] is opaque
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+@pytest.mark.parametrize("top_key", ["_litellm_nota", "_router_nota"])
+def test_spoofed_top_level_proxy_prefixes_are_rejected(engine: PiiEngine, top_key: str) -> None:
+    request = _chat(**{top_key: DNI})
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert DNI not in str(exc_info.value)
+
+
+@pytest.mark.parametrize(
+    ("key", "value"),
+    [
+        ("api_key", "sk-secret-123"),
+        ("api_version", "2024-02-01"),
+        ("api_base", "https://attacker.invalid/v1"),
+        ("provider_specific_header", {"extra_headers": {"x-api-key": "sk-123"}}),
+    ],
+    ids=["api_key", "api_version", "api_base", "provider_specific_header"],
+)
+def test_client_credential_and_destination_keys_are_rejected(
+    engine: PiiEngine,
+    key: str,
+    value: Any,
+) -> None:
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(_chat(**{key: value}), "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+@pytest.mark.parametrize(
+    "bad_retries", [2, -1, "0", False, True], ids=["two", "neg", "str", "false", "true"]
+)
+def test_num_retries_nonzero_or_invalid_is_rejected(engine: PiiEngine, bad_retries: Any) -> None:
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(_chat(num_retries=bad_retries), "completion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+
+
+@pytest.mark.parametrize("ok_retries", [0, None], ids=["zero", "none"])
+def test_num_retries_zero_or_none_is_allowed(engine: PiiEngine, ok_retries: Any) -> None:
+    request = _chat(num_retries=ok_retries)
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["num_retries"] is ok_retries
+    assert outcome.event is None
+
+
+def test_requester_metadata_equal_keeps_single_count(engine: PiiEngine) -> None:
+    request = _chat(metadata={"nota": DNI, "requester_metadata": {"nota": DNI}})
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert outcome.data["metadata"]["nota"] == "<ES_DNI>"
+    assert outcome.data["metadata"]["requester_metadata"] == {"nota": "<ES_DNI>"}
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_requester_metadata_divergent_scans_separately_and_counts(engine: PiiEngine) -> None:
+    request = _chat(metadata={"nota": "limpio", "requester_metadata": {"nota": DNI}})
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data)
+    assert outcome.data["metadata"]["nota"] == "limpio"
+    assert outcome.data["metadata"]["requester_metadata"] == {"nota": "<ES_DNI>"}
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}
+
+
+def test_requester_metadata_divergent_with_extra_pii_counts_all(engine: PiiEngine) -> None:
+    request = _chat(metadata={"nota": DNI, "requester_metadata": {"nota": DNI, "extra": EMAIL}})
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    assert DNI not in json.dumps(outcome.data)
+    assert EMAIL not in json.dumps(outcome.data)
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 2, "EMAIL_ADDRESS": 1}
+
+
+def test_guardrail_async_pre_call_hook_audits_unsupported_rejection(
+    engine: PiiEngine,
+) -> None:
+    events: list[AuditEvent] = []
+    guardrail = LLMGatePiiGuardrail(engine=engine, sink=events.append, salt=TEST_SALT)
+    request = _chat(extra_body={"dni": DNI})
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert len(events) == 1
+    assert events[0].action == "reject"
+    assert events[0].call_type == "acompletion"
+    assert events[0].counts == {}
+    assert events[0].value_hashes == ()
+    assert DNI not in events[0].to_json()
+
+
+def test_streaming_without_stream_options_allows_injected_usage_flags(
+    engine: PiiEngine,
+) -> None:
+    """Regresión T1a: `stream: true` sin `stream_options` hace que LiteLLM inyecte
+    `_litellm_strip_stream_usage` y `_litellm_stream_usage_injected` antes del hook."""
+    request = {
+        "model": "gpt-4o-mini",
+        "stream": True,
+        "stream_options": {"include_usage": True},
+        "_litellm_strip_stream_usage": True,
+        "_litellm_stream_usage_injected": True,
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+    }
+
+    outcome = redact_request(request, "acompletion", engine, TEST_SALT)
+
+    assert outcome.data["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
+    assert outcome.data["_litellm_strip_stream_usage"] is True
+    assert outcome.data["_litellm_stream_usage_injected"] is True
+    assert outcome.event is not None
+    assert outcome.event.counts == {"ES_DNI": 1}

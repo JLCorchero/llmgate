@@ -114,3 +114,20 @@ def test_default_sink_emits_info_to_stream_even_if_root_is_silent() -> None:
     stream_handlers = [h for h in audit_logger.handlers if isinstance(h, logging.StreamHandler)]
     assert len(stream_handlers) == 1
     assert audit_logger.isEnabledFor(logging.INFO)
+
+
+def test_audit_event_reject_serializes_without_values() -> None:
+    event = AuditEvent(
+        call_type="acompletion",
+        action="reject",
+        counts={},
+        value_hashes=(),
+    )
+    parsed = json.loads(event.to_json())
+
+    assert parsed == {
+        "action": "reject",
+        "call_type": "acompletion",
+        "counts": {},
+        "value_hashes": [],
+    }
