@@ -63,3 +63,9 @@ LLMGate es una capa de LLMOps para FinRAG y CampaignPilot. Debe ser reproducible
 - (−) Imagen derivada que mantener y acoplamiento a la versión de LiteLLM → digest fijado y verificación de contrato en `make smoke`.
 - (−) Dos bases en una instancia: dueño de cada una documentado aquí.
 - Requiere un secreto de CI (`OPENROUTER_API_KEY`, clave dedicada con límite de crédito) restringido al workflow del gate.
+
+## Anexo T0 · Verificaciones (2026-12-17)
+- **LiteLLM fijado en `1.114.0`** (última estable). Verificado en el código instalado: `general_settings.fail_closed_budget_enforcement`, `default_on` de guardrails, `turn_off_message_logging` y la cabecera `x-litellm-num-retries` existen. `CustomGuardrail`, `UserAPIKeyAuth` y `DualCache` se importan junto a Presidio y spaCy en Python 3.12 sin conflictos.
+- **`presidio-anonymizer` eliminado:** exige `cryptography ≥ 50`, sin wheels para macOS Intel (entorno local del usuario). El enmascarado lo hace nuestro `engine.apply_policy` (ya previsto en T3), así que no hace falta: una dependencia menos.
+- **`litellm` sin el extra `[proxy]` en local:** el extra arrastra `cryptography ≥ 49` (mismo problema). En local basta `litellm` para importar los hooks y testear el guardrail; el proxy completo corre en la imagen Linux de T6, que usa `litellm[proxy]==1.114.0`.
+- **Pendiente para T6** (Docker Desktop no estaba en marcha): fijar el digest de `ghcr.io/berriai/litellm:v1.114.0` y comprobar su versión de Python dentro de la imagen derivada.

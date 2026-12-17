@@ -80,3 +80,7 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 - (−) CI más pesado (servicios Postgres + LiteLLM) y una imagen derivada que mantener.
 - (−) Casos del canary y aserciones mantenidos a mano (ruta protegida).
 - (−) El bloqueo efectivo depende de que el usuario active el check obligatorio en GitHub.
+
+## Anexo T0 · Motor NLP (2026-12-17)
+- Sonda real: con `spacy.blank("es")` a secas, **el contexto tampoco sube el score**, porque el tokenizador en blanco deja los lemas vacíos y el `LemmaContextAwareEnhancer` de Presidio compara lemas.
+- **Solución verificada:** componente spaCy mínimo `lower_lemma` que fija `token.lemma_ = token.lower_`. Con él, un móvil sin prefijo pasa de 0,30 a 0,65 con `móvil` o `llamar` y se queda en 0,30 sin contexto (`Pedido 612345678 enviado`). Sigue sin descargar modelos. Se implementa en T3 con su test.

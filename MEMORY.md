@@ -5,7 +5,7 @@
 - Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
-- **Siguiente paso:** T0 en la rama `fase-1-pii`.
+- **Fase 1 en curso** (rama `fase-1-pii`): **T0 hecho** (pyproject + `uv.lock`, políticas pre-registradas con test candado, verificaciones en anexos de ADR-001/002). Siguiente: **T1** (validadores, Implementador A).
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
@@ -46,9 +46,11 @@
 - Fase 4 · Mini servidor MCP + cierre público
 
 ## Hallazgos abiertos
-- T0 debe verificar: compatibilidad imagen LiteLLM ↔ Presidio/spaCy, versión mínima de LiteLLM (≥ v1.90.0 según el Auditor) y realce por contexto con `spacy.blank("es")`.
-- Skills de `.agents/skills/`: sin instalar; decidir en T0 (Prompt A no exigió ninguna).
+- T6: fijar el digest de `ghcr.io/berriai/litellm:v1.114.0` y comprobar el Python de la imagen (requiere Docker Desktop en marcha).
+- Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.
+- Contexto de Presidio: requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
+- Skills de `.agents/skills/`: ninguna necesaria para T1–T4 (Python puro); revisar antes de T5–T6.
 - Check obligatorio de `main` y secreto `OPENROUTER_API_KEY` de CI: los configura el usuario en GitHub (Fase 2).
 
 ## Comandos
-- `make check` · `make smoke` · `make help`
+- `make check` · `make smoke` · `make help` · `uv sync --extra proxy` (para el guardrail)
