@@ -1,6 +1,6 @@
 # ADR-002 · Filtrado PII para España y Eval Gate *canary* en CI
 
-- **Estado:** Propuesto (pendiente de pre-revisión del Auditor en `high` y aprobación del usuario)
+- **Estado:** Propuesto · revisado tras la pre-revisión del Auditor (`APROBADO CON CONDICIONES`, 2026-12-17) · pendiente de aceptación del usuario
 - **Fecha:** 2026-12-17
 - **Relacionado:** ADR-001 (stack, coste y límites de LiteLLM)
 
@@ -10,63 +10,73 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 ## Decisión A · Filtrado PII
 
 ### Arquitectura
-- **Guardrail propio de LiteLLM** (`CustomGuardrail`, `mode: pre_call`) que ejecuta Presidio **en proceso** con reconocedores españoles propios. Descartada la integración nativa de LiteLLM con Presidio por HTTP: añade 2 contenedores y red, y complica cargar reconocedores con validación matemática y hacer tests deterministas.
-- Núcleo puro y testeable sin LiteLLM: `src/llmgate/pii/validators.py` (funciones puras) → `recognizers.py` (Presidio) → `engine.py` (analizar + aplicar política) → `guardrail.py` (adaptador fino a LiteLLM).
-- Política en `policies/pii.yaml`: por entidad, `mask` (defecto: `<DNI>`, `<IBAN>`…) o `block` (rechazo 4xx con motivo, sin eco del texto). Umbral de puntuación por entidad.
-- Auditoría: `pii_events` guarda tipo, recuento, acción y hash salado; **nunca el texto**.
+- **Guardrail propio de LiteLLM** (`CustomGuardrail`, `mode: pre_call`, `default_on: true`) que ejecuta Presidio **en proceso** dentro de la imagen derivada de ADR-001. Descartada la integración nativa por HTTP: 2 contenedores más, red y reconocedores con checksum difíciles de cargar y de testear.
+- Núcleo puro y testeable sin LiteLLM: `validators.py` (funciones puras) → `recognizers.py` (Presidio) → `engine.py` (analizar + aplicar política) → `guardrail.py` (adaptador fino).
+- **Motor NLP:** `NlpEngine` ligero sobre `spacy.blank("es")` (tokenización y lemas mínimos, sin descargar modelos). No se usa `NoOpNlpEngine`: sin tokens, el realce por contexto no funciona. Compatibilidad a verificar en T0.
+- **Cobertura del guardrail:** `messages[].content` (str y partes `text`), `messages[].tool_calls[].function.arguments`, mensajes `role: "tool"` y `input` de embeddings. Partes no textuales (`image_url`…) intactas. `response_format`, `tools` y `tool_choice` intactos. Tipos de llamada no soportados → rechazo (fail-closed).
+- Políticas separadas (creadas en T0 por el Orquestador):
+  - `policies/pii.yaml` (runtime): por entidad, acción `mask` (defecto) o `block`, umbral de score y placeholder. **`block` prevalece sobre `mask`** si un texto tiene ambas.
+  - `policies/gate.yaml` (evaluación): umbrales de métricas PII y del canary, tolerancias de regresión y topes de coste.
+- **Placeholders unificados:** el nombre de la entidad, `<ES_DNI>`, `<ES_NIE>`, `<ES_IBAN>`, `<ES_CIF>`, `<ES_PHONE>`, `<EMAIL_ADDRESS>`.
+- Auditoría: tipo, recuento, acción y hash con sal obligatoria (`PII_HASH_SALT`; sin sal, el guardrail no arranca). En Fase 1 va a un *sink* inyectable (logger JSON estructurado); en Fase 3, a `pii_events`.
 
-### Reconocedores (validación real, no solo regex)
-| Entidad | Detección | Validación |
+### Reconocedores
+| Entidad | Detección | Validación (`validate_result`) |
 |---|---|---|
-| `ES_DNI` | 8 dígitos + letra | letra = `TRWAGMYFPDXBNJZSQVHLCKE[n mod 23]` |
-| `ES_NIE` | `X/Y/Z` + 7 dígitos + letra | prefijo → `0/1/2` y módulo 23 |
-| `ES_IBAN` | `ES` + 22 dígitos, con o sin espacios | ISO 13616: reordenar, letras→números, `mod 97 == 1` |
-| `ES_CIF` | letra de organización + 7 dígitos + control | dígito o letra de control según tipo de entidad |
-| `ES_PHONE` | `+34`/`0034` opcional + 9 dígitos que empiezan por 6/7/8/9 | prefijo válido; contexto sube la puntuación |
-| `EMAIL` | reconocedor de Presidio | — |
-- Sin la validación, el candidato se descarta (no se baja la puntuación: se descarta) → menos falsos positivos.
-- Palabras de contexto en español (`DNI`, `titular`, `IBAN`, `cuenta`, `móvil`…) solo suben la puntuación, nunca crean una detección.
-- **Fuera de v1:** nombres propios y direcciones (NER con spaCy `es`). Si da tiempo, solo como métrica informativa, nunca en el gate.
+| `ES_DNI` | 8 dígitos + letra; mayúsculas o minúsculas; separador opcional `-` o espacio | letra = `TRWAGMYFPDXBNJZSQVHLCKE[n mod 23]` |
+| `ES_NIE` | `X/Y/Z` + 7 dígitos + letra; misma normalización | prefijo → `0/1/2`, luego módulo 23 |
+| `ES_IBAN` | `ES` + 22 dígitos; espacios en grupos de 4 o sin ellos; mayúsculas o minúsculas | ISO 13616: reordenar, letras → números, `mod 97 == 1` |
+| `ES_CIF` | letra de `ABCDEFGHJNPQRSUVW` + 7 dígitos + control | algoritmo AEAT: suma de pares + suma de dígitos de impares ×2 → `d = (10 − s mod 10) mod 10`. Control **solo letra** (`JABCDEFGHI[d]`) para `N, P, Q, R, S, W` y cuando los 2 primeros dígitos son `00`; **solo dígito** para `A, B, E, H`; **cualquiera de los dos** para el resto |
+| `ES_PHONE` | 9 dígitos que empiezan por 6/7 (móvil) u 8/9 (fijo); separadores aceptados: espacio, `-`, `.` en grupos `3-3-3` o `3-2-2-2`; prefijo `+34`, `0034` o `(+34)` | sin checksum → `None`. Se excluyen los números corporativos `800/900/901/902/905` |
+| `EMAIL_ADDRESS` | reconocedor de Presidio | — |
+
+- **Contrato de `validate_result`:** `False` descarta el candidato; `True` (entidades con checksum) fija el score a 1,0; `None` (`ES_PHONE`) conserva el score base para que el contexto pueda subirlo.
+- **Teléfonos (decisión del usuario, 2026-12-17): se exige `+34` o contexto.** Score base sin prefijo `0,3` < umbral `0,5`; con prefijo `0,6`. Las palabras de contexto (`móvil`, `teléfono`, `tel.`, `llamar`, `WhatsApp`…) suben el score por encima del umbral. Así, el contexto solo sube puntuación y nunca crea una detección desde cero. Un móvil suelto sin contexto se acepta como limitación medida.
+- Se rechaza `00000000T` y cualquier DNI con número `0` (no expedible). Límites de palabra obligatorios: `REFX1234567L` no es un NIE.
+- **Fuera de v1:** nombres propios y direcciones (NER). Si da tiempo, solo como métrica informativa.
 
 ### Dataset y métricas
-- `evals/pii/`: **80–100 textos sintéticos** (≈ 50 % banca/normativa, 50 % marketing/e-commerce), identificadores generados con checksum válido (cero PII real), anotados por *span* `(inicio, fin, tipo)`.
-- ≥ 25 % ***hard negatives***: `UE 2024/1689`, `Reglamento (UE) 2016/679`, `BOE-A-2024-…`, IDs de campaña (`CMP-2024-000123`), SKUs, importes (`1.234,56 €`), fechas, DNIs con letra errónea, IBAN con dígitos de control inválidos.
-- Split fijo `calibration` (40 %) / `test` (60 %) con semilla; los umbrales se ajustan **solo** en `calibration`.
-- Métricas por *span* exacto y por entidad: Precision, Recall, F1, FP en *hard negatives*; desempate determinista `(score, start, end, entity)`.
+- `evals/pii/`: **80–100 textos sintéticos multi-entidad** (≈ 50 % banca/normativa, 50 % marketing/e-commerce), producidos por un **generador determinista con semilla** (`scripts/gen_pii_dataset.py`) que usa los validadores de T1 y calcula los offsets. Cero PII real.
+- **Soporte mínimo en `test`:** ≥ 20 ocurrencias de `ES_DNI`, `ES_NIE` y `ES_IBAN`, y ≥ 10 de `ES_CIF`, `ES_PHONE` y `EMAIL_ADDRESS`.
+- ≥ 25 % ***hard negatives***: `UE 2024/1689`, `Reglamento (UE) 2016/679`, `BOE-A-2024-…`, `CMP-2024-000123`, SKUs de 9 dígitos, importes (`1.234,56 €`), fechas, DNI con letra errónea **junto a palabra de contexto**, IBAN con control inválido y números `900`.
+- Split fijo `calibration` 40 % / `test` 60 %, **estratificado por dominio y tipo de entidad**; los umbrales se ajustan **solo** en `calibration`, y `--split calibration` es el valor por defecto en desarrollo.
+- Métricas por *span* exacto y por entidad (un solape parcial o un tipo equivocado cuentan como FP + FN): Precision, Recall, F1 y FP en *hard negatives*. Resolución de solapes: `(-score, -(end-start), start, end, entity)`; orden de salida `(start, end, entity)`.
 
-### Umbrales pre-registrados (antes de ver números)
-- Recall `ES_DNI`, `ES_NIE`, `ES_IBAN` ≥ **0,95** en `test`.
-- Precision global ≥ **0,95** en `test`; F1 global ≥ **0,93**.
-- **0 FP** en *hard negatives* legales y de campaña.
+### Umbrales pre-registrados (en `policies/gate.yaml`, antes de ver números)
+- Recall `ES_DNI`, `ES_NIE`, `ES_IBAN` ≥ **0,95**; recall `ES_CIF`, `ES_PHONE`, `EMAIL_ADDRESS` ≥ **0,90** (todo en `test`).
+- Precision global ≥ **0,95**; F1 global ≥ **0,93**.
+- **0 FP** en *hard negatives*.
 - Si un umbral falla en `test`, no se retoca contra `test`: se documenta, se corrige en `calibration` y se re-ejecuta `test` una sola vez.
 
 ## Decisión B · Eval Gate en CI
 
 ### Contrato de prompts
 - `prompts/<id>.yaml`: `id`, `version` (semver), `owner` (`finrag`/`campaignpilot`), `model` (modelo lógico de LiteLLM), `template`, `output_schema` (JSON Schema opcional), `canary_cases` (ref.). Validado con Pydantic.
+- Cambiar `template`, `model` u `output_schema` exige subir `version` (lo comprueba el gate determinista).
 
 ### Fases del gate (workflow `eval-gate.yml`)
 1. **Disparo:** PR que cambia `prompts/**`, `policies/**` o `src/llmgate/pii/**`.
-2. **Gate determinista sin LLM (siempre, 0 €):** validación de esquema de prompts, cambios de versión coherentes (cambiar `template` exige subir `version`), métricas PII sobre `evals/pii` split `test` contra umbrales, tests de contrato.
-3. **Canary (solo si 2 pasa):** 8–12 casos críticos por proyecto afectado, llamados a través de LiteLLM con el guardrail activo.
-   - Modelo: pequeño y estable de pago vía **OpenRouter prepago** (no `:free`, ver ADR-001), temperatura 0, semilla si el proveedor la admite.
-   - **Tope duro doble:** clave de OpenRouter dedicada a CI con límite de crédito propio + clave virtual de LiteLLM con `max_budget ≤ 0,10 $` por ejecución. Si se alcanza el tope → `INCONCLUSIVE`.
-   - Puntuación **determinista** (sin LLM-juez): validez contra `output_schema`, campos obligatorios, aserciones por caso (contiene/no contiene, rango numérico, etiqueta exacta), ausencia de PII en la salida.
-4. **Veredicto:** `PASS` / `FAIL` (cae bajo umbral o regresa > tolerancia frente a `main`) / `INCONCLUSIVE` (red, 429, tope de gasto, proveedor caído; **no aprueba** y se reintenta manualmente).
-5. **Publicación:** comentario único y actualizado en el PR con el diff de métricas frente a la línea base de `main` + **informe HTML como artefacto** del workflow (0 €) + check obligatorio en la protección de rama de `main` (lo configura el usuario).
-- **Dataset completo:** `eval-full.yml` con `workflow_dispatch` / pre-release; nunca en cada PR.
+2. **Gate determinista sin LLM (siempre, 0 €):** esquema de prompts y versionado, métricas PII en `test` contra `policies/gate.yaml` y tests de contrato.
+3. **Canary (solo si 2 pasa): máximo 12 casos en total por PR** (decisión del usuario, 2026-12-17), priorizando los proyectos afectados.
+   - **Runtime en CI:** Postgres y LiteLLM (imagen derivada) como servicios del job; se emite una clave virtual efímera con `max_budget ≤ 0,10 $`.
+   - **Cortacircuitos propio fail-closed** en el *harness*: llamadas **secuenciales**, `max_tokens` fijo por caso y acumulador de coste peor caso (precio × tokens máximos) que **aborta antes** de una llamada que pudiera rebasar 0,10 $. Tercera barrera: clave OpenRouter de CI con límite de crédito propio.
+   - Modelo pequeño y estable de pago vía OpenRouter (ADR-001), temperatura 0.
+   - Puntuación **determinista** (sin LLM-juez): validez contra `output_schema`, campos obligatorios, aserciones por caso y ausencia de PII en la salida.
+4. **Veredicto y código de salida:** `PASS` = `0`; `FAIL` = `1` (bajo umbral o regresión mayor que la tolerancia); `INCONCLUSIVE` = `2` (red, 429, 5xx, `503` de *fail-closed*, `BudgetExceededError` o corte del cortacircuitos). Un rechazo del guardrail (`block`) se identifica por su código de error propio en el cuerpo y se evalúa como resultado del caso, no como fallo de infraestructura. `INCONCLUSIVE` no aprueba el check.
+5. **Publicación:** comentario único y actualizado en el PR con el diff frente a la línea base + **informe HTML como artefacto** (0 €) + check obligatorio en la protección de `main` (lo configura el usuario).
+- **Línea base:** métricas del último run verde de `main` (artefacto). Si no existe o ha caducado, se evalúa solo contra umbrales absolutos y el comentario lo indica. Tolerancia en `policies/gate.yaml` (borrador: −0 pp en PII, −1 caso en canary).
+- **Dataset completo:** `eval-full.yml` (`workflow_dispatch` / pre-release); nunca en cada PR.
 - **Demo:** un PR real que empeora un prompt y queda bloqueado, enlazado en el README.
-
-### Línea base
-- Métricas de `main` guardadas como artefacto del último run verde de `main` (y en `eval_runs` en local). Tolerancia de regresión pre-registrada en `policies/gate.yaml` (borrador: −0 pp en métricas PII, −1 caso en canary).
 
 ## Alternativas descartadas
 - **Dataset completo en cada PR:** coste y latencia sin valor marginal.
 - **LLM-juez en el canary:** caro, no determinista y *flaky* para un check bloqueante.
-- **Contenedor Presidio por HTTP:** ver arriba.
+- **Presidio por HTTP / `NoOpNlpEngine`:** ver arriba.
 - **Solo regex:** recall alto pero FP altos en referencias legales e importes.
+- **Detectar cualquier secuencia de 9 dígitos como teléfono:** FP en SKUs e IDs de pedido.
 
 ## Consecuencias
-- (+) Gate barato, determinista y explicable; métrica PII medible y defendible en entrevista.
-- (−) Mantener dataset y aserciones del canary a mano; los casos son ruta protegida.
+- (+) Gate barato, determinista y explicable; tope de coste con tres barreras; métrica PII defendible.
+- (−) CI más pesado (servicios Postgres + LiteLLM) y una imagen derivada que mantener.
+- (−) Casos del canary y aserciones mantenidos a mano (ruta protegida).
 - (−) El bloqueo efectivo depende de que el usuario active el check obligatorio en GitHub.

@@ -11,8 +11,8 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 2. **Presupuesto global del portfolio:** `≤ 20 €/mes` compartido (excepcional `25–30 €/mes` justificado). Coste mensual marginal de LLMGate: **0 €**. Ningún proveedor de pago sin tope duro (prepago o `max_budget` que corte). Fuente de verdad de solo lectura: `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (no se edita sin confirmación del usuario).
 3. **Stack:** Python 3.12+ (`uv`, `ruff`, `pytest`), FastAPI + Pydantic v2, PostgreSQL + Alembic, LiteLLM Proxy (versión fijada), Microsoft Presidio, OpenTelemetry + Arize Phoenix local, SDK oficial `mcp`; UI en React (Vite) + TypeScript + Tailwind. `Makefile` con `make check` y `make smoke`.
 4. **Fuera de alcance (YAGNI):** caché semántica, Locust, Grafana, Kubernetes, Langfuse, Azure, **Streamlit (prohibido)**. No reimplementar el enrutado de LiteLLM.
-5. **Privacidad:** ningún texto con PII sin filtrar sale hacia un proveedor externo; datasets solo sintéticos (checksums válidos, cero PII real); nunca se registra el texto original en logs, trazas ni BD (solo tipo de entidad, recuento y hash).
-6. **Eval Gate acotado:** en cada PR solo gate determinista + canary de 8–12 casos con tope duro por ejecución (`≤ 0,10 $`); el dataset completo solo en workflow manual / pre-release.
+5. **Privacidad:** ningún texto con PII sin filtrar sale hacia un proveedor externo (guardrail con `default_on: true`); datasets solo sintéticos (checksums válidos, cero PII real); nunca se registra el texto original en logs, trazas, errores ni BD (`turn_off_message_logging: true`; solo tipo de entidad, recuento, acción y hash salado).
+6. **Eval Gate acotado:** en cada PR solo gate determinista + canary de **máximo 12 casos en total** con tope duro por ejecución (`≤ 0,10 $`, aplicado por LiteLLM y por un cortacircuitos propio); el dataset completo solo en workflow manual / pre-release. Cualquier recarga de la bolsa OpenRouter requiere confirmación del usuario.
 7. **Sin punto único de fallo:** la integración con FinRAG y CampaignPilot (`LLM_BASE_URL`) es opcional; sus demos públicas no dependen de LLMGate. Sin proxy público desplegado.
 8. **Cero secretos** en Git y en Obsidian; nunca leer ni imprimir `.env` (solo comprobar que la variable existe).
 
@@ -27,10 +27,14 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 
 ### Rutas protegidas (solo Orquestador + usuario)
 - `SPEC.md`, `AGENTS.md`, `MEMORY.md`
-- contratos públicos: `prompts/` (prompts versionados), `policies/` (umbrales del gate y política PII), `src/llmgate/api/schemas.py`, `docs/api/`
+- contratos públicos y reglas pre-registradas: `prompts/` (prompts versionados), `policies/` (umbrales del gate y política PII), `src/llmgate/api/schemas.py`
+- evaluación: `evals/` (datasets y splits; los genera un script determinista en `scripts/` que puede escribir un worker, pero el Orquestador revisa la salida y hace el commit)
 - ADR: `docs/adr/`
 - dependencias: `pyproject.toml`, `uv.lock`, `web/package.json`, `web/package-lock.json`
-- evaluación e infraestructura: `evals/` (datasets, splits, umbrales), `litellm/config.yaml`, `migrations/`, `.github/workflows/`, `docker-compose.yml`
+
+### Rutas de infraestructura (worker solo si el ticket lo declara; revisión estricta del Orquestador)
+- `litellm/config.yaml`, `docker/` (Dockerfile de LiteLLM + Presidio), `docker-compose.yml`, `migrations/`, `.github/workflows/`
+- Todo cambio aquí exige en la revisión: `default_on: true` y `turn_off_message_logging: true` intactos, `num_retries: 0`, versiones fijadas y ningún secreto.
 
 ### Agentes
 | Rol | Modelo | Herramienta / lanzamiento | Responsabilidad |
@@ -50,7 +54,7 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 Cambio de spec no previsto · decisión crítica o irreversible (seguridad, borrados, pago, infraestructura, escritura fuera del repo salvo las 2 notas del proyecto en Obsidian) · ambigüedad con distinto impacto.
 
 ### Carriles
-- **Completo** (flujo de abajo): cambio de SPEC o de contrato, fuentes o endpoints nuevos, rutas protegidas, ficheros críticos (`src/llmgate/pii/`, guardrail y callbacks de LiteLLM, presupuestos/fallback, workflows de CI, migraciones), o > 150 líneas de producción / > 2 ficheros de producción.
+- **Completo** (flujo de abajo): cambio de SPEC o de contrato, fuentes o endpoints nuevos, rutas protegidas, ficheros críticos (`src/llmgate/pii/`, guardrail y callbacks de LiteLLM, presupuestos/fallback, cortacircuitos de coste, rutas de infraestructura), o > 150 líneas de producción / > 2 ficheros de producción.
 - **Rápido** (mantenimiento, bugfix, pulido acotado; ≤ 150 líneas, ≤ 2 ficheros, sin contrato ni rutas protegidas): una sola entrega con test de regresión + arreglo. El Orquestador comprueba que el test falla sin el arreglo (`git stash push -- <ficheros_produccion>`), corre suite + smoke + `git diff --stat` y hace un único commit `fix(...)` en rama corta; el merge sigue requiriendo visto bueno. **1 carril = 1 commit.** Sin plan ni pre-revisión; tras ~5 carriles rápidos desde la última auditoría (comprobados en `git log`) o al abrir la siguiente fase completa, lanzar auditoría por lotes.
 
 ### Flujo
@@ -80,9 +84,7 @@ Se crean en Fase 0 y se actualizan al cerrar cada fase (Etapa 5).
 - `AGENTS.md` y `SPEC.md` prevalecen sobre la skill. Una skill nunca justifica dependencias sin ADR.
 - Excluir las skills que envían código o datos a servicios externos.
 
-## Módulos opcionales (§2b) — candidatos, pendientes de Prompt A
-> No activos hasta que el Prompt A (Calibración) los confirme o los pode. Se listan para que el Auditor evalúe si aplican.
-- **ML / LLM / Evaluación** (dataset PII, canary, umbrales del gate): rutas `evals/` y `policies/` ya protegidas arriba; umbrales pre-registrados en ADR-002; split `calibration`/`test`; desempates deterministas.
-- **UI / Frontend** (panel React, Fase 3): escenarios en `tests/ui_scenarios.md` y lint `jsx-a11y`.
-- **API pública ↔ Frontend** (API de solo lectura que alimenta el panel, Fase 3): snapshot `docs/api/openapi.json` + tipos `openapi-typescript`.
-- **Fuentes externas sin versionar** (formato de callbacks/respuestas de LiteLLM y OpenRouter): verificación de contrato de claves y tipos en `make smoke`.
+## Módulos activos (§2b, calibrados con Prompt A el 2026-12-17)
+- **ML / LLM / Evaluación (desde Fase 1):** umbrales pre-registrados en `policies/` antes de medir; split fijo `calibration`/`test` estratificado, prohibido ajustar contra `test`; desempate determinista de *spans* `(-score, -(end-start), start, end, entity)`; en CI, veredicto `PASS`/`FAIL`/`INCONCLUSIVE` con códigos de salida `0`/`1`/`2` y tope duro por ejecución. Ejecuciones largas o con cuota, fuera del ciclo del ticket.
+- **Fuentes externas sin versionar (desde Fase 1, T4):** imagen de LiteLLM fijada por digest; `make smoke` verifica contra el proxy real con proveedor falso local (0 €) las claves y tipos esperados, el paso intacto de `response_format`/`tools`/`tool_choice`, `default_on` del guardrail y la no-fuga de PII en logs y errores.
+- **Podados:** API pública ↔ Frontend (bastan `schemas.py` protegido y un test de contrato JSON). **UI / Frontend** se re-evalúa con Prompt A al abrir la Fase 3 (nueva capa).
