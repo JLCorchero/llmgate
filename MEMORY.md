@@ -6,6 +6,7 @@
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
 - **Fase 1 terminada y fusionada en `main`** (merge `8b0eca3`, 2026-12-17): T0–T6 + carriles rápidos + 3 rondas de auditoría (**APROBADO** en ronda 3; resumen en `docs/phases/fase-1/auditoria-fase-1.md`). Medición única en `test`: PASS con 1,0 (optimista, dataset sintético). Guardrail según `docs/phases/fase-1/contrato-guardrail-r3.md`. Siguiente: **preguntar al usuario antes de abrir la Fase 2**.
+- **Fase 2 abierta** (rama `fase-2-eval-gate`, 2026-12-17, con OK del usuario): borrador de plan `docs/phases/fase-2/plan.md` (T0–T8) + ADR-003 propuesto. En pre-revisión de Neon `high`. **Sin tickets abiertos** hasta aprobar el plan.
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
