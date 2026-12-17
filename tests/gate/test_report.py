@@ -284,6 +284,8 @@ REPORT_FIELDS = {
     "canary",
     "comparison",
     "cost_worst_case_usd",
+    "reasons",
+    "adversarial",
 }
 
 
