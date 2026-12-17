@@ -1677,3 +1677,100 @@ def test_streaming_without_stream_options_allows_injected_usage_flags(
     assert outcome.data["_litellm_stream_usage_injected"] is True
     assert outcome.event is not None
     assert outcome.event.counts == {"ES_DNI": 1}
+
+
+# ---------------------------------------------------------------------------
+# T1c · Integración: PII pegada a `_` en campos no textuales (sin tocar guardrail.py)
+# ---------------------------------------------------------------------------
+
+
+def _sin_pii_en_claro(data: Any) -> None:
+    serializado = json.dumps(data, ensure_ascii=False)
+    assert "12345678Z" not in serializado
+    assert "9121000418450200051332" not in serializado
+
+
+def test_guion_bajo_en_metadata_no_deja_pii_en_claro(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": "Hola"}],
+        "metadata": {"nota_12345678Z": "cli_ES9121000418450200051332"},
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    _sin_pii_en_claro(outcome.data["metadata"])
+    assert outcome.event is not None
+    assert outcome.event.action == "mask"
+
+
+def test_guion_bajo_en_tool_call_id_no_deja_pii_en_claro(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_12345678Z",
+                        "type": "function",
+                        "function": {"name": "lookup_client", "arguments": "{}"},
+                    }
+                ],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    _sin_pii_en_claro(outcome.data["messages"][0]["tool_calls"][0]["id"])
+
+
+def test_guion_bajo_en_nombre_de_funcion_no_deja_pii_en_claro(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {"name": "buscar_12345678Z", "arguments": "{}"},
+                    }
+                ],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    _sin_pii_en_claro(outcome.data["messages"][0]["tool_calls"][0]["function"]["name"])
+
+
+def test_guion_bajo_en_claves_de_arguments_no_deja_pii_en_claro(engine: PiiEngine) -> None:
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [
+                    {
+                        "id": "call_1",
+                        "type": "function",
+                        "function": {
+                            "name": "lookup_client",
+                            "arguments": '{"dni_12345678Z": "ok"}',
+                        },
+                    }
+                ],
+            }
+        ],
+    }
+
+    outcome = redact_request(request, "completion", engine, TEST_SALT)
+
+    _sin_pii_en_claro(outcome.data["messages"][0]["tool_calls"][0]["function"]["arguments"])

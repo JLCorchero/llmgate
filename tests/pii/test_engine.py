@@ -425,3 +425,98 @@ def test_email_no_consulta_la_lista_de_sufijos_publicos(
 def test_audit_r2_cif_con_control_en_minuscula_se_detecta(motor: PiiEngine) -> None:
     texto = "CIF p0012345e"
     assert _tuplas(motor.analyze(texto)) == [_span(texto, "p0012345e", "ES_CIF")]
+
+
+# ---------------------------------------------------------------------------
+# T1c (ADR-002, anexo «Fronteras de los reconocedores»): `_` como separador
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("texto", "esperado"),
+    [
+        ("nota_12345678Z", "nota_<ES_DNI>"),
+        ("factura_12345678Z.pdf", "factura_<ES_DNI>.pdf"),
+        ("nie_X1234567L", "nie_<ES_NIE>"),
+        ("cliente_ES9121000418450200051332", "cliente_<ES_IBAN>"),
+        ("cif_B12345674", "cif_<ES_CIF>"),
+        ("tel_+34612345678", "tel_<ES_PHONE>"),
+        ("tel_0034612345678", "tel_<ES_PHONE>"),
+        ("tel_(+34)612345678", "tel_<ES_PHONE>"),
+        ("+34612345678_ext", "<ES_PHONE>_ext"),
+        ("mi movil es id_612345678", "mi movil es id_<ES_PHONE>"),
+        ("_12345678Z_", "_<ES_DNI>_"),
+        ("12345678Z_cliente", "<ES_DNI>_cliente"),
+        ("ES9121000418450200051332_ok", "<ES_IBAN>_ok"),
+        ("B12345674_2026", "<ES_CIF>_2026"),
+        ("ana@example.com_extra", "<EMAIL_ADDRESS>_extra"),
+        ("_ana@example.com_", "<EMAIL_ADDRESS>_"),
+    ],
+    ids=[
+        "dni_tras_guion_bajo",
+        "dni_con_extension",
+        "nie_tras_guion_bajo",
+        "iban_tras_guion_bajo",
+        "cif_tras_guion_bajo",
+        "telefono_con_mas_34",
+        "telefono_con_0034",
+        "telefono_con_parentesis",
+        "telefono_con_prefijo_antes_de_guion_bajo",
+        "telefono_sin_prefijo_tras_palabra_de_contexto",
+        "dni_entre_guiones_bajos_markdown",
+        "dni_antes_de_guion_bajo",
+        "iban_antes_de_guion_bajo",
+        "cif_antes_de_guion_bajo",
+        "email_seguido_de_guion_bajo",
+        "email_entre_guiones_bajos_markdown",
+    ],
+)
+def test_guion_bajo_no_impide_enmascarar_pii(motor: PiiEngine, texto: str, esperado: str) -> None:
+    assert motor.redact(texto).text == esperado
+
+
+@pytest.mark.parametrize(
+    "texto",
+    [
+        "ref12345678Z",
+        "REFX1234567L",
+        "PREFIXB12345674",
+        "NOTES9121000418450200051332",
+        "12345678Zñ",
+        "á12345678Z",
+        "518e6638-4ce6-fcc7-de10-23a31224776e",
+        "761280ffb589676b7e9cd9fb38a793d43d5952de53f3bc5a078b05f07127803b",
+        "sku_612345678",
+        "movil_612345678",
+        "ana@example.com-extra",
+    ],
+    ids=[
+        "dni_pegado_a_letras",
+        "nie_pegado_a_letras",
+        "cif_pegado_a_letras",
+        "iban_pegado_a_letras",
+        "dni_seguido_de_enye",
+        "dni_seguido_de_a_con_tilde",
+        "uuid_con_forma_de_dni",
+        "sha256_con_forma_de_dni",
+        "telefono_sin_prefijo_en_sku",
+        "telefono_sin_prefijo_en_movil_pegado",
+        "email_seguido_de_guion",
+    ],
+)
+def test_pii_pegada_a_letras_o_digitos_o_sin_limite_real_no_se_detecta(
+    motor: PiiEngine, texto: str
+) -> None:
+    assert motor.analyze(texto) == []
+    assert motor.redact(texto).text == texto
+
+
+def test_regresion_email_con_guion_en_el_dominio_se_detecta_entero(motor: PiiEngine) -> None:
+    texto = "ana@example.com-extra.org"
+    assert _tuplas(motor.analyze(texto)) == [("EMAIL_ADDRESS", 0, len(texto))]
+
+
+def test_regresion_email_con_guion_bajo_en_el_local_part_se_enmascara_entero(
+    motor: PiiEngine,
+) -> None:
+    assert motor.redact("ana_b@example.com").text == "<EMAIL_ADDRESS>"

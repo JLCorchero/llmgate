@@ -140,3 +140,79 @@ def test_el_analizador_solo_soporta_las_seis_entidades_propias(policy: PiiPolicy
     analizador = build_analyzer(policy)
     assert analizador is not None
     assert sorted(analizador.get_supported_entities(language="es")) == sorted(ENTITIES)
+
+
+# ---------------------------------------------------------------------------
+# T1c · Fronteras Unicode: `_` es separador, letras y dígitos no (ADR-002, anexo)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("entidad", "texto", "inicio", "fin"),
+    [
+        ("ES_DNI", "nota_12345678Z", 5, 14),
+        ("ES_DNI", "_12345678Z_", 1, 10),
+        ("ES_DNI", "12345678Z_cliente", 0, 9),
+        ("ES_NIE", "nie_X1234567L", 4, 13),
+        ("ES_IBAN", "cliente_ES9121000418450200051332", 8, 32),
+        ("ES_CIF", "cif_B12345674", 4, 13),
+        ("ES_CIF", "B12345674_2026", 0, 9),
+    ],
+    ids=[
+        "dni_tras_guion_bajo",
+        "dni_entre_guiones_bajos",
+        "dni_antes_de_guion_bajo",
+        "nie_tras_guion_bajo",
+        "iban_tras_guion_bajo",
+        "cif_tras_guion_bajo",
+        "cif_antes_de_guion_bajo",
+    ],
+)
+def test_checksum_acepta_guion_bajo_como_frontera(
+    por_entidad: dict, entidad: str, texto: str, inicio: int, fin: int
+) -> None:
+    resultados = _reconocedor(por_entidad, entidad).analyze(texto, [entidad])
+    assert [(r.start, r.end, r.score) for r in resultados] == [(inicio, fin, 1.0)]
+
+
+@pytest.mark.parametrize(
+    ("entidad", "texto"),
+    [
+        ("ES_DNI", "ref12345678Z"),
+        ("ES_DNI", "12345678Zñ"),
+        ("ES_DNI", "á12345678Z"),
+        ("ES_NIE", "REFX1234567L"),
+        ("ES_CIF", "PREFIXB12345674"),
+        ("ES_IBAN", "NOTES9121000418450200051332"),
+    ],
+    ids=[
+        "dni_pegado_a_letra",
+        "dni_seguido_de_enye",
+        "dni_precedido_de_a_con_tilde",
+        "nie_pegado_a_letras",
+        "cif_pegado_a_letras",
+        "iban_pegado_a_letras",
+    ],
+)
+def test_checksum_no_relaja_letras_ni_digitos_contiguos(
+    por_entidad: dict, entidad: str, texto: str
+) -> None:
+    assert _reconocedor(por_entidad, entidad).analyze(texto, [entidad]) == []
+
+
+def test_telefono_con_prefijo_acepta_guion_bajo_como_frontera(por_entidad: dict) -> None:
+    texto = "tel_+34612345678"
+    resultados = _reconocedor(por_entidad, "ES_PHONE").analyze(texto, ["ES_PHONE"])
+    mejor = max(resultados, key=lambda r: r.score)
+    assert (mejor.start, mejor.end, mejor.score) == (4, len(texto), 0.6)
+
+
+def test_email_acepta_guion_bajo_tras_el_dominio(por_entidad: dict) -> None:
+    texto = "ana@example.com_extra"
+    resultados = _reconocedor(por_entidad, "EMAIL_ADDRESS").analyze(texto, ["EMAIL_ADDRESS"])
+    assert [(r.start, r.end) for r in resultados] == [(0, 15)]
+
+
+def test_email_no_acepta_guion_tras_el_dominio(por_entidad: dict) -> None:
+    texto = "ana@example.com-extra"
+    assert _reconocedor(por_entidad, "EMAIL_ADDRESS").analyze(texto, ["EMAIL_ADDRESS"]) == []
