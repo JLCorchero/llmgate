@@ -55,4 +55,4 @@
 - Check obligatorio de `main` y secreto `OPENROUTER_API_KEY` de CI: los configura el usuario en GitHub (Fase 2).
 
 ## Comandos
-- `make check` · `make smoke` · `make help` · `uv sync --extra proxy` (para el guardrail)
+- `make check` · `make smoke` · `make help`
