@@ -48,8 +48,7 @@ endif
 
 smoke: structure ## Smoke real determinista (lo ejecuta el Orquestador)
 ifneq ($(HAS_COMPOSE),)
-	docker compose config --quiet
-	@echo "smoke: docker compose config OK (el smoke de extremo a extremo llega en T4)"
+	@scripts/smoke.sh
 else
-	@echo "smoke: Fase 0, solo esqueleto (sin docker-compose.yml todavía)"
+	@echo "smoke: sin docker-compose.yml todavía"
 endif

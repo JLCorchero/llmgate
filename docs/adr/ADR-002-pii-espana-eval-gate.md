@@ -26,7 +26,7 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 | `ES_DNI` | 8 dígitos + letra; mayúsculas o minúsculas; separador opcional `-` o espacio | letra = `TRWAGMYFPDXBNJZSQVHLCKE[n mod 23]` |
 | `ES_NIE` | `X/Y/Z` + 7 dígitos + letra; misma normalización | prefijo → `0/1/2`, luego módulo 23 |
 | `ES_IBAN` | `ES` + 22 dígitos; espacios en grupos de 4 o sin ellos; mayúsculas o minúsculas | ISO 13616: reordenar, letras → números, `mod 97 == 1` |
-| `ES_CIF` | letra de `ABCDEFGHJNPQRSUVW` + 7 dígitos + control | algoritmo AEAT: suma de pares + suma de dígitos de impares ×2 → `d = (10 − s mod 10) mod 10`. Control **solo letra** (`JABCDEFGHI[d]`) para `N, P, Q, R, S, W` y cuando los 2 primeros dígitos son `00`; **solo dígito** para `A, B, E, H`; **cualquiera de los dos** para el resto |
+| `ES_CIF` | letra de `ABCDEFGHJNPQRSUVW` + 7 dígitos + control | algoritmo AEAT: suma de pares + suma de dígitos de impares ×2 → `d = (10 − s mod 10) mod 10`. Control **solo letra** (`JABCDEFGHI[d]`) para `N, P, Q, R, S, W` y cuando los 2 primeros dígitos son `00` (esta regla prevalece sobre el tipo de organización); **solo dígito** para `A, B, E, H`; **cualquiera de los dos** para el resto |
 | `ES_PHONE` | 9 dígitos que empiezan por 6/7 (móvil) u 8/9 (fijo); separadores aceptados: espacio, `-`, `.` en grupos `3-3-3` o `3-2-2-2`; prefijo `+34`, `0034` o `(+34)` | sin checksum → `None`. Se excluyen los números corporativos `800/900/901/902/905` |
 | `EMAIL_ADDRESS` | reconocedor de Presidio | — |
 
@@ -80,3 +80,17 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 - (−) CI más pesado (servicios Postgres + LiteLLM) y una imagen derivada que mantener.
 - (−) Casos del canary y aserciones mantenidos a mano (ruta protegida).
 - (−) El bloqueo efectivo depende de que el usuario active el check obligatorio en GitHub.
+
+## Anexo T0 · Motor NLP (2026-12-17)
+- Sonda real: con `spacy.blank("es")` a secas, **el contexto tampoco sube el score**, porque el tokenizador en blanco deja los lemas vacíos y el `LemmaContextAwareEnhancer` de Presidio compara lemas.
+- **Solución verificada:** componente spaCy mínimo `lower_lemma` que fija `token.lemma_ = token.lower_`. Con él, un móvil sin prefijo pasa de 0,30 a 0,65 con `móvil` o `llamar` y se queda en 0,30 sin contexto (`Pedido 612345678 enviado`). Sigue sin descargar modelos. Se implementa en T3 con su test.
+
+## Anexo Fase 1 · Desvío del split (auditoría de cierre, 2026-12-17)
+- **Desvío:** `scripts/gen_pii_dataset.py` estratifica el split por `(dominio, hard_negative)`, no por tipo de entidad como pedía la Decisión A. Resultado: `ES_CIF` queda con 4 spans en `calibration` y 10 en `test` (justo el mínimo).
+- **Decisión del usuario:** no regenerar `evals/pii/` (ya se midió `test` una vez); se documenta el desvío. El soporte mínimo en `test` se cumple para las 6 entidades.
+- **Compensación en Fase 2:** antes de usar estas métricas como línea base del Eval Gate se añade un **conjunto adversarial manual pequeño** (CIF en minúsculas, DNI con puntos, IBAN con guiones, variantes que el generador no produce), con la misma regla de no ajustar contra `test`.
+
+## Anexo Fase 1 · Contrato del guardrail tras la auditoría (2026-12-17)
+- La cobertura de la Decisión A se sustituye por `docs/phases/fase-1/contrato-guardrail-r3.md` (opción C de la revisión de diseño, aprobada por el usuario): lista blanca tipada también del nivel superior, claves internas del proxy intactas y sin copia profunda, escaneo de todo campo de texto del cliente.
+- **`image_url` deja de pasar intacto: se rechaza en v1** (FinRAG y CampaignPilot solo envían texto). Reabrirlo exige un ADR.
+- La PII en identificadores (nombres de función, ids, `model`) se enmascara como en el resto de campos.

@@ -1,0 +1,36 @@
+# Umbrales de evaluación y topes del Eval Gate. Ruta protegida: solo Orquestador + usuario.
+# Pre-registrados en T0 (2026-12-17), ANTES de ver ningún número, según ADR-002.
+version: 1
+pii:
+  split: test
+  min_recall:
+    ES_DNI: 0.95
+    ES_NIE: 0.95
+    ES_IBAN: 0.95
+    ES_CIF: 0.90
+    ES_PHONE: 0.90
+    EMAIL_ADDRESS: 0.90
+  min_precision_global: 0.95
+  min_f1_global: 0.93
+  max_false_positives_hard_negatives: 0
+  min_support_test:
+    ES_DNI: 20
+    ES_NIE: 20
+    ES_IBAN: 20
+    ES_CIF: 10
+    ES_PHONE: 10
+    EMAIL_ADDRESS: 10
+canary:
+  max_cases_total: 12
+  max_cost_usd_per_run: 0.10
+  sequential: true
+  temperature: 0
+regression_tolerance:
+  pii_metrics_pp: 0      # puntos porcentuales permitidos de caída frente a main
+  canary_cases: 1        # casos que pueden pasar de PASS a FAIL frente a main
+full_eval:
+  max_cost_usd_per_run: 0.50
+exit_codes:
+  PASS: 0
+  FAIL: 1
+  INCONCLUSIVE: 2

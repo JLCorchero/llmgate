@@ -5,7 +5,7 @@
 - Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
-- **Siguiente paso:** T0 en la rama `fase-1-pii`.
+- **Fase 1 terminada, pendiente de merge** (rama `fase-1-pii`): T0–T6 + carriles rápidos + 3 rondas de auditoría (**APROBADO** en ronda 3; resumen en `docs/phases/fase-1/auditoria-fase-1.md`). Medición única en `test`: PASS con 1,0 (optimista, dataset sintético). Guardrail según `docs/phases/fase-1/contrato-guardrail-r3.md`. Siguiente: merge a `main` con visto bueno y **preguntar al usuario antes de abrir la Fase 2**.
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
@@ -40,14 +40,18 @@
 
 ## Fases
 - Fase 0 · diseño y esqueleto — **en curso**
-- Fase 1 · PII España (T0–T6) — plan en borrador v2
+- Fase 1 · PII España (T0–T6) — tickets hechos, falta cierre
 - Fase 2 · Eval Gate en CI
 - Fase 3 · FinOps, fallback, Postgres, Phoenix y panel (re-evaluar módulo UI con Prompt A)
 - Fase 4 · Mini servidor MCP + cierre público
 
 ## Hallazgos abiertos
-- T0 debe verificar: compatibilidad imagen LiteLLM ↔ Presidio/spaCy, versión mínima de LiteLLM (≥ v1.90.0 según el Auditor) y realce por contexto con `spacy.blank("es")`.
-- Skills de `.agents/skills/`: sin instalar; decidir en T0 (Prompt A no exigió ninguna).
+- Aplazado a Fase 2 (de la auditoría): streaming en el smoke (mock sin SSE), `api_base`/`api_key`/`api_version`/`provider_specific_header` en el cuerpo, claves `litellm_*` del cliente en `metadata`, `requester_metadata` divergente, aviso de soporte 0 en `pii_eval`, campos muertos de `PiiPolicy`, NIE `X0000000`, auditar rechazos `unsupported`, conjunto adversarial manual.
+- T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). Política en la imagen vía `LLMGATE_PII_POLICY`; el proxy devuelve 4xx ante `PiiBlockedError` (smoke). Deps de la imagen fijadas en `docker/requirements-pii.txt` (regenerar desde `uv.lock`).
+- Carriles rápidos desde la última auditoría: 0 (la auditoría de cierre de Fase 1 cubrió todos).
+- Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.
+- Contexto de Presidio: requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
+- Skills de `.agents/skills/`: ninguna usada en Fase 1.
 - Check obligatorio de `main` y secreto `OPENROUTER_API_KEY` de CI: los configura el usuario en GitHub (Fase 2).
 
 ## Comandos
