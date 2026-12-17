@@ -15,7 +15,7 @@ Un **único check obligatorio** (`eval-gate`) en todos los PR a `main`.
 - Demo: un PR real que empeora un prompt y queda bloqueado.
 
 ## Orden y dependencias
-`T0 → T1a → T1b → T2a → T2b → T3 → T4 → T5 → T6 → T7 → T8`
+`T0 → T1a → T1b → T1c → T2a → T2b → T3 → T4 → T5 → T6 → T7 → T8`
 - T1a (seguridad) va antes que todo el gate. T2a/T2b son dominio puro y pueden solaparse con T1b (ficheros disjuntos).
 - `ports.py` tiene un solo dueño por ticket: T3 lo crea (`PromptSource`, `BaselineStore`, `PiiScanner`) y T4 añade `LlmClient`; **T3 y T4 no van en paralelo**.
 
@@ -54,6 +54,14 @@ Verificado por la pre-revisión en LiteLLM 1.114.0:
 - P2 menores de Fase 1 en el mismo ticket, solo si caben (≤ 150 líneas); si no, carril rápido aparte:
   - aviso de soporte 0 en `pii_eval`;
   - NIE `X0000000` (acotar: `X/Y/Z` + `0000000`).
+
+## T1c · Fronteras de los reconocedores: `_` como separador (Implementador A; carril completo, fichero crítico `recognizers.py`)
+- Decisión del usuario (B1) y especificación en el anexo «Fronteras de los reconocedores» de ADR-002.
+- **Fuente:** `prerevision-fronteras-pii.md`.
+- **Tests en rojo:** los casos y las 6 mutaciones de su § P2.
+- **Ficheros:** el único fichero de producción es `recognizers.py`, y los tests van en `test_recognizers.py`, `test_engine.py` y `test_guardrail.py`, este último solo para la integración.
+- **Medición:** se mide en `calibration` antes y después del cambio, nunca en `test` ni en el adversarial.
+- Va antes de T5.
 
 ## T2a · Dominio: veredicto, coste y arquitectura (Implementador A) — `src/llmgate/gate/domain/`
 - `Verdict` tri-estado con códigos desde `policies/gate.yaml`.

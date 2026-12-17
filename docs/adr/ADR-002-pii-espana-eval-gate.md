@@ -111,3 +111,21 @@ Aprobados por el usuario con el plan v3 (`docs/phases/fase-2/plan.md`) y ADR-003
 - **Línea base (D2-a):** el canary corre también en `push` a `main` cuando cambian `prompts/**`, `policies/**` o `src/llmgate/pii/**`. La línea base solo se toma de esos runs en verde.
 - **Dataset completo (D2-b):** `eval-full.yml` y su dataset se posponen a pre-release.
 - **Campos declarativos de `policies/pii.yaml`:** `default_action: mask` y `unsupported_call_type: block` no los lee el código. Se mantienen como declaración de lo que el guardrail ya hace, con un candado que impide que diverjan.
+
+## Anexo Fase 2 · Fronteras de los reconocedores: `_` como separador (decisión del usuario, 2026-12-17)
+Origen: hallazgo del Orquestador al revisar T1a, con pre-revisión de Neon `high` (`docs/phases/fase-2/prerevision-fronteras-pii.md`, APROBADO CON CONDICIONES, opción **B1**).
+- **Problema:** con `(?<!\w)`/`(?!\w)`, la PII pegada a `_` no se detecta en ningún campo. Ejemplos: `nota_12345678Z`, `factura_12345678Z.pdf`, `cli_ES9121000418450200051332`, `tel_+34612345678`, `ana@example.com_extra`, `_12345678Z_` en Markdown. Con guion sí se detecta. La diferencia no responde a una regla de negocio: `\w` incluye `_`. Levanta la exclusión de `docs/phases/fase-1/contrato-guardrail-r3.md` («límites de palabra con `_`»).
+- **Decisión (B1), en el ticket T1c del carril completo, entre T1b y T5; solo cambia `recognizers.py`:**
+  - DNI, NIE, IBAN y CIF usan las fronteras Unicode `(?<![^\W_])` / `(?![^\W_])`;
+  - el teléfono usa `(?<![^\W_+])` / `(?![^\W_])`;
+  - el email solo cambia su frontera derecha, a `(?![^\W_]|-)`;
+  - nunca se usan clases ASCII (`12345678Zñ` debe seguir sin detectarse) ni `(?![^\W_-])`.
+- **Se mantiene fuera, por diseño:**
+  - **PII pegada a letras o dígitos** (`ref12345678Z`, `REFX1234567L`, `NOTES9121…`). Relajarlo introduce falsos positivos en UUID, MD5 y SHA-256 (0,01–0,06 % en Monte Carlo, y hasta el 8 % sin fronteras).
+  - **Teléfono sin prefijo pegado a su palabra de contexto** (`movil_612345678`). `spacy.blank("es")` no lo separa en tokens.
+- **Coste aceptado:** alrededor del 4 % de los identificadores con la forma exacta `order_<8 dígitos><letra>` o `prod_<letra><8 dígitos>` se enmascaran, igual que ya ocurre con guion. Los hashes, UUID, base64 e identificadores `call_…` dan 0 FP en 50 000 muestras.
+- **Pre-registro:** ninguna fila de `evals/pii/dataset.jsonl` ni de `adversarial.jsonl` contiene `_`. Los umbrales y el adversarial no cambian.
+- **Orden de medición:**
+  1. **Medición base en `calibration`, antes del cambio (2026-12-17):** PASS, P = R = F1 = 1,00 en las 6 entidades y 0 FP en *hard negatives* (38 textos).
+  2. Implementación y nueva medición, de nuevo solo en `calibration`.
+  3. `test` y el adversarial se miden una única vez en T5, sin reajustar las fronteras después.
