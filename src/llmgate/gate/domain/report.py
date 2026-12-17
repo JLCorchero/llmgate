@@ -5,6 +5,8 @@ No contiene ningún campo de texto libre del modelo ni del prompt renderizado (c
 
 from __future__ import annotations
 
+import re
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from llmgate.gate.domain.canary import CaseResult
@@ -114,6 +116,16 @@ def canary_verdict(summary: CanarySummary, min_cases_pass: int, comparison: Comp
     return Verdict.FAIL
 
 
+_REASON_RE = re.compile(r"^[a-z0-9_:]+$")
+
+
+class AdversarialSummary(_Strict):
+    """Resumen numérico del conjunto adversarial (sin textos)."""
+
+    false_friend_fp: int = Field(ge=0)
+    variant_recall: dict[str, float]
+
+
 class GateReport(_Strict):
     """Informe mínimo del gate. Sin texto libre del modelo ni del prompt."""
 
@@ -124,3 +136,13 @@ class GateReport(_Strict):
     canary: CanarySummary | None
     comparison: Comparison | None
     cost_worst_case_usd: float
+    reasons: list[str] = Field(default_factory=list)
+    adversarial: AdversarialSummary | None = None
+
+    @field_validator("reasons")
+    @classmethod
+    def _normalized_reasons(cls, items: list[str]) -> list[str]:
+        for item in items:
+            if not _REASON_RE.fullmatch(item):
+                raise ValueError(f"motivo no normalizado en GateReport.reasons: {item!r}")
+        return items

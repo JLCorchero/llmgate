@@ -5,6 +5,7 @@ from collections.abc import Mapping, Sequence
 from llmgate.gate.domain.outcome import LlmOutcome, LlmRequest
 from llmgate.gate.domain.prompts import PromptSpec
 from llmgate.gate.domain.report import Baseline
+from llmgate.gate.ports import AdversarialResult, PiiEvalResult
 
 
 class FakePromptSource:
@@ -62,3 +63,25 @@ class FakeLlmClient:
         outcome = self._script[self._index]
         self._index += 1
         return outcome
+
+
+class FakePiiEvaluator:
+    """Evaluador PII en memoria para tests."""
+
+    def __init__(
+        self,
+        split_results: Mapping[str, PiiEvalResult] | None = None,
+        adversarial_result: AdversarialResult | None = None,
+    ) -> None:
+        self._split_results = dict(split_results) if split_results is not None else {}
+        self._adversarial_result = adversarial_result or AdversarialResult(
+            false_friend_fp=0, variant_recall={}
+        )
+
+    def evaluate_split(self, split: str) -> PiiEvalResult:
+        if split in self._split_results:
+            return self._split_results[split]
+        return PiiEvalResult(passed=True, failures=[], metrics={})
+
+    def evaluate_adversarial(self) -> AdversarialResult:
+        return self._adversarial_result
