@@ -5,7 +5,7 @@
 - Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
-- **Fase 1 en curso** (rama `fase-1-pii`): **T0 y T1 hechos** (base + políticas pre-registradas; validadores con 145 tests y 4 mutaciones atrapadas). Siguiente: **T2** (generador determinista del dataset, Implementador B).
+- **Fase 1 en curso** (rama `fase-1-pii`): **T0, T1 y T2 hechos** (base y políticas; validadores; dataset v1 de 96 textos, semilla 20261217, soporte mínimo cumplido con CIF justo en 10). Siguiente: **T3** (reconocedores Presidio + motor, Implementador A).
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
