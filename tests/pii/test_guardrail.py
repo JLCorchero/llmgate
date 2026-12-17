@@ -458,3 +458,27 @@ def test_redact_request_masks_every_message_not_only_the_last(engine: PiiEngine)
     ]
     assert outcome.event is not None
     assert outcome.event.counts == {"ES_DNI": 1, "EMAIL_ADDRESS": 2}
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"type": "file", "file": {"file_data": "data:application/pdf;base64,QUJD"}},
+        {"type": "input_audio", "input_audio": {"data": "QUJD", "format": "wav"}},
+        {"type": "input_text", "text": f"DNI {DNI}"},
+        "texto suelto sin tipo",
+    ],
+    ids=["file", "input_audio", "unknown_type", "non_dict"],
+)
+def test_redact_request_rejects_content_parts_it_cannot_scan(engine: PiiEngine, part: Any) -> None:
+    """Fail-closed: solo se aceptan partes `text` (analizadas) e `image_url` (sin texto)."""
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": [{"type": "text", "text": "Hola"}, part]}],
+    }
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        redact_request(request, "acompletion", engine, TEST_SALT)
+
+    assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
+    assert DNI not in str(exc_info.value)

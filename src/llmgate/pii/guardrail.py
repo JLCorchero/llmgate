@@ -22,6 +22,8 @@ from llmgate.pii.engine import PiiEngine, load_policy
 SUPPORTED_CALL_TYPES = frozenset({"completion", "acompletion", "embedding", "aembedding"})
 BLOCK_ERROR_CODE = "pii_blocked"
 UNSUPPORTED_ERROR_CODE = "pii_unsupported_call_type"
+# Partes de `content` que se dejan pasar sin analizar porque no contienen texto.
+ALLOWED_NON_TEXT_PARTS = frozenset({"image_url"})
 DEFAULT_POLICY_PATH = Path(__file__).resolve().parents[3] / "policies" / "pii.yaml"
 
 
@@ -77,10 +79,13 @@ def _redact_message(message: dict[str, Any], scan_fn: Callable[[str], str]) -> N
         message["content"] = scan_fn(content)
     elif isinstance(content, list):
         for part in content:
-            if isinstance(part, dict) and part.get("type") == "text":
-                text = part.get("text")
-                if isinstance(text, str):
-                    part["text"] = scan_fn(text)
+            # Fail-closed: lo que no es texto analizable ni imagen (file, input_audio,
+            # tipos desconocidos) podría llevar PII que no sabemos inspeccionar.
+            part_type = part.get("type") if isinstance(part, dict) else None
+            if part_type == "text" and isinstance(part.get("text"), str):
+                part["text"] = scan_fn(part["text"])
+            elif part_type not in ALLOWED_NON_TEXT_PARTS:
+                raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
     tool_calls = message.get("tool_calls")
     if isinstance(tool_calls, list):
