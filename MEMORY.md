@@ -5,7 +5,7 @@
 - Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
 - ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
 - Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
-- **Fase 1 en curso** (rama `fase-1-pii`): **T0–T5 hechos** + carril rápido `fix(pii)` (email por regex propia: el EmailRecognizer de Presidio usaba tldextract → red y descartaba `.test`). **Medición única en `test` (2026-12-17, 58 textos): PASS**, P = R = F1 = 1,0 en las 6 entidades, 0 FP en hard negatives; cifra optimista (dataset sintético generado con las mismas reglas que el detector), ya no se recalibra contra `test`. Siguiente: **T6** (Dockerfile + compose + `mock-llm` + smoke; requiere Docker Desktop arrancado).
+- **Fase 1 en curso** (rama `fase-1-pii`): **T0–T6 hechos** + carril rápido `fix(pii)` (email por regex propia: el EmailRecognizer de Presidio usaba tldextract → red y descartaba `.test`). **Medición única en `test` (2026-12-17, 58 textos): PASS**, P = R = F1 = 1,0 en las 6 entidades, 0 FP en hard negatives; cifra optimista (dataset sintético generado con las mismas reglas que el detector), ya no se recalibra contra `test`. `make smoke` real en verde (~70 s; mutación `default_on: false` atrapada). Siguiente: **cierre de Fase 1** (entregable + auditoría Neon `medium` en worker distinto, incluye los 2 carriles rápidos).
 - Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
@@ -46,7 +46,7 @@
 - Fase 4 · Mini servidor MCP + cierre público
 
 ## Hallazgos abiertos
-- T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). `DEFAULT_POLICY_PATH` del guardrail apunta a la raíz del repo: en T6 pasar `policy_path` explícito en `litellm/config.yaml`. `PiiBlockedError` es excepción propia (sin fastapi local): T6 verifica el código HTTP que devuelve el proxy.
+- T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). Política en la imagen vía `LLMGATE_PII_POLICY`; el proxy devuelve 4xx ante `PiiBlockedError` (smoke). Pendiente auditoría: deps transitivas de Presidio/spaCy sin lock en la imagen.
 - Carriles rápidos desde la última auditoría: 2 (`fix(pii)` email, `fix(pii)` partes de content). Auditoría por lotes a los ~5 o al cierre de Fase 1.
 - T6: fijar el digest de `ghcr.io/berriai/litellm:v1.114.0` y comprobar el Python de la imagen (requiere Docker Desktop en marcha).
 - Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.

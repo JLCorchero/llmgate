@@ -60,7 +60,7 @@ Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, p
 
 ## 6. Comandos
 - `make check`: lint + formato + tests + comprobaciones de estructura (sin red, 0 €).
-- `make smoke`: smoke real determinista (en Fase 0, valida el esqueleto y `docker compose config` si existe).
+- `make smoke`: smoke real determinista a 0 € (compose con Postgres + `mock-llm` + LiteLLM, env temporal aleatorio, limpieza garantizada).
 
 ## 7. Documentos
 - `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md`
