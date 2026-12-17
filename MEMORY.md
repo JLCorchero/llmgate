@@ -46,8 +46,8 @@
 - Fase 4 · Mini servidor MCP + cierre público
 
 ## Hallazgos abiertos
-- T5 → decidir con el usuario: partes de `content` de tipo distinto de `text`/`image_url` (`file`, `input_audio`…) pasan sin analizar (fail-open). `DEFAULT_POLICY_PATH` del guardrail apunta a la raíz del repo: en T6 pasar `policy_path` explícito en `litellm/config.yaml`. `PiiBlockedError` es excepción propia (sin fastapi local): T6 verifica el código HTTP que devuelve el proxy.
-- Carriles rápidos desde la última auditoría: 1 (`fix(pii)` email). Auditoría por lotes a los ~5 o al cierre de Fase 1.
+- T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). `DEFAULT_POLICY_PATH` del guardrail apunta a la raíz del repo: en T6 pasar `policy_path` explícito en `litellm/config.yaml`. `PiiBlockedError` es excepción propia (sin fastapi local): T6 verifica el código HTTP que devuelve el proxy.
+- Carriles rápidos desde la última auditoría: 2 (`fix(pii)` email, `fix(pii)` partes de content). Auditoría por lotes a los ~5 o al cierre de Fase 1.
 - T6: fijar el digest de `ghcr.io/berriai/litellm:v1.114.0` y comprobar el Python de la imagen (requiere Docker Desktop en marcha).
 - Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.
 - Contexto de Presidio: requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
