@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import pytest
+import yaml
 from litellm.integrations.custom_guardrail import CustomGuardrail
 
 from llmgate.pii.audit import SALT_ENV_VAR, AuditEvent, MissingSaltError, hash_value
@@ -482,3 +483,48 @@ def test_redact_request_rejects_content_parts_it_cannot_scan(engine: PiiEngine, 
 
     assert exc_info.value.code == UNSUPPORTED_ERROR_CODE
     assert DNI not in str(exc_info.value)
+
+
+def test_guardrail_reads_policy_from_env_var(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CA6.4: sin `policy_path`, usa `LLMGATE_PII_POLICY` si está definida en el entorno."""
+    policy_copy = tmp_path / "pii.yaml"
+    raw_policy = yaml.safe_load(POLICY_PATH.read_text(encoding="utf-8"))
+    raw_policy["entities"]["ES_DNI"]["action"] = "block"
+    policy_copy.write_text(yaml.safe_dump(raw_policy), encoding="utf-8")
+
+    monkeypatch.setenv("LLMGATE_PII_POLICY", str(policy_copy))
+    guardrail = LLMGatePiiGuardrail(sink=lambda _event: None, salt=TEST_SALT)
+    request = {
+        "model": "gpt-4o-mini",
+        "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}],
+    }
+
+    with pytest.raises(PiiBlockedError) as exc_info:
+        asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
+
+    assert exc_info.value.code == BLOCK_ERROR_CODE
+    assert exc_info.value.entities == ("ES_DNI",)
+
+
+def test_explicit_policy_path_takes_precedence_over_env_var(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Con `policy_path` explícito se ignora `LLMGATE_PII_POLICY` (el DNI se enmascara)."""
+    policy_copy = tmp_path / "pii.yaml"
+    raw_policy = yaml.safe_load(POLICY_PATH.read_text(encoding="utf-8"))
+    raw_policy["entities"]["ES_DNI"]["action"] = "block"
+    policy_copy.write_text(yaml.safe_dump(raw_policy), encoding="utf-8")
+    monkeypatch.setenv("LLMGATE_PII_POLICY", str(policy_copy))
+
+    guardrail = LLMGatePiiGuardrail(
+        policy_path=POLICY_PATH, sink=lambda _event: None, salt=TEST_SALT
+    )
+    request = {"model": "m", "messages": [{"role": "user", "content": f"Mi DNI es {DNI}"}]}
+
+    result = asyncio.run(guardrail.async_pre_call_hook(None, None, request, "acompletion"))
+
+    assert result["messages"][0]["content"] == "Mi DNI es <ES_DNI>"
