@@ -17,6 +17,7 @@ from llmgate.gate.adapters.pii_evaluator import DatasetPiiEvaluator
 from llmgate.gate.adapters.pii_scanner import EnginePiiScanner
 from llmgate.gate.adapters.policy_file import load_gate_policy
 from llmgate.gate.adapters.prompt_files import FilePromptSource
+from llmgate.gate.adapters.render import render_html, render_markdown
 from llmgate.gate.adapters.schema_validator import jsonschema_validate
 from llmgate.gate.application.run_gate import GateDeps, build_baseline, run_gate
 from llmgate.gate.domain.canary import CanarySuite
@@ -41,6 +42,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser.add_argument("--baseline", type=Path, default=None)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     parser.add_argument("--write-baseline", type=Path, default=None)
+    parser.add_argument("--comment-md", type=Path, default=None)
+    parser.add_argument("--html", type=Path, default=None)
     parser.add_argument("--proxy-url", default=DEFAULT_PROXY_URL)
     parser.add_argument("--gate", type=Path, default=DEFAULT_GATE)
     parser.add_argument("--prompts-dir", type=Path, default=DEFAULT_PROMPTS_DIR)
@@ -92,6 +95,13 @@ def main(argv: list[str] | None = None, deps: GateDeps | None = None) -> int:
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(report.model_dump_json(indent=2) + "\n", encoding="utf-8")
+
+    if args.comment_md is not None:
+        args.comment_md.parent.mkdir(parents=True, exist_ok=True)
+        args.comment_md.write_text(render_markdown(report), encoding="utf-8")
+    if args.html is not None:
+        args.html.parent.mkdir(parents=True, exist_ok=True)
+        args.html.write_text(render_html(report), encoding="utf-8")
 
     if args.write_baseline is not None and report.verdict == Verdict.PASS:
         pii_metrics = resolved_deps.pii_evaluator.evaluate_split("test").metrics

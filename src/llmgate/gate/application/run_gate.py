@@ -207,6 +207,7 @@ def run_gate(deps: GateDeps, base_ref: str) -> GateReport:
             cost_worst_case_usd=0.0,
             reasons=[],
             adversarial=adv_summary,
+            pii_metrics=pii_metrics,
         )
 
     if deps.llm_client is None:
@@ -221,6 +222,7 @@ def run_gate(deps: GateDeps, base_ref: str) -> GateReport:
             cost_worst_case_usd=0.0,
             reasons=["no_provider_key"],
             adversarial=adv_summary,
+            pii_metrics=pii_metrics,
         )
 
     # Cargar la línea base antes del canary evita gastar presupuesto si está corrupta.
@@ -238,6 +240,7 @@ def run_gate(deps: GateDeps, base_ref: str) -> GateReport:
             cost_worst_case_usd=0.0,
             reasons=["baseline_corrupt"],
             adversarial=adv_summary,
+            pii_metrics=pii_metrics,
         )
 
     summary, cost_worst_case_usd = _run_canary_sequential(deps, head, deps.llm_client)
@@ -262,6 +265,7 @@ def run_gate(deps: GateDeps, base_ref: str) -> GateReport:
         cost_worst_case_usd=cost_worst_case_usd,
         reasons=reasons,
         adversarial=adv_summary,
+        pii_metrics=pii_metrics,
     )
 
 

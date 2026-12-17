@@ -138,6 +138,7 @@ class GateReport(_Strict):
     cost_worst_case_usd: float
     reasons: list[str] = Field(default_factory=list)
     adversarial: AdversarialSummary | None = None
+    pii_metrics: dict[str, float] = Field(default_factory=dict)
 
     @field_validator("reasons")
     @classmethod
