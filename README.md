@@ -7,7 +7,7 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción proyectos
 3. **Coste, presupuesto duro, fallback y observabilidad:** tokens, coste y latencia por proyecto, presupuestos con corte, fallback verificado, PostgreSQL + Alembic, OpenTelemetry + Phoenix y un mini-panel en React.
 4. **Mini servidor MCP** de solo lectura sobre gasto, evaluaciones y bloqueos PII.
 
-> **Estado:** Fase 0 (diseño). Ver `SPEC.md` y `docs/adr/`.
+> **Estado:** Fases 0 y 1 cerradas; Fase 2 (Eval Gate) en cierre. Ver `SPEC.md` y `docs/adr/`.
 
 ## Comandos
 ```bash

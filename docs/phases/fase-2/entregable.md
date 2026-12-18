@@ -1,7 +1,7 @@
 # Fase 2 · Entregable — Eval Gate en CI
 
 - **Rama:** `fase-2-eval-gate` (PR #1, borrador) · **Fecha:** 2026-12-18
-- **Estado:** T0–T7 hechos y demo de T8 hecha. `make check` y `make smoke` en verde (0 €). Pendiente: auditoría de cierre y visto bueno del usuario para fusionar.
+- **Estado:** T0–T7 hechos y demo de T8 hecha. `make check` y `make smoke` en verde (0 €). Auditoría de cierre: **APROBADO CON CONDICIONES** (0 P0), con los 3 P1 corregidos (`auditoria-fase-2.md`). Pendiente: visto bueno del usuario para fusionar.
 
 ## Qué se entrega
 | Ticket | Pieza | Ficheros principales |
