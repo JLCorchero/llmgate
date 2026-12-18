@@ -1,6 +1,6 @@
 # SPEC — LLMGate (índice vivo)
 
-> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fase 2 (Eval Gate) — plan en revisión**; Fases 0 y 1 cerradas.
+> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fase 2 (Eval Gate) — en auditoría de cierre**; Fases 0 y 1 cerradas.
 
 ## 1. Objetivo
 Capa fina de LLMOps **sobre LiteLLM Proxy** (sin reimplementar el enrutado) para operar en producción FinRAG y CampaignPilot con **3 piezas medibles** + un cierre MCP acotado.
@@ -24,7 +24,7 @@ Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, p
 - Orden: **gate determinista sin LLM** → **canary de máximo 12 casos en total** (tope duro `≤ 0,10 $`/ejecución: LiteLLM + cortacircuitos propio) → diff de métricas comentado en el PR → informe HTML como artefacto → check obligatorio que bloquea el merge bajo umbral.
 - Códigos de salida: `PASS` = 0, `FAIL` = 1, `INCONCLUSIVE` = 2 (red, cuota, tope de gasto; no aprueba).
 - Dataset completo: workflow manual / pre-release.
-- Demo: PR real bloqueado enlazado en el README.
+- Demo: PR real con el gate en rojo enlazado en el README (el bloqueo del merge se activa al hacer público el repo).
 
 ### P3 · Coste, presupuesto, fallback y observabilidad (Fase 3) — ADR-001
 - Registro por petición: proyecto, modelo, tokens, coste, latencia, estado, fallback usado.
@@ -63,7 +63,7 @@ Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, p
 - `make smoke`: smoke real determinista a 0 € (compose con Postgres + `mock-llm` + LiteLLM, env temporal aleatorio, limpieza garantizada).
 
 ## 7. Documentos
-- `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md` · `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md` (propuesto)
+- `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md` · `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`
 - `docs/phases/fase-0/` (encargos e informe del Auditor) · `docs/phases/fase-1/` (plan, entregable, auditoría, contrato del guardrail r3) · `docs/phases/fase-2/plan.md` (borrador v2)
 
 ## 8. Fuera de alcance
