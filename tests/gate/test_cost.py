@@ -386,10 +386,10 @@ def test_canary_policy_values_bound_the_run_at_the_documented_cap() -> None:
     # Caso de tamaño máximo: 100 bytes UTF-8 + overhead de mensaje + esquema, 400 tokens de salida.
     estimate = estimate_call(cfg, ["x" * 100], has_schema=True, max_tokens=400)
     assert estimate.input_tokens == 50 + 8 + 64
-    assert estimate.worst_case_usd == pytest.approx(2.1525e-4, rel=1e-9)
+    assert estimate.worst_case_usd == pytest.approx(1.305e-4, rel=1e-9)
 
-    # 464 llamadas de peor caso caben en 0,10 $; la 465.ª supera el tope.
+    # 766 llamadas de peor caso caben en 0,10 $; la 767.ª supera el tope.
     breaker = CostBreaker(cfg)
-    for _ in range(464):
+    for _ in range(766):
         assert breaker.reserve(estimate) is not None
     assert breaker.reserve(estimate) is None

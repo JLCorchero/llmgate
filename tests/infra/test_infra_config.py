@@ -220,7 +220,10 @@ def _assert_litellm_config_invariants(
 
     if is_ci:
         assert len(models) == 1, "config.ci.yaml solo debe definir canary-chat"
-        assert by_name["canary-chat"]["litellm_params"]["model"] == "openrouter/openai/gpt-4.1-nano"
+        assert (
+            by_name["canary-chat"]["litellm_params"]["model"]
+            == "openrouter/mistralai/ministral-14b-2512"
+        )
 
     canary_info = by_name["canary-chat"]["model_info"]
     expected = gate_pricing["canary-chat"]
@@ -259,7 +262,7 @@ def test_litellm_config_negative_cases_fail_invariants() -> None:
             {
                 "model_name": "canary-chat",
                 "litellm_params": {
-                    "model": "openrouter/openai/gpt-4.1-nano",
+                    "model": "openrouter/mistralai/ministral-14b-2512",
                     "api_key": "os.environ/OPENROUTER_API_KEY",
                 },
                 "model_info": {

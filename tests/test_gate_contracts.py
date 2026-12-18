@@ -87,7 +87,7 @@ def test_canary_safety_factors_cannot_be_relaxed(gate: dict) -> None:
 
 def test_model_pricing_is_pre_registered(gate: dict) -> None:
     assert gate["canary"]["model_pricing"] == {
-        "canary-chat": {"input_usd_per_token": 1.0e-7, "output_usd_per_token": 4.0e-7}
+        "canary-chat": {"input_usd_per_token": 2.0e-7, "output_usd_per_token": 2.0e-7}
     }
 
 
