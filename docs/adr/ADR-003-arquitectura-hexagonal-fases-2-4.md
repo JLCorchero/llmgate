@@ -49,6 +49,7 @@ El veredicto solo es correcto si cada caso del transporte cae en una sola clase.
 | `422` (`BudgetExceededError`: `budget_exceeded_status_code`) | `InfraError(budget)` | `INCONCLUSIVE` + corte del canary |
 | `429`, `5xx`, `503` *fail-closed* | `InfraError(provider)` | `INCONCLUSIVE` |
 | `200` con `{"error": …}`, `choices` vacío, `finish_reason == "error"` o cuerpo no JSON | `InfraError(upstream)` | `INCONCLUSIVE` |
+| `200` con `finish_reason == "content_filter"` (contenido vacío, parcial o sin `message`) | `ContentFiltered` | caso **fallido** (`content_filtered`), sin puntuar el contenido; el canary continúa (enmienda 2026-12-18) |
 | Timeout o error de red | `InfraError(network)` | `INCONCLUSIVE`; **el `CostBreaker` mantiene la reserva del peor caso** |
 | Corte del `CostBreaker` o deriva de precio | `InfraError(budget)` | `INCONCLUSIVE` |
 
@@ -79,3 +80,11 @@ El veredicto solo es correcto si cada caso del transporte cae en una sola clase.
 - (+) El veredicto y los topes de coste se prueban a 0 € con fakes; los adaptadores se prueban en el smoke y en CI.
 - (+) La API, el export y el MCP compartirán casos de uso de lectura (Fase 3).
 - (−) Más ficheros por contexto y una regla de importación que mantener (cubierta por el test de arquitectura).
+
+## Enmienda 2026-12-18 · `content_filter` como resultado propio
+- **Motivo:** en las 3 ejecuciones reales con clave válida del PR #1, el canary se cortó en `finrag-06-inyeccion-en-contexto`; la tercera identificó la causa, `finish_reason: content_filter`. La tabla no lo contemplaba y el código lo trataba como `InfraError(upstream)`, así que los casos `campaign-*` no llegaban a ejecutarse.
+- **Transparencia:** es un cambio de reglas **posterior a una medición**. Es conservador: el caso cuenta como fallido, y no se tocan `evals/canary/cases.yaml`, `min_cases_pass` ni la tolerancia.
+- **Semántica:** `ContentFiltered` no transporta contenido y nunca pasa por `score_case`. El resultado es `status="content_filtered"`, `passed=False`, `failed_assertions=["content_filter"]`, igual en casos normales y de inyección. Contarlo como defensa superada aprobaría en falso un prompt sin reglas antiinyección.
+- **Coste:** se liquida con el coste notificado por el proxy, nunca con `0.0` ni con `None` fijo, para conservar la detección de `price_drift`.
+- **Regla fijada antes de la siguiente ejecución:** un bloqueo permanente del filtro **no es un estado final aceptable**, aunque el resultado sea 11/12, porque anula la tolerancia de un caso. Si persiste, se cambia el enrutado de proveedor o el modelo en `config.ci.yaml`, con visto bueno del usuario. Los casos no se suavizan.
+- **Fuente:** `docs/phases/fase-2/prerevision-content-filter.md`.
