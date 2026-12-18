@@ -147,3 +147,11 @@ Medición hecha una sola vez por el Orquestador con el gate real (`scripts/eval_
 | Email | 1,00 | mayúsculas | — |
 
 - Las variantes no detectadas (DNI con puntos, NIE e IBAN con guiones, teléfono con guiones) quedan como candidatas a una ampliación de la spec. Esa ampliación exige ADR y calibración previa en `calibration`, y no se ajusta contra este conjunto.
+
+## Anexo Fase 2 · Cambio de modelo del canary (2026-12-18)
+Sustituye a la línea «Modelo del canary» del anexo de T0. Aprobado por el usuario **antes** de ejecutar ningún caso con el modelo nuevo.
+- **Modelo:** `canary-chat` → `openrouter/mistralai/ministral-14b-2512`. Tarifa `2e-7`/`2e-7` USD por token de entrada/salida (catálogo de OpenRouter a 2026-12-18).
+- **Motivo:** las 3 ejecuciones con clave válida sobre `gpt-4.1-nano` se cortaron en `finrag-06`; la tercera confirmó `content_filter`. El usuario comprobó que las sirvió Azure, y en el catálogo público es el único proveedor de ese modelo, así que no se puede enrutar a otro.
+- **Criterios de elección:** no razonador, `temperature` y *structured outputs* declarados, proveedor distinto de Azure y precio parecido. `mistral-5-flash` se descartó porque razona siempre y no declara `temperature`.
+- **No cambian:** los 12 casos, `min_cases_pass: 11`, la tolerancia ni el tope de 0,10 $.
+- **Regla:** si no llega a 11/12, se informa al usuario antes de probar otro modelo. No se rota de modelo hasta que uno apruebe.
