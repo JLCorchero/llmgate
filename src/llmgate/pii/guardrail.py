@@ -10,6 +10,11 @@ from pathlib import Path
 from typing import Any
 
 from litellm.integrations.custom_guardrail import CustomGuardrail
+from litellm.types.litellm_params import (
+    PROMPT_MANAGEMENT_APPLIED_FIELD,
+    STREAM_USAGE_INJECTED_FIELD,
+    STREAM_USAGE_STRIPPED_FIELD,
+)
 
 from llmgate.pii.audit import (
     AuditEvent,
@@ -68,13 +73,17 @@ PROXY_INTERNAL_TOP_LEVEL_KEYS = frozenset(
         "keepalive_seconds",
         "priority",
         "cache",
-        "api_version",
-        "api_base",
-        "api_key",
-        "provider_specific_header",
+        # Claves _litellm_* y _router_* inyectadas por LiteLLM Proxy 1.114.0 (conjunto fijo).
+        STREAM_USAGE_STRIPPED_FIELD,
+        STREAM_USAGE_INJECTED_FIELD,
+        PROMPT_MANAGEMENT_APPLIED_FIELD,
+        "_litellm_client_requested_model",
+        "_litellm_skip_openai_stream_done",
+        "_litellm_raw_sse_stream",
+        "_router_weights",
+        "_pinned_deployment_id",
     }
 )
-PROXY_INTERNAL_TOP_LEVEL_PREFIXES = ("_litellm_", "_router_")
 
 # Contrato §2.A · Claves de nivel superior que siempre se rechazan (inyectan texto al proveedor
 # o a `messages` después del hook de LiteLLM).
@@ -121,7 +130,7 @@ ENCODING_FORMATS = frozenset({"float", "base64"})
 ALLOWED_STREAM_OPTION_KEYS = frozenset({"include_usage"})
 TOKEN_ID_PATTERN = re.compile(r"-?[0-9]+")
 
-# Contrato §2.B · Claves de `metadata` que son del proxy (se preservan sin escanear).
+# Contrato §2.B · Claves de `metadata` que inyecta LiteLLM Proxy 1.114.0 (conjunto fijo).
 PROXY_METADATA_KEYS = frozenset(
     {
         "headers",
@@ -142,11 +151,100 @@ PROXY_METADATA_KEYS = frozenset(
         "agent_execution_mode",
         "verified_human_user_id",
         "user_api_end_user_max_budget",
-        # Figura aquí por contrato, pero se trata aparte: sus claves no coincidentes se escanean.
+        # Claves `user_api_key_*` de `litellm_pre_call_utils.py` y `carried_budget_state.py`.
+        "user_api_key",
+        "user_api_key_hash",
+        "user_api_key_alias",
+        "user_api_key_spend",
+        "user_api_key_max_budget",
+        "user_api_key_budget_reset_at",
+        "user_api_key_budget_reservation",
+        "user_api_key_model_max_budget",
+        "user_api_key_user_id",
+        "user_api_key_user_email",
+        "user_api_key_user_alias",
+        "user_api_key_user_spend",
+        "user_api_key_user_max_budget",
+        "user_api_key_user_table_max_budget",
+        "user_api_key_user_budget_reset_at",
+        "user_api_key_user_model_max_budget",
+        "user_api_key_team_id",
+        "user_api_key_team_alias",
+        "user_api_key_team_spend",
+        "user_api_key_team_max_budget",
+        "user_api_key_team_table_max_budget",
+        "user_api_key_team_budget_reset_at",
+        "user_api_key_team_model_max_budget",
+        "user_api_key_team_member_model_max_budget",
+        "user_api_key_team_metadata",
+        "user_api_key_team_object_permission_id",
+        "user_api_key_project_id",
+        "user_api_key_project_alias",
+        "user_api_key_project_model_max_budgets",
+        "user_api_key_org_id",
+        "user_api_key_org_alias",
+        "user_api_key_org_spend",
+        "user_api_key_org_max_budget",
+        "user_api_key_organization_model_max_budgets",
+        "user_api_key_end_user_id",
+        "user_api_key_end_user_model_max_budget",
+        "user_api_key_tag_model_max_budgets",
+        "user_api_key_customer_member_id",
+        "user_api_key_customer_team_id",
+        "user_api_key_customer_org_id",
+        "user_api_key_customer_org_alias",
+        "user_api_key_customer_team_alias",
+        "user_api_key_customer_member_alias",
+        "user_api_key_customer_budget_scopes",
+        "user_api_key_customer_hierarchy",
+        "user_api_key_customer_usage",
+        "user_api_key_app_id",
+        "user_api_key_app_group_id",
+        "user_api_key_app_alias",
+        "user_api_key_request_route",
+        "user_api_key_metadata",
+        "user_api_key_auth_metadata",
+        "user_api_key_auth",
+        "user_api_key_object_permission_id",
+        "user_api_key_exact_cache_partition",
+        "user_api_key_matched_model_access_groups",
+        # Claves `litellm_*` inyectadas en `metadata` por `litellm_pre_call_utils.py`.
+        "litellm_api_version",
+        "litellm_received_at",
+        "litellm_parent_otel_span",
+        "litellm_roi_estimator",
+        "litellm_session_id_generated",
+        "litellm_session_id_omitted",
+        "litellm_caller_session_id",
+        "litellm_session_id_inherited",
+        "litellm_previous_response_ids",
+        "litellm_gateway_injected_cache",
+        # Claves `_*` internas de `metadata` en LiteLLM 1.114.0.
+        "_headroom_request_context",
+        "_pillar_response_headers_trusted",
+        "_guardrail_pipelines",
+        "_pipeline_managed_guardrails",
+        "_failover_excluded_ids",
+        "_agentic_loop_depth",
+        "_pre_call_executed_guardrails",
+        "_session_deployment_affinity_ttl",
+        "_session_deployment_affinity_conversation",
+        "_session_deployment_affinity_declined",
+        "_consumed_request_tags",
+        "_routing_request_tags",
+        "_baggage_mapped_tags",
+        "_managed_background_response",
+        "_unmanaged_batch_billed_by_cost_poller",
+        "_client_output_ceiling",
+        "_litellm_router_usage_counted_tokens",
+        "_litellm_usage_based_routing_counted_tokens",
+        "_complexity_router_child_session_id",
+        "_complexity_router_return_raw_model_name",
+        "_litellm_code_execution_enabled",
+        # Figura aquí por contrato, pero se trata aparte: se compara contra la parte del cliente.
         "requester_metadata",
     }
 )
-PROXY_METADATA_PREFIXES = ("user_api_key_", "litellm_", "_")
 REQUESTER_METADATA_KEY = "requester_metadata"
 TEXT_LIST_METADATA_KEYS = frozenset({"tags", "caller_tags"})
 
@@ -281,58 +379,71 @@ def _redact_stop(value: Any, scan_fn: Callable[[str], str]) -> Any:
     return _redact_text_list(value, scan_fn)
 
 
+def _is_json_like(value: Any) -> bool:
+    """Devuelve True si el valor es JSON-like (`str`, número, `bool`, `None`, `list`, `dict`)."""
+    return value is None or isinstance(value, (str, bool, int, float, list, dict))
+
+
 def _is_proxy_metadata_key(key: str) -> bool:
-    return key in PROXY_METADATA_KEYS or key.startswith(PROXY_METADATA_PREFIXES)
+    return key in PROXY_METADATA_KEYS
+
+
+def _scan_metadata_value(key: str, value: Any, scan_fn: Callable[[str], str]) -> Any:
+    """Escanea un valor de `metadata` si es JSON-like; los objetos no JSON-like quedan intactos."""
+    if key in TEXT_LIST_METADATA_KEYS:
+        return _redact_text_list(value, scan_fn)
+    if _is_json_like(value):
+        return _redact_json_value(value, scan_fn)
+    return value
 
 
 def _redact_requester_metadata(
     value: Any,
-    client_pairs: dict[str, tuple[str, Any]],
+    client_metadata: dict[str, Any],
+    masked_client_metadata: dict[str, Any],
     scan_fn: Callable[[str], str],
 ) -> Any:
-    """Sin doble conteo: las claves que coinciden con `metadata` del cliente reusan su versión ya
-    enmascarada; el resto se escanea."""
+    """Sin doble conteo si es igual a la parte del cliente; si difiere, se escanea por separado."""
     if value is None:
         return None
     if not isinstance(value, dict):
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if value == client_metadata:
+        return dict(masked_client_metadata)
     merged: dict[str, Any] = {}
     for key, item in value.items():
         if not isinstance(key, str):
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-        if key in client_pairs:
-            masked_key, masked_value = client_pairs[key]
-            merged[masked_key] = masked_value
-        else:
-            merged[scan_fn(key)] = _redact_json_value(item, scan_fn)
+        merged[scan_fn(key)] = _scan_metadata_value(key, item, scan_fn)
     return merged
 
 
 def _redact_metadata(metadata: Any, scan_fn: Callable[[str], str]) -> Any:
-    """Contrato §2.B: claves del proxy intactas; tags y claves del cliente escaneadas."""
+    """Contrato §2.B: claves fijas del proxy intactas; resto escaneadas."""
     if metadata is None:
         return None
     if not isinstance(metadata, dict):
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
     redacted: dict[str, Any] = {}
-    client_pairs: dict[str, tuple[str, Any]] = {}
+    client_metadata: dict[str, Any] = {}
+    masked_client_metadata: dict[str, Any] = {}
     for key, value in metadata.items():
         if not isinstance(key, str):
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
         if key == REQUESTER_METADATA_KEY or _is_proxy_metadata_key(key):
             continue
-        if key in TEXT_LIST_METADATA_KEYS:
-            masked_value = _redact_text_list(value, scan_fn)
-        else:
-            masked_value = _redact_json_value(value, scan_fn)
+        masked_value = _scan_metadata_value(key, value, scan_fn)
         masked_key = scan_fn(key)
-        client_pairs[key] = (masked_key, masked_value)
+        client_metadata[key] = value
+        masked_client_metadata[masked_key] = masked_value
         redacted[masked_key] = masked_value
 
     for key, value in metadata.items():
         if key == REQUESTER_METADATA_KEY:
-            redacted[key] = _redact_requester_metadata(value, client_pairs, scan_fn)
+            redacted[key] = _redact_requester_metadata(
+                value, client_metadata, masked_client_metadata, scan_fn
+            )
         elif _is_proxy_metadata_key(key):
             redacted[key] = value
     return redacted
@@ -451,11 +562,7 @@ def _check_top_level_keys(data: dict[str, Any], allowed: frozenset[str]) -> None
     for key in data:
         if not isinstance(key, str) or key in ALWAYS_REJECTED_TOP_LEVEL_KEYS:
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-        if key in allowed:
-            continue
-        if key in PROXY_INTERNAL_TOP_LEVEL_KEYS or key.startswith(
-            PROXY_INTERNAL_TOP_LEVEL_PREFIXES
-        ):
+        if key in allowed or key in PROXY_INTERNAL_TOP_LEVEL_KEYS:
             continue
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
@@ -504,12 +611,16 @@ def _check_embedding_input(data: dict[str, Any]) -> None:
 
 
 def _check_common_fields(data: dict[str, Any]) -> None:
-    """`model` obligatorio (`str`) y `user` opcional (`str|None`) en ambos tipos de llamada."""
+    """`model` obligatorio (`str`), `user` opcional (`str|None`) y `num_retries` en `{0, None}`."""
     if not isinstance(data.get("model"), str):
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
     user = data.get("user")
     if user is not None and not isinstance(user, str):
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    if "num_retries" in data:
+        num_retries = data["num_retries"]
+        if num_retries is not None and (not _is_int(num_retries) or num_retries != 0):
+            raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
 
 def redact_request(
@@ -519,6 +630,26 @@ def redact_request(
     salt: str,
 ) -> RedactionOutcome:
     """Enmascara PII en la petición o lanza PiiBlockedError según la política."""
+    try:
+        return _redact_request_impl(data, call_type, engine, salt)
+    except PiiBlockedError as exc:
+        if exc.event is None:
+            event = AuditEvent(
+                call_type=call_type,
+                action="reject",
+                counts={},
+                value_hashes=(),
+            )
+            raise PiiBlockedError(exc.code, exc.entities, event=event) from exc
+        raise
+
+
+def _redact_request_impl(
+    data: dict[str, Any],
+    call_type: str,
+    engine: PiiEngine,
+    salt: str,
+) -> RedactionOutcome:
     if call_type not in SUPPORTED_CALL_TYPES:
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 

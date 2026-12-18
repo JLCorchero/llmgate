@@ -160,3 +160,174 @@ def test_dockerfile_uses_pinned_requirements_pii() -> None:
     pinned_re = re.compile(r"^[A-Za-z0-9_.-]+==[A-Za-z0-9_.+-]+$")
     for line in lines:
         assert pinned_re.fullmatch(line), f"Dependencia sin fijar exactamente: {line}"
+
+
+def _load_gate_model_pricing() -> dict[str, dict[str, float]]:
+    gate = yaml.safe_load((ROOT / "policies" / "gate.yaml").read_text(encoding="utf-8"))
+    return dict(gate["canary"]["model_pricing"])
+
+
+def _assert_litellm_config_invariants(
+    config: dict,
+    *,
+    is_ci: bool,
+    gate_pricing: dict[str, dict[str, float]],
+) -> None:
+    guardrails = config.get("guardrails", [])
+    pii_entries = [g for g in guardrails if g.get("guardrail_name") == "llmgate-pii"]
+    assert len(pii_entries) == 1, "Debe existir exactamente un guardrail llmgate-pii"
+    params = pii_entries[0]["litellm_params"]
+    assert params["default_on"] is True
+    assert params["mode"] == "pre_call"
+
+    litellm_settings = config["litellm_settings"]
+    assert litellm_settings["turn_off_message_logging"] is True
+    assert litellm_settings["num_retries"] == 0
+    assert config["router_settings"]["num_retries"] == 0
+
+    general = config["general_settings"]
+    assert general.get("fail_closed_budget_enforcement") is True
+    assert str(general["master_key"]).startswith("os.environ/")
+    assert str(general["database_url"]).startswith("os.environ/")
+
+    models = config["model_list"]
+    assert models, "model_list no puede estar vacío"
+    by_name = {m["model_name"]: m for m in models}
+    assert "canary-chat" in by_name, "Falta el modelo lógico canary-chat"
+
+    for model in models:
+        m_params = model["litellm_params"]
+        api_key = str(m_params.get("api_key", ""))
+        info = model.get("model_info")
+        assert isinstance(info, dict), f"Falta model_info en {model['model_name']}"
+        for cost_field in ("input_cost_per_token", "output_cost_per_token"):
+            val = info.get(cost_field)
+            assert isinstance(val, (int, float)) and not isinstance(val, bool) and val > 0, (
+                f"{model['model_name']} requiere {cost_field} > 0"
+            )
+
+        if is_ci:
+            assert "api_base" not in m_params, (
+                f"config.ci.yaml no debe definir api_base en {model['model_name']}"
+            )
+            assert api_key.startswith("os.environ/"), "En CI toda api_key debe ser os.environ/..."
+        else:
+            assert not str(m_params.get("model", "")).startswith("openrouter/"), (
+                "La config local no debe apuntar a openrouter/"
+            )
+            assert str(m_params.get("api_base", "")).startswith("http://mock-llm:8080")
+            assert api_key == "mock-not-a-secret" or api_key.startswith("os.environ/")
+
+    if is_ci:
+        assert len(models) == 1, "config.ci.yaml solo debe definir canary-chat"
+        assert (
+            by_name["canary-chat"]["litellm_params"]["model"]
+            == "openrouter/mistralai/ministral-14b-2512"
+        )
+
+    canary_info = by_name["canary-chat"]["model_info"]
+    expected = gate_pricing["canary-chat"]
+    assert canary_info["input_cost_per_token"] == expected["input_usd_per_token"]
+    assert canary_info["output_cost_per_token"] == expected["output_usd_per_token"]
+
+
+def test_local_litellm_config_budget_and_canary_chat() -> None:
+    config = yaml.safe_load((ROOT / "litellm" / "config.yaml").read_text(encoding="utf-8"))
+    _assert_litellm_config_invariants(
+        config,
+        is_ci=False,
+        gate_pricing=_load_gate_model_pricing(),
+    )
+
+
+def test_ci_litellm_config_exists_and_meets_invariants() -> None:
+    ci_path = ROOT / "litellm" / "config.ci.yaml"
+    assert ci_path.is_file(), f"Falta {ci_path}"
+    config = yaml.safe_load(ci_path.read_text(encoding="utf-8"))
+    _assert_litellm_config_invariants(
+        config,
+        is_ci=True,
+        gate_pricing=_load_gate_model_pricing(),
+    )
+
+
+def test_litellm_config_negative_cases_fail_invariants() -> None:
+    import copy
+
+    import pytest
+
+    gate_pricing = _load_gate_model_pricing()
+    base_ci = {
+        "model_list": [
+            {
+                "model_name": "canary-chat",
+                "litellm_params": {
+                    "model": "openrouter/mistralai/ministral-14b-2512",
+                    "api_key": "os.environ/OPENROUTER_API_KEY",
+                },
+                "model_info": {
+                    "input_cost_per_token": gate_pricing["canary-chat"]["input_usd_per_token"],
+                    "output_cost_per_token": gate_pricing["canary-chat"]["output_usd_per_token"],
+                },
+            }
+        ],
+        "litellm_settings": {"num_retries": 0, "turn_off_message_logging": True},
+        "router_settings": {"num_retries": 0},
+        "general_settings": {
+            "master_key": "os.environ/LITELLM_MASTER_KEY",
+            "database_url": "os.environ/LITELLM_DATABASE_URL",
+            "fail_closed_budget_enforcement": True,
+        },
+        "guardrails": [
+            {
+                "guardrail_name": "llmgate-pii",
+                "litellm_params": {
+                    "guardrail": "llmgate.pii.guardrail.LLMGatePiiGuardrail",
+                    "mode": "pre_call",
+                    "default_on": True,
+                },
+            }
+        ],
+    }
+
+    # 1. Sin fail_closed_budget_enforcement
+    bad = copy.deepcopy(base_ci)
+    bad["general_settings"]["fail_closed_budget_enforcement"] = False
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)
+
+    # 2. Sin model_info o precio <= 0
+    bad = copy.deepcopy(base_ci)
+    bad["model_list"][0]["model_info"]["input_cost_per_token"] = 0
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)
+
+    # 3. Precio de canary-chat distinto a policies/gate.yaml
+    bad = copy.deepcopy(base_ci)
+    bad["model_list"][0]["model_info"]["output_cost_per_token"] = 9.9e-7
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)
+
+    # 4. api_base en CI
+    bad = copy.deepcopy(base_ci)
+    bad["model_list"][0]["litellm_params"]["api_base"] = "http://mock-llm:8080/v1"
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)
+
+    # 5. api_key literal en CI
+    bad = copy.deepcopy(base_ci)
+    bad["model_list"][0]["litellm_params"]["api_key"] = "sk-or-secret"
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)
+
+    # 6. openrouter/ en config local
+    bad_local = copy.deepcopy(base_ci)
+    bad_local["model_list"][0]["litellm_params"]["api_base"] = "http://mock-llm:8080/v1"
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad_local, is_ci=False, gate_pricing=gate_pricing)
+
+    # 7. default_on desactivado
+    bad = copy.deepcopy(base_ci)
+    bad["guardrails"][0]["litellm_params"]["default_on"] = False
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)

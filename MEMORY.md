@@ -1,12 +1,12 @@
 # MEMORY — LLMGate (estado vivo; se sobrescribe, no se acumula · ≤ 150 líneas)
 
-## Foto actual (2026-12-17)
-- **Fase 0 · diseño y preparación** en la rama `fase-0-arquitectura`. Sin código de producción.
-- Hecho: esqueleto (AGENTS, SPEC, MEMORY, ADR-001/002, Makefile, `.gitignore`, `.env.example`), notas de Obsidian y **puerta del Auditor superada**: Prompt A + pre-revisión (`APROBADO CON CONDICIONES`, 4 P0 resueltos en diseño). Resumen en `docs/phases/fase-0/auditoria-fase-0.md`.
-- ADR-001 y ADR-002 **Aceptados** (2026-12-17). Plan de Fase 1 v2 (T0–T6) aprobado por el usuario.
-- Fase 0 cerrada con merge en `main`; remoto privado `github.com/JLCorchero/llmgate`.
-- **Fase 1 terminada y fusionada en `main`** (merge `8b0eca3`, 2026-12-17): T0–T6 + carriles rápidos + 3 rondas de auditoría (**APROBADO** en ronda 3; resumen en `docs/phases/fase-1/auditoria-fase-1.md`). Medición única en `test`: PASS con 1,0 (optimista, dataset sintético). Guardrail según `docs/phases/fase-1/contrato-guardrail-r3.md`. Siguiente: **preguntar al usuario antes de abrir la Fase 2**.
-- Bloqueado sin visto bueno: merges a `main`, recarga de OpenRouter.
+## Foto actual (2026-12-18)
+- Fases 0 y 1 cerradas y fusionadas en `main` (merge `8b0eca3`). Repo privado `github.com/JLCorchero/llmgate`.
+- **Fase 2 (Eval Gate) en cierre**, rama `fase-2-eval-gate`, PR #1 en borrador. T0–T7 hechos; demo en el PR #2 (`FAIL` 7/12, **no fusionar**); auditoría de cierre `APROBADO CON CONDICIONES` con los 3 P1 corregidos. Detalle en `docs/phases/fase-2/` (entregable, auditoría, plan con D1–D6).
+- Canary: `openrouter/mistralai/ministral-14b-2512`. Último resultado con `campaignpilot.copy` 1.0.1: 11/12 y 12/12 (`PASS`), margen de un caso.
+- **Cada push al PR que toque el gate lanza un canary de pago** (~0,0025 $).
+- **Siguiente:** visto bueno del usuario para subir, comprobar la ejecución real y fusionar. Al fusionar, comprobar que se publica `eval-baseline` y actualizar Obsidian. Después, **preguntar antes de abrir la Fase 3**.
+- Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
 - SDD + TDD v2.3.6: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
@@ -40,20 +40,25 @@
 - Gate: códigos 0/1/2 (PASS/FAIL/INCONCLUSIVE). NER de nombres fuera de v1.
 
 ## Fases
-- Fase 0 · diseño y esqueleto — **en curso**
-- Fase 1 · PII España (T0–T6) — tickets hechos, falta cierre
-- Fase 2 · Eval Gate en CI
+- Fase 0 · diseño y esqueleto — cerrada
+- Fase 1 · PII España — cerrada y fusionada
+- Fase 2 · Eval Gate en CI — **en cierre**
 - Fase 3 · FinOps, fallback, Postgres, Phoenix y panel (re-evaluar módulo UI con Prompt A)
 - Fase 4 · Mini servidor MCP + cierre público
 
-## Hallazgos abiertos
-- Aplazado a Fase 2 (de la auditoría): streaming en el smoke (mock sin SSE), `api_base`/`api_key`/`api_version`/`provider_specific_header` en el cuerpo, claves `litellm_*` del cliente en `metadata`, `requester_metadata` divergente, aviso de soporte 0 en `pii_eval`, campos muertos de `PiiPolicy`, NIE `X0000000`, auditar rechazos `unsupported`, conjunto adversarial manual.
-- T5 → partes de `content` distintas de `text`/`image_url` se **rechazan** (decisión del usuario, `fix(pii)`). Política en la imagen vía `LLMGATE_PII_POLICY`; el proxy devuelve 4xx ante `PiiBlockedError` (smoke). Deps de la imagen fijadas en `docker/requirements-pii.txt` (regenerar desde `uv.lock`).
-- Carriles rápidos desde la última auditoría: 0 (la auditoría de cierre de Fase 1 cubrió todos).
-- Entorno local macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` (cryptography ≥ 49 sin wheels); el proxy completo solo en la imagen Linux.
-- Contexto de Presidio: requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
-- Skills de `.agents/skills/`: ninguna usada en Fase 1.
-- Check obligatorio de `main` y secreto `OPENROUTER_API_KEY` de CI: los configura el usuario en GitHub (Fase 2).
+## Pendientes
+- Carril rápido: aviso de soporte 0 en `pii_eval`; NIE `X0000000`; `hard_negative_fp` mostrado como pp en el informe.
+- Decidir: `pyproject.toml`/`uv.lock` como disparadores del gate; workflow de `make check` a 0 € en GitHub.
+- Vigilar la tasa de falsos rojos del canary (varía entre ejecuciones con `temperature: 0`).
+- Al hacer público el repo: activar `eval-gate` como check obligatorio (D6) y revisar el supuesto del secreto.
+- Pre-release: `eval-full.yml` y su dataset (D2-b).
+
+## Datos técnicos no evidentes
+- LiteLLM 1.114.0 no limpia las claves `litellm_*` del cliente en `metadata`; sin `model_info` con precios se salta la reserva de presupuesto; `BudgetExceededError` es HTTP 422.
+- `gpt-4.1-nano` en OpenRouter solo lo sirve Azure, cuyo filtro bloquea los casos de inyección.
+- Deps de la imagen en `docker/requirements-pii.txt` (regenerar desde `uv.lock`); política en la imagen vía `LLMGATE_PII_POLICY`.
+- macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` en local; el proxy completo solo corre en la imagen Linux.
+- Presidio: el contexto requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
 
 ## Comandos
 - `make check` · `make smoke` · `make help`

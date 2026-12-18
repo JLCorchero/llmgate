@@ -15,6 +15,8 @@ dependencies = [
 dev = [
     # LiteLLM solo hace falta para los tests del guardrail; en producción viene en la imagen.
     "litellm==1.114.0",
+    # Eval Gate (Fase 2, ADR-003): validación de output_schema; corre en CI con uv, no en la imagen del proxy.
+    "jsonschema==4.26.0",
     "pytest>=8.3",
     "hypothesis>=6.120",
     "ruff>=0.8",

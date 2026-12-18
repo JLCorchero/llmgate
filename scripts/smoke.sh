@@ -45,22 +45,22 @@ uv run python scripts/smoke.py \
   --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}" \
   --master-key "${LITELLM_MASTER_KEY}"
 
-# 6. Verificación de logs: cero PII original y presencia de eventos JSON mask y block.
+# 11. Verificación de logs: cero PII original y presencia de eventos JSON mask y block.
 LOGS_ALL="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm litellm-block mock-llm postgres)"
 if echo "$LOGS_ALL" | grep -qE "12345678Z|ES9121000418450200051332"; then
-  echo "SMOKE FAIL: Paso 6: PII original encontrada en logs" >&2
+  echo "SMOKE FAIL: Paso 11: PII original encontrada en logs" >&2
   exit 1
 fi
 
 LOGS_LITELLM="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm)"
 if ! echo "$LOGS_LITELLM" | grep -q '"ES_DNI"'; then
-  echo "SMOKE FAIL: Paso 6: no se encontró evento JSON de auditoría en logs de litellm" >&2
+  echo "SMOKE FAIL: Paso 11: no se encontró evento JSON de auditoría en logs de litellm" >&2
   exit 1
 fi
 
 LOGS_BLOCK="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm-block)"
 if ! echo "$LOGS_BLOCK" | grep -q '"action": "block"'; then
-  echo "SMOKE FAIL: Paso 6: no se encontró evento JSON con action=block en logs de litellm-block" >&2
+  echo "SMOKE FAIL: Paso 11: no se encontró evento JSON con action=block en logs de litellm-block" >&2
   exit 1
 fi
 

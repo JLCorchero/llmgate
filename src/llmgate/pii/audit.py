@@ -37,7 +37,7 @@ class AuditEvent:
     """Evento de auditoría PII sin texto original."""
 
     call_type: str
-    action: Literal["mask", "block"]
+    action: Literal["mask", "block", "reject"]
     counts: dict[str, int]
     value_hashes: tuple[str, ...]
 

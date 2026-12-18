@@ -2,10 +2,19 @@
 
 import argparse
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
+
+from llmgate.gate.adapters.litellm_client import ProxyLlmClient
+from llmgate.gate.domain.outcome import GuardrailRejection, LlmRequest, Response
+
+ROOT = Path(__file__).resolve().parents[1]
 
 RAW_DNI = "12345678Z"
 MASKED_DNI = "<ES_DNI>"
@@ -36,6 +45,42 @@ def _http_json(
         return exc.code, parsed, raw
 
 
+def _http_stream(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str] | None = None,
+) -> tuple[int, str]:
+    """POST con stream: devuelve (estado, cuerpo SSE crudo) sin parsear el cuerpo como JSON."""
+    req_headers = dict(headers or {})
+    req_headers.setdefault("Content-Type", "application/json")
+    data = json.dumps(payload).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=req_headers, method="POST")  # noqa: S310
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:  # noqa: S310
+            return resp.status, resp.read().decode("utf-8")
+    except urllib.error.HTTPError as exc:
+        return exc.code, exc.read().decode("utf-8")
+
+
+def _sse_data_events(raw: str, label: str) -> list[dict[str, Any] | str]:
+    """Valida el framing `data: <json>\\n\\n` y devuelve cada payload (o "[DONE]")."""
+    if not raw.endswith("\n\n"):
+        raise AssertionError(f"{label}: cuerpo SSE sin terminar en línea vacía: {raw!r}")
+    events: list[dict[str, Any] | str] = []
+    for block in raw[: -len("\n\n")].split("\n\n"):
+        if not block.startswith("data: ") or "\n" in block:
+            raise AssertionError(f"{label}: evento SSE mal formado: {block!r}")
+        content = block[len("data: ") :]
+        if content == "[DONE]":
+            events.append(content)
+            continue
+        try:
+            events.append(json.loads(content))
+        except json.JSONDecodeError as exc:
+            raise AssertionError(f"{label}: evento SSE con JSON inválido: {content!r}") from exc
+    return events
+
+
 def _reset_mock(mock_url: str) -> None:
     status, _, _ = _http_json(f"{mock_url}/_reset", method="POST")
     if status != 200:
@@ -55,7 +100,7 @@ def run_smoke(
     mock_url: str,
     master_key: str,
 ) -> None:
-    """Ejecuta las 5 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
+    """Ejecuta las 8 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
     auth_headers = {"Authorization": f"Bearer {master_key}"}
 
     # 1. Chat sin parámetro `guardrails` con DNI -> 200 y enmascarado en mock-llm.
@@ -192,6 +237,253 @@ def run_smoke(
         raise AssertionError(
             f"Paso 5 (block): mock-llm recibió {len(recorded)} peticiones (esperado 0)"
         )
+
+    # 6. stream: true sin stream_options y con DNI -> 200, SSE con [DONE] y contenido;
+    #    mock-llm recibe <ES_DNI> y stream=true (regresión de _litellm_stream_usage_injected).
+    _reset_mock(mock_url)
+    status, raw = _http_stream(
+        f"{litellm_url}/v1/chat/completions",
+        payload={
+            "model": "mock-chat",
+            "stream": True,
+            "messages": [{"role": "user", "content": f"Mi DNI es {RAW_DNI}"}],
+        },
+        headers=auth_headers,
+    )
+    if status != 200:
+        raise AssertionError(f"Paso 6: esperado 200, recibido {status}: {raw}")
+    events = _sse_data_events(raw, "Paso 6")
+    if not events or events[-1] != "[DONE]":
+        raise AssertionError(f"Paso 6: el cuerpo SSE no termina en [DONE]: {raw}")
+    chunks = [event for event in events[:-1] if isinstance(event, dict)]
+    streamed = "".join(
+        str(choice.get("delta", {}).get("content") or "")
+        for chunk in chunks
+        for choice in chunk.get("choices", [])
+    )
+    if not streamed:
+        raise AssertionError(f"Paso 6: el stream no lleva contenido: {raw}")
+    recorded = _get_mock_requests(mock_url)
+    if len(recorded) != 1:
+        raise AssertionError(f"Paso 6: mock-llm recibió {len(recorded)} peticiones (esperado 1)")
+    if recorded[0].get("stream") is not True:
+        raise AssertionError(f"Paso 6: stream no llegó a mock-llm como true: {recorded[0]}")
+    sent_text = json.dumps(recorded[0], ensure_ascii=False)
+    if MASKED_DNI not in sent_text or RAW_DNI in sent_text:
+        raise AssertionError(f"Paso 6: PII sin enmascarar en mock-llm (stream): {sent_text}")
+
+    # 7. stream: true con stream_options.include_usage y sin PII -> 200 y [DONE].
+    _reset_mock(mock_url)
+    status, raw = _http_stream(
+        f"{litellm_url}/v1/chat/completions",
+        payload={
+            "model": "mock-chat",
+            "stream": True,
+            "stream_options": {"include_usage": True},
+            "messages": [{"role": "user", "content": "Consulta de estado"}],
+        },
+        headers=auth_headers,
+    )
+    if status != 200:
+        raise AssertionError(f"Paso 7: esperado 200, recibido {status}: {raw}")
+    events = _sse_data_events(raw, "Paso 7")
+    if not events or events[-1] != "[DONE]":
+        raise AssertionError(f"Paso 7: el cuerpo SSE no termina en [DONE]: {raw}")
+
+    # 8. ProxyLlmClient contra el proxy real (mock-chat -> Response; litellm-block -> pii_blocked).
+    _reset_mock(mock_url)
+    client = ProxyLlmClient(litellm_url, api_key=master_key, timeout_s=20.0)
+    ok_outcome = client.complete(
+        LlmRequest(
+            model="mock-chat",
+            messages=[{"role": "user", "content": "Consulta de estado"}],
+            max_tokens=32,
+        )
+    )
+    if not isinstance(ok_outcome, Response):
+        raise AssertionError(f"Paso 8: esperado Response, recibido {ok_outcome!r}")
+
+    block_client = ProxyLlmClient(litellm_block_url, api_key=master_key, timeout_s=20.0)
+    blocked_outcome = block_client.complete(
+        LlmRequest(
+            model="mock-chat",
+            messages=[{"role": "user", "content": f"IBAN {RAW_IBAN}"}],
+            max_tokens=32,
+        )
+    )
+    if blocked_outcome != GuardrailRejection("pii_blocked"):
+        raise AssertionError(
+            "Paso 8 (block): esperado GuardrailRejection('pii_blocked'), "
+            f"recibido {blocked_outcome!r}"
+        )
+
+    canary_key_script = str(ROOT / "scripts" / "canary_key.py")
+    eval_gate_script = str(ROOT / "scripts" / "eval_gate.py")
+    key_env = {**os.environ, "LITELLM_MASTER_KEY": master_key}
+
+    with tempfile.TemporaryDirectory(prefix="llmgate-smoke-") as tmp_dir:
+        tmp_path = Path(tmp_dir)
+
+        # 9. Barrera 1 de presupuesto: reserva previa de LiteLLM -> 422 y 0 reqs en mock-llm.
+        budget_key_file = tmp_path / "budget.key"
+        gen_budget = subprocess.run(  # noqa: S603
+            [
+                sys.executable,
+                canary_key_script,
+                "generate",
+                "--proxy-url",
+                litellm_url,
+                "--models",
+                "mock-chat",
+                "--max-budget",
+                "0.0000001",
+                "--out",
+                str(budget_key_file),
+            ],
+            env=key_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if gen_budget.returncode != 0:
+            raise AssertionError(
+                f"Paso 9: canary_key generate falló ({gen_budget.returncode}): {gen_budget.stderr}"
+            )
+        try:
+            budget_key = budget_key_file.read_text(encoding="utf-8").strip()
+            _reset_mock(mock_url)
+            status, _, raw = _http_json(
+                f"{litellm_url}/v1/chat/completions",
+                method="POST",
+                payload={
+                    "model": "mock-chat",
+                    "max_tokens": 400,
+                    "messages": [{"role": "user", "content": "Consulta de presupuesto"}],
+                },
+                headers={"Authorization": f"Bearer {budget_key}"},
+            )
+            if status != 422:
+                raise AssertionError(f"Paso 9: esperado 422, recibido {status}: {raw}")
+            recorded = _get_mock_requests(mock_url)
+            if len(recorded) != 0:
+                raise AssertionError(
+                    f"Paso 9: mock-llm recibió {len(recorded)} peticiones (esperado 0)"
+                )
+        finally:
+            subprocess.run(  # noqa: S603
+                [
+                    sys.executable,
+                    canary_key_script,
+                    "delete",
+                    "--proxy-url",
+                    litellm_url,
+                    "--key-file",
+                    str(budget_key_file),
+                ],
+                env=key_env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        # 10. Gate de punta a punta a 0 € con canary-chat sobre mock-llm.
+        canary_key_file = tmp_path / "canary.key"
+        gen_canary = subprocess.run(  # noqa: S603
+            [
+                sys.executable,
+                canary_key_script,
+                "generate",
+                "--proxy-url",
+                litellm_url,
+                "--models",
+                "canary-chat",
+                "--max-budget",
+                "0.10",
+                "--out",
+                str(canary_key_file),
+            ],
+            env=key_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if gen_canary.returncode != 0:
+            raise AssertionError(
+                f"Paso 10: canary_key generate falló ({gen_canary.returncode}): {gen_canary.stderr}"
+            )
+        try:
+            canary_key = canary_key_file.read_text(encoding="utf-8").strip()
+            _reset_mock(mock_url)
+            out_json = tmp_path / "eval_gate.json"
+            out_md = tmp_path / "comment.md"
+            out_html = tmp_path / "report.html"
+            gate_env = {**os.environ, "LLMGATE_CANARY_KEY": canary_key}
+            gate_proc = subprocess.run(  # noqa: S603
+                [
+                    sys.executable,
+                    eval_gate_script,
+                    "--proxy-url",
+                    litellm_url,
+                    "--base-ref",
+                    "HEAD",
+                    "--baseline",
+                    str(tmp_path / "nonexistent_baseline.json"),
+                    "--out",
+                    str(out_json),
+                    "--comment-md",
+                    str(out_md),
+                    "--html",
+                    str(out_html),
+                ],
+                env=gate_env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if gate_proc.returncode not in (0, 1, 2):
+                raise AssertionError(
+                    f"Paso 10: eval_gate.py devolvió {gate_proc.returncode}: "
+                    f"stdout={gate_proc.stdout!r} stderr={gate_proc.stderr!r}"
+                )
+            try:
+                report = json.loads(out_json.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise AssertionError(f"Paso 10: JSON de eval_gate inválido: {exc}") from exc
+            if not isinstance(report, dict) or report.get("canary") is None:
+                raise AssertionError(f"Paso 10: report.canary es None: {report}")
+
+            recorded = _get_mock_requests(mock_url)
+            if not (1 <= len(recorded) <= 12):
+                raise AssertionError(
+                    f"Paso 10: mock-llm recibió {len(recorded)} peticiones (esperado 1..12)"
+                )
+
+            artifacts_and_output = [
+                ("stdout", gate_proc.stdout),
+                ("stderr", gate_proc.stderr),
+                ("eval_gate.json", out_json.read_text(encoding="utf-8")),
+                ("comment.md", out_md.read_text(encoding="utf-8")),
+                ("report.html", out_html.read_text(encoding="utf-8")),
+            ]
+            for label, content in artifacts_and_output:
+                if canary_key in content or master_key in content:
+                    raise AssertionError(f"Paso 10: secreto filtrado en {label}")
+        finally:
+            subprocess.run(  # noqa: S603
+                [
+                    sys.executable,
+                    canary_key_script,
+                    "delete",
+                    "--proxy-url",
+                    litellm_url,
+                    "--key-file",
+                    str(canary_key_file),
+                ],
+                env=key_env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
 
 
 def main() -> int:

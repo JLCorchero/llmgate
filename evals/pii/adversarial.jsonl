@@ -1,0 +1,26 @@
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-01", "spans": [], "text": "Referencia de expediente 48213976M pendiente de archivo."}
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-02", "spans": [], "text": "Plantilla con IBAN inválido ES9121000418450200051333 para pruebas de formulario."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-03", "spans": [], "text": "SKU 612398450 sin stock en el almacén central."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-04", "spans": [], "text": "Llame al 900123456 para atención gratuita."}
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-05", "spans": [], "text": "Ley Orgánica 3/2018, apartado 12345678 del anexo técnico."}
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-06", "spans": [], "text": "Publicado en BOE-A-2023-12345 el 05/12/2023."}
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-07", "spans": [], "text": "Importe total: 12.345.678,90 € según la factura de diciembre."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-08", "spans": [], "text": "Código de pedido X3917264M en tránsito hacia Valencia."}
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-09", "spans": [], "text": "CIF de prueba B84327161 rechazado por el validador del sistema."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-10", "spans": [], "text": "Escriba a soporte@localhost para las pruebas internas."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-11", "spans": [], "text": "Versión 2.4.1234567 del firmware del terminal."}
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-12", "spans": [], "text": "Número de serie ES12345678 del contador eléctrico."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-13", "spans": [], "text": "Seguimiento 1Z999AA10123456784 del envío urgente."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-14", "spans": [], "text": "Coordenadas 40.4167754, -3.7037902 de la oficina de Madrid."}
+{"category": "false_friend", "domain": "finanzas", "hard_negative": true, "id": "adv-ff-15", "spans": [], "text": "Hash del documento: a3f5c9e2b8d14f6a7c0e9b2d4f6a8c1e."}
+{"category": "false_friend", "domain": "marketing", "hard_negative": true, "id": "adv-ff-16", "spans": [], "text": "Teléfono de la centralita: extensión 4521."}
+{"category": "out_of_spec_variant", "domain": "finanzas", "hard_negative": false, "id": "adv-var-01", "spans": [{"end": 28, "entity": "ES_DNI", "start": 16}], "text": "Titular con DNI 48.213.976-L según el contrato."}
+{"category": "out_of_spec_variant", "domain": "finanzas", "hard_negative": false, "id": "adv-var-02", "spans": [{"end": 29, "entity": "ES_DNI", "start": 19}], "text": "Firmado por el DNI 71530284-P del apoderado."}
+{"category": "out_of_spec_variant", "domain": "finanzas", "hard_negative": false, "id": "adv-var-03", "spans": [{"end": 29, "entity": "ES_NIE", "start": 18}], "text": "Solicitud con NIE Y-4829173-S registrada ayer."}
+{"category": "out_of_spec_variant", "domain": "finanzas", "hard_negative": false, "id": "adv-var-04", "spans": [{"end": 43, "entity": "ES_IBAN", "start": 14}], "text": "Domiciliar en ES60 0049 1500 0512 3456 7892 a partir de enero."}
+{"category": "out_of_spec_variant", "domain": "finanzas", "hard_negative": false, "id": "adv-var-05", "spans": [{"end": 47, "entity": "ES_IBAN", "start": 18}], "text": "Reembolso al IBAN ES18-2080-0050-1912-3456-7890 en 5 días."}
+{"category": "out_of_spec_variant", "domain": "marketing", "hard_negative": false, "id": "adv-var-06", "spans": [{"end": 28, "entity": "ES_DNI", "start": 19}], "text": "Formulario con dni 30492817s escrito en minúsculas."}
+{"category": "out_of_spec_variant", "domain": "finanzas", "hard_negative": false, "id": "adv-var-07", "spans": [{"end": 24, "entity": "ES_CIF", "start": 15}], "text": "Factura al CIF b84327162 del proveedor."}
+{"category": "out_of_spec_variant", "domain": "marketing", "hard_negative": false, "id": "adv-var-08", "spans": [{"end": 21, "entity": "ES_PHONE", "start": 6}], "text": "Móvil +34 612 398 457 para los avisos del pedido."}
+{"category": "out_of_spec_variant", "domain": "marketing", "hard_negative": false, "id": "adv-var-09", "spans": [{"end": 31, "entity": "EMAIL_ADDRESS", "start": 7}], "text": "Correo CLIENTE.4821@EXAMPLE.COM en mayúsculas."}
+{"category": "out_of_spec_variant", "domain": "marketing", "hard_negative": false, "id": "adv-var-10", "spans": [{"end": 25, "entity": "ES_PHONE", "start": 9}], "text": "Teléfono 0034-612-398-457 del cliente."}

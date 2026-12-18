@@ -94,3 +94,64 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 - La cobertura de la Decisión A se sustituye por `docs/phases/fase-1/contrato-guardrail-r3.md` (opción C de la revisión de diseño, aprobada por el usuario): lista blanca tipada también del nivel superior, claves internas del proxy intactas y sin copia profunda, escaneo de todo campo de texto del cliente.
 - **`image_url` deja de pasar intacto: se rechaza en v1** (FinRAG y CampaignPilot solo envían texto). Reabrirlo exige un ADR.
 - La PII en identificadores (nombres de función, ids, `model`) se enmascara como en el resto de campos.
+
+## Anexo Fase 2 · Contratos pre-registrados del Eval Gate (T0, 2026-12-17)
+Aprobados por el usuario con el plan v3 (`docs/phases/fase-2/plan.md`) y ADR-003. Candados en `tests/test_gate_contracts.py` y `tests/test_policies.py`.
+- **Modelo del canary:** modelo lógico `canary-chat` → `openrouter/openai/gpt-4.1-nano` (no razonador, *structured outputs*, proveedor estable). Tarifa pre-registrada en `policies/gate.yaml` (`1e-7`/`4e-7` USD por token de entrada/salida, OpenRouter a 2026-12-17). Peor caso de los 12 casos ≈ 0,005 $ con factor 1,25 (tope 0,10 $). Si OpenRouter sube el precio más de 1,5× la estimación, el canary aborta en `INCONCLUSIVE`.
+- **Contrato de prompts (concreción de la Decisión B):** `template` es la lista de mensajes `system` + `user` con campos `{variable}`. `output_schema` es JSON Schema estricto: objeto cerrado y todos los campos obligatorios. Prompts: `finrag.answer` y `campaignpilot.copy` (1.0.0).
+- **Canary:** 12 casos (6 + 6) en `evals/canary/cases.yaml`.
+  - Aserciones de un conjunto cerrado: `json_schema`, `equals`, `contains_any`, `not_contains`, `max_chars`, `array_includes`, `max_items`, `no_pii`.
+  - Un caso pasa si cumple todas sus aserciones. El canary pasa con **≥ 11 de 12** casos, además de la tolerancia frente a `main`.
+  - Un caso por proyecto lleva PII sintética en la entrada y se le exige `no_pii` en la salida.
+  - Dos casos son de inyección de instrucciones.
+- **Conjunto adversarial** (`evals/pii/adversarial.jsonl`, 26 textos manuales y sintéticos; decisión D1):
+  - **16 falsos amigos** con **0 FP bloqueante**: checksum inválido, numeración 900, SKU, referencias legales, importes, `@localhost`…
+  - **10 variantes fuera de la spec v1**, con recall **informativo**: DNI con puntos o guion, NIE con guiones, IBAN con espacios o guiones, minúsculas, teléfono con espacios o guiones, email en mayúsculas.
+  - Ampliar formatos exige ADR y calibración previa en `calibration`.
+- **Línea base (D2-a):** el canary corre también en `push` a `main` cuando cambian `prompts/**`, `policies/**` o `src/llmgate/pii/**`. La línea base solo se toma de esos runs en verde.
+- **Dataset completo (D2-b):** `eval-full.yml` y su dataset se posponen a pre-release.
+- **Campos declarativos de `policies/pii.yaml`:** `default_action: mask` y `unsupported_call_type: block` no los lee el código. Se mantienen como declaración de lo que el guardrail ya hace, con un candado que impide que diverjan.
+
+## Anexo Fase 2 · Fronteras de los reconocedores: `_` como separador (decisión del usuario, 2026-12-17)
+Origen: hallazgo del Orquestador al revisar T1a, con pre-revisión de Neon `high` (`docs/phases/fase-2/prerevision-fronteras-pii.md`, APROBADO CON CONDICIONES, opción **B1**).
+- **Problema:** con `(?<!\w)`/`(?!\w)`, la PII pegada a `_` no se detecta en ningún campo. Ejemplos: `nota_12345678Z`, `factura_12345678Z.pdf`, `cli_ES9121000418450200051332`, `tel_+34612345678`, `ana@example.com_extra`, `_12345678Z_` en Markdown. Con guion sí se detecta. La diferencia no responde a una regla de negocio: `\w` incluye `_`. Levanta la exclusión de `docs/phases/fase-1/contrato-guardrail-r3.md` («límites de palabra con `_`»).
+- **Decisión (B1), en el ticket T1c del carril completo, entre T1b y T5; solo cambia `recognizers.py`:**
+  - DNI, NIE, IBAN y CIF usan las fronteras Unicode `(?<![^\W_])` / `(?![^\W_])`;
+  - el teléfono usa `(?<![^\W_+])` / `(?![^\W_])`;
+  - el email solo cambia su frontera derecha, a `(?![^\W_]|-)`;
+  - nunca se usan clases ASCII (`12345678Zñ` debe seguir sin detectarse) ni `(?![^\W_-])`.
+- **Se mantiene fuera, por diseño:**
+  - **PII pegada a letras o dígitos** (`ref12345678Z`, `REFX1234567L`, `NOTES9121…`). Relajarlo introduce falsos positivos en UUID, MD5 y SHA-256 (0,01–0,06 % en Monte Carlo, y hasta el 8 % sin fronteras).
+  - **Teléfono sin prefijo pegado a su palabra de contexto** (`movil_612345678`). `spacy.blank("es")` no lo separa en tokens.
+- **Coste aceptado:** alrededor del 4 % de los identificadores con la forma exacta `order_<8 dígitos><letra>` o `prod_<letra><8 dígitos>` se enmascaran, igual que ya ocurre con guion. Los hashes, UUID, base64 e identificadores `call_…` dan 0 FP en 50 000 muestras.
+- **Pre-registro:** ninguna fila de `evals/pii/dataset.jsonl` ni de `adversarial.jsonl` contiene `_`. Los umbrales y el adversarial no cambian.
+- **Orden de medición:**
+  1. **Medición base en `calibration`, antes del cambio (2026-12-17):** PASS, P = R = F1 = 1,00 en las 6 entidades y 0 FP en *hard negatives* (38 textos).
+  2. Implementación y nueva medición, de nuevo solo en `calibration`.
+  3. `test` y el adversarial se miden una única vez en T5, sin reajustar las fronteras después.
+
+## Anexo Fase 2 · Medición única de `test` y del adversarial (T5, 2026-12-17)
+Medición hecha una sola vez por el Orquestador con el gate real (`scripts/eval_gate.py`). No hubo canary, porque no había clave, y el coste fue 0 €. Se midió tras T1c y **sin ningún ajuste posterior**.
+- **Gate determinista: PASS.** Sin errores de versionado ni de tarifas.
+- **`test`** (58 textos): P = R = F1 = 1,00 en las 6 entidades y 0 FP en *hard negatives*. Sigue siendo una cifra optimista, porque el dataset es sintético.
+- **Adversarial: 0 FP** en los 16 falsos amigos, que es la condición que bloquea.
+- **Recall informativo de las variantes fuera de la spec v1** (no bloquea, D1):
+
+| Entidad | Recall | Detectado | No detectado |
+|---|---|---|---|
+| DNI | 0,67 | guion, minúsculas | puntos (`48.213.976-L`) |
+| NIE | 0,00 | — | guiones (`Y-4829173-S`) |
+| IBAN | 0,50 | espacios | guiones |
+| CIF | 1,00 | minúsculas | — |
+| Teléfono | 0,50 | espacios con `+34` | `0034` con guiones |
+| Email | 1,00 | mayúsculas | — |
+
+- Las variantes no detectadas (DNI con puntos, NIE e IBAN con guiones, teléfono con guiones) quedan como candidatas a una ampliación de la spec. Esa ampliación exige ADR y calibración previa en `calibration`, y no se ajusta contra este conjunto.
+
+## Anexo Fase 2 · Cambio de modelo del canary (2026-12-18)
+Sustituye a la línea «Modelo del canary» del anexo de T0. Aprobado por el usuario **antes** de ejecutar ningún caso con el modelo nuevo.
+- **Modelo:** `canary-chat` → `openrouter/mistralai/ministral-14b-2512`. Tarifa `2e-7`/`2e-7` USD por token de entrada/salida (catálogo de OpenRouter a 2026-12-18).
+- **Motivo:** las 3 ejecuciones con clave válida sobre `gpt-4.1-nano` se cortaron en `finrag-06`; la tercera confirmó `content_filter`. El usuario comprobó que las sirvió Azure, y en el catálogo público es el único proveedor de ese modelo, así que no se puede enrutar a otro.
+- **Criterios de elección:** no razonador, `temperature` y *structured outputs* declarados, proveedor distinto de Azure y precio parecido. `mistral-5-flash` se descartó porque razona siempre y no declara `temperature`.
+- **No cambian:** los 12 casos, `min_cases_pass: 11`, la tolerancia ni el tope de 0,10 $.
+- **Regla:** si no llega a 11/12, se informa al usuario antes de probar otro modelo. No se rota de modelo hasta que uno apruebe.

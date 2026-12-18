@@ -1,0 +1,15 @@
+# Override de Docker Compose para CI (Eval Gate sobre OpenRouter, T7b).
+#
+# Decisiones documentadas:
+# 1. No se usa `!override` en `depends_on` ni en `volumes` para mantener compatibilidad
+#    estricta con `yaml.safe_load` en los tests estáticos (`tests/infra/test_workflows.py`).
+#    Docker Compose v2+ deduplica `volumes` por ruta de destino (`/app/config.yaml`) y
+#    aplica `./litellm/config.ci.yaml`; `mock-llm` se arranca como dependencia inocua.
+# 2. `OPENROUTER_API_KEY` se inyecta únicamente desde el entorno del paso del proxy.
+
+services:
+  litellm:
+    volumes:
+      - ./litellm/config.ci.yaml:/app/config.yaml:ro
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
