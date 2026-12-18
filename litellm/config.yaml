@@ -5,11 +5,27 @@ model_list:
       model: openai/mock-chat
       api_base: http://mock-llm:8080/v1
       api_key: mock-not-a-secret
+    model_info:
+      # Tarifas ficticias no nulas para activar la reserva previa de presupuesto en LiteLLM.
+      input_cost_per_token: 1.0e-6
+      output_cost_per_token: 2.0e-6
   - model_name: mock-embed
     litellm_params:
       model: openai/mock-embed
       api_base: http://mock-llm:8080/v1
       api_key: mock-not-a-secret
+    model_info:
+      input_cost_per_token: 1.0e-6
+      output_cost_per_token: 1.0e-6
+  - model_name: canary-chat
+    litellm_params:
+      model: openai/mock-chat
+      api_base: http://mock-llm:8080/v1
+      api_key: mock-not-a-secret
+    model_info:
+      # Mismos precios que policies/gate.yaml para probar el gate en local a 0 €.
+      input_cost_per_token: 1.0e-7
+      output_cost_per_token: 4.0e-7
 
 litellm_settings:
   num_retries: 0
@@ -21,6 +37,7 @@ router_settings:
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/LITELLM_DATABASE_URL
+  fail_closed_budget_enforcement: true
 
 guardrails:
   - guardrail_name: llmgate-pii

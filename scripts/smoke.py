@@ -2,13 +2,19 @@
 
 import argparse
 import json
+import os
+import subprocess
 import sys
+import tempfile
 import urllib.error
 import urllib.request
+from pathlib import Path
 from typing import Any
 
 from llmgate.gate.adapters.litellm_client import ProxyLlmClient
 from llmgate.gate.domain.outcome import GuardrailRejection, LlmRequest, Response
+
+ROOT = Path(__file__).resolve().parents[1]
 
 RAW_DNI = "12345678Z"
 MASKED_DNI = "<ES_DNI>"
@@ -310,6 +316,174 @@ def run_smoke(
             "Paso 8 (block): esperado GuardrailRejection('pii_blocked'), "
             f"recibido {blocked_outcome!r}"
         )
+
+    canary_key_script = str(ROOT / "scripts" / "canary_key.py")
+    eval_gate_script = str(ROOT / "scripts" / "eval_gate.py")
+    key_env = {**os.environ, "LITELLM_MASTER_KEY": master_key}
+
+    with tempfile.TemporaryDirectory(prefix="llmgate-smoke-") as tmp_dir:
+        tmp_path = Path(tmp_dir)
+
+        # 9. Barrera 1 de presupuesto: reserva previa de LiteLLM -> 422 y 0 reqs en mock-llm.
+        budget_key_file = tmp_path / "budget.key"
+        gen_budget = subprocess.run(  # noqa: S603
+            [
+                sys.executable,
+                canary_key_script,
+                "generate",
+                "--proxy-url",
+                litellm_url,
+                "--models",
+                "mock-chat",
+                "--max-budget",
+                "0.0000001",
+                "--out",
+                str(budget_key_file),
+            ],
+            env=key_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if gen_budget.returncode != 0:
+            raise AssertionError(
+                f"Paso 9: canary_key generate falló ({gen_budget.returncode}): {gen_budget.stderr}"
+            )
+        try:
+            budget_key = budget_key_file.read_text(encoding="utf-8").strip()
+            _reset_mock(mock_url)
+            status, _, raw = _http_json(
+                f"{litellm_url}/v1/chat/completions",
+                method="POST",
+                payload={
+                    "model": "mock-chat",
+                    "max_tokens": 400,
+                    "messages": [{"role": "user", "content": "Consulta de presupuesto"}],
+                },
+                headers={"Authorization": f"Bearer {budget_key}"},
+            )
+            if status != 422:
+                raise AssertionError(f"Paso 9: esperado 422, recibido {status}: {raw}")
+            recorded = _get_mock_requests(mock_url)
+            if len(recorded) != 0:
+                raise AssertionError(
+                    f"Paso 9: mock-llm recibió {len(recorded)} peticiones (esperado 0)"
+                )
+        finally:
+            subprocess.run(  # noqa: S603
+                [
+                    sys.executable,
+                    canary_key_script,
+                    "delete",
+                    "--proxy-url",
+                    litellm_url,
+                    "--key-file",
+                    str(budget_key_file),
+                ],
+                env=key_env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+
+        # 10. Gate de punta a punta a 0 € con canary-chat sobre mock-llm.
+        canary_key_file = tmp_path / "canary.key"
+        gen_canary = subprocess.run(  # noqa: S603
+            [
+                sys.executable,
+                canary_key_script,
+                "generate",
+                "--proxy-url",
+                litellm_url,
+                "--models",
+                "canary-chat",
+                "--max-budget",
+                "0.10",
+                "--out",
+                str(canary_key_file),
+            ],
+            env=key_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if gen_canary.returncode != 0:
+            raise AssertionError(
+                f"Paso 10: canary_key generate falló ({gen_canary.returncode}): {gen_canary.stderr}"
+            )
+        try:
+            canary_key = canary_key_file.read_text(encoding="utf-8").strip()
+            _reset_mock(mock_url)
+            out_json = tmp_path / "eval_gate.json"
+            out_md = tmp_path / "comment.md"
+            out_html = tmp_path / "report.html"
+            gate_env = {**os.environ, "LLMGATE_CANARY_KEY": canary_key}
+            gate_proc = subprocess.run(  # noqa: S603
+                [
+                    sys.executable,
+                    eval_gate_script,
+                    "--proxy-url",
+                    litellm_url,
+                    "--base-ref",
+                    "HEAD",
+                    "--baseline",
+                    str(tmp_path / "nonexistent_baseline.json"),
+                    "--out",
+                    str(out_json),
+                    "--comment-md",
+                    str(out_md),
+                    "--html",
+                    str(out_html),
+                ],
+                env=gate_env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if gate_proc.returncode not in (0, 1, 2):
+                raise AssertionError(
+                    f"Paso 10: eval_gate.py devolvió {gate_proc.returncode}: "
+                    f"stdout={gate_proc.stdout!r} stderr={gate_proc.stderr!r}"
+                )
+            try:
+                report = json.loads(out_json.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                raise AssertionError(f"Paso 10: JSON de eval_gate inválido: {exc}") from exc
+            if not isinstance(report, dict) or report.get("canary") is None:
+                raise AssertionError(f"Paso 10: report.canary es None: {report}")
+
+            recorded = _get_mock_requests(mock_url)
+            if not (1 <= len(recorded) <= 12):
+                raise AssertionError(
+                    f"Paso 10: mock-llm recibió {len(recorded)} peticiones (esperado 1..12)"
+                )
+
+            artifacts_and_output = [
+                ("stdout", gate_proc.stdout),
+                ("stderr", gate_proc.stderr),
+                ("eval_gate.json", out_json.read_text(encoding="utf-8")),
+                ("comment.md", out_md.read_text(encoding="utf-8")),
+                ("report.html", out_html.read_text(encoding="utf-8")),
+            ]
+            for label, content in artifacts_and_output:
+                if canary_key in content or master_key in content:
+                    raise AssertionError(f"Paso 10: secreto filtrado en {label}")
+        finally:
+            subprocess.run(  # noqa: S603
+                [
+                    sys.executable,
+                    canary_key_script,
+                    "delete",
+                    "--proxy-url",
+                    litellm_url,
+                    "--key-file",
+                    str(canary_key_file),
+                ],
+                env=key_env,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
 
 
 def main() -> int:
