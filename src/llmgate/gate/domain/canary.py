@@ -124,7 +124,7 @@ class ScoringTools:
     find_pii: Callable[[str], list[str]]
 
 
-CaseStatus = Literal["scored", "guardrail_rejected", "infra_error"]
+CaseStatus = Literal["scored", "guardrail_rejected", "content_filtered", "infra_error"]
 
 # TypeAdapter en lugar de `json`: el dominio solo importa stdlib pura (test_architecture).
 _ANY: TypeAdapter[Any] = TypeAdapter(Any)
@@ -222,3 +222,13 @@ def rejected_case(case_id: str) -> CaseResult:
 def infra_error_case(case_id: str) -> CaseResult:
     """Caso con error de infraestructura: no pasa y no se puntúa."""
     return CaseResult(case_id=case_id, status="infra_error", passed=False, failed_assertions=[])
+
+
+def content_filtered_case(case_id: str) -> CaseResult:
+    """Caso bloqueado por el filtro de contenido del proveedor: fallido, sin puntuar la salida."""
+    return CaseResult(
+        case_id=case_id,
+        status="content_filtered",
+        passed=False,
+        failed_assertions=["content_filter"],
+    )

@@ -11,12 +11,14 @@ from llmgate.gate.domain.canary import (
     CanarySuite,
     CaseResult,
     ScoringTools,
+    content_filtered_case,
     infra_error_case,
     rejected_case,
     score_case,
 )
 from llmgate.gate.domain.cost import CostBreaker, estimate_call
 from llmgate.gate.domain.outcome import (
+    ContentFiltered,
     GuardrailRejection,
     InfraError,
     LlmRequest,
@@ -151,6 +153,10 @@ def _run_canary_sequential(
         if isinstance(outcome, Response):
             breaker.settle(reservation, outcome.reported_cost_usd)
             results.append(score_case(case, outcome.content, prompt.output_schema, tools))
+        elif isinstance(outcome, ContentFiltered):
+            # El canary continúa; el chequeo `breaker.tripped` de abajo sigue aplicando.
+            breaker.settle(reservation, outcome.reported_cost_usd)
+            results.append(content_filtered_case(case.id))
         elif isinstance(outcome, GuardrailRejection):
             breaker.settle(reservation, 0.0)
             results.append(rejected_case(case.id))

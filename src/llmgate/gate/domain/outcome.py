@@ -66,6 +66,18 @@ class GuardrailRejection:
 
 
 @dataclass(frozen=True)
+class ContentFiltered:
+    """Resultado propio de `finish_reason == "content_filter"` (enmienda 2026-12-18 de ADR-003).
+
+    No transporta contenido: el caso se marca como fallido sin puntuar la salida parcial.
+    `reported_cost_usd` permite liquidar el coste real en `CostBreaker`.
+    """
+
+    usage: dict[str, Any] | None = None
+    reported_cost_usd: float | None = None
+
+
+@dataclass(frozen=True)
 class PromptContractError:
     """Error atribuible al contrato del prompt del PR (`400`/`404` sin código del guardrail)."""
 
@@ -88,7 +100,7 @@ class InfraError:
             raise ValueError(f"tipo de InfraError desconocido: {self.kind}")
 
 
-LlmOutcome = Response | GuardrailRejection | PromptContractError | InfraError
+LlmOutcome = Response | ContentFiltered | GuardrailRejection | PromptContractError | InfraError
 
 
 def _parse_json_dict(body: bytes) -> dict[str, Any] | None:
@@ -170,8 +182,13 @@ def _classify_200(body: bytes, headers: Mapping[str, str]) -> LlmOutcome:
         return InfraError("upstream", "invalid_message")
 
     finish_reason = first.get("finish_reason")
+    raw_usage = payload.get("usage")
+    usage = raw_usage if isinstance(raw_usage, dict) else None
+    if finish_reason == "content_filter":
+        # Antes de exigir `message`: el filtro del proveedor puede no devolver contenido.
+        return ContentFiltered(usage=usage, reported_cost_usd=_parse_cost_header(headers))
     if finish_reason not in _VALID_FINISH_REASONS:
-        known = finish_reason in ("content_filter", "error")
+        known = finish_reason == "error"
         return InfraError("upstream", f"finish_{finish_reason}" if known else "finish_other")
 
     message = first.get("message")
@@ -186,8 +203,6 @@ def _classify_200(body: bytes, headers: Mapping[str, str]) -> LlmOutcome:
     else:
         return InfraError("upstream", "invalid_message")
 
-    raw_usage = payload.get("usage")
-    usage = raw_usage if isinstance(raw_usage, dict) else None
     return Response(
         content=content,
         finish_reason=finish_reason,  # type: ignore[arg-type]
