@@ -1,11 +1,12 @@
 # MEMORY — LLMGate (estado vivo; se sobrescribe, no se acumula · ≤ 150 líneas)
 
 ## Foto actual (2026-12-18)
-- Fases 0 y 1 cerradas y fusionadas en `main` (merge `8b0eca3`). Repo privado `github.com/JLCorchero/llmgate`.
-- **Fase 2 (Eval Gate) en cierre**, rama `fase-2-eval-gate`, PR #1 en borrador. T0–T7 hechos; demo en el PR #2 (`FAIL` 7/12, **no fusionar**); auditoría de cierre `APROBADO CON CONDICIONES` con los 3 P1 corregidos. Detalle en `docs/phases/fase-2/` (entregable, auditoría, plan con D1–D6).
-- Canary: `openrouter/mistralai/ministral-14b-2512`. Último resultado con `campaignpilot.copy` 1.0.1: 11/12 y 12/12 (`PASS`), margen de un caso.
-- **Cada push al PR que toque el gate lanza un canary de pago** (~0,0025 $).
-- **Siguiente:** visto bueno del usuario para subir, comprobar la ejecución real y fusionar. Al fusionar, comprobar que se publica `eval-baseline` y actualizar Obsidian. Después, **preguntar antes de abrir la Fase 3**.
+- Fases 0, 1 y 2 cerradas y fusionadas en `main` (Fase 2: merge `fd61f61`). Repo privado `github.com/JLCorchero/llmgate`.
+- **Fase 2 (Eval Gate):** auditoría `APROBADO CON CONDICIONES`, condiciones resueltas. Detalle en `docs/phases/fase-2/`. Demo en el PR #2 (`FAIL` 7/12): **no fusionar**.
+- Canary: `openrouter/mistralai/ministral-14b-2512`. Primera línea base publicada desde `main` (12/12); el artefacto caduca a los 90 días (2027-03-18). Falta ver un PR comparado contra ella.
+- Cada push a un PR que toque el gate, y cada fusión que lo toque, lanza un canary de pago (~0,0025 $).
+- Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
+- **Siguiente:** **preguntar al usuario antes de abrir la Fase 3**. Antes de empezarla, recarga de OpenRouter de 4–5 $ con su confirmación.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
@@ -42,7 +43,7 @@
 ## Fases
 - Fase 0 · diseño y esqueleto — cerrada
 - Fase 1 · PII España — cerrada y fusionada
-- Fase 2 · Eval Gate en CI — **en cierre**
+- Fase 2 · Eval Gate en CI — cerrada y fusionada
 - Fase 3 · FinOps, fallback, Postgres, Phoenix y panel (re-evaluar módulo UI con Prompt A)
 - Fase 4 · Mini servidor MCP + cierre público
 

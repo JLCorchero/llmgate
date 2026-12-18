@@ -1,7 +1,7 @@
 # Fase 2 · Entregable — Eval Gate en CI
 
-- **Rama:** `fase-2-eval-gate` (PR #1, borrador) · **Fecha:** 2026-12-18
-- **Estado:** T0–T7 hechos y demo de T8 hecha. `make check` y `make smoke` en verde (0 €). Auditoría de cierre: **APROBADO CON CONDICIONES** (0 P0), con los 3 P1 corregidos (`auditoria-fase-2.md`). Pendiente: visto bueno del usuario para fusionar.
+- **Rama:** `fase-2-eval-gate` (PR #1, fusionado en `main`: merge `fd61f61`) · **Fecha:** 2026-12-18
+- **Estado:** T0–T7 hechos y demo de T8 hecha. `make check` y `make smoke` en verde (0 €). Auditoría de cierre: **APROBADO CON CONDICIONES** (0 P0), con los 3 P1 corregidos (`auditoria-fase-2.md`). Fusionada con el visto bueno del usuario; primera línea base publicada.
 
 ## Qué se entrega
 | Ticket | Pieza | Ficheros principales |
@@ -29,14 +29,17 @@
 | 6 | `ministral-14b-2512` | 1.0.1 | `PASS` 11/12 |
 | 7 | `ministral-14b-2512` | 1.0.1 (mismo commit) | `PASS` 12/12 |
 | 8 (demo) | `ministral-14b-2512` | 1.1.0, empeorado a propósito | `FAIL` 7/12 |
+| 9 | `ministral-14b-2512` | 1.0.1, tras corregir la auditoría | `PASS` 12/12 |
+| 10 (demo) | `ministral-14b-2512` | 1.1.0, repetición tras limpiar el historial | `FAIL` 7/12 |
+| 11 (`main`) | `ministral-14b-2512` | 1.0.1 | `PASS` 12/12, publica `eval-baseline` |
 
-- Coste contabilizado de las ejecuciones 2–8: 0,0134 $. Es una cota (`max(real, peor caso)`), no la factura.
+- Coste contabilizado de las ejecuciones 2–11: 0,0207 $. Es una cota (`max(real, peor caso)`), no la factura.
 - **Cambios tras medir:** el tratamiento de `content_filter`, el modelo y el prompt cambiaron después de ver resultados. Los 12 casos, los límites, el mínimo de 11 y la tolerancia no. Cada cambio lo aprobó el usuario y está documentado (D4, D5, ADR-002 y ADR-003).
 
 ## Riesgos y pendientes conocidos
 - **Margen de un caso:** el resultado varía entre ejecuciones con `temperature: 0`. Dos ejecuciones no bastan para estimar la tasa de falsos rojos.
 - **El merge no se bloquea todavía:** GitHub no permite checks obligatorios en repos privados con el plan actual. Se activará al hacer público el repo.
-- **Línea base sin probar en GitHub:** se publica en el primer `push` a `main` con `PASS`.
+- **Línea base publicada, comparación sin probar en GitHub:** ningún PR se ha ejecutado aún contra ella.
 - **Un solo proveedor** para el modelo del canary: si se cae, el gate da `INCONCLUSIVE`.
 - **Sin caché Buildx:** cada ejecución construye la imagen (unos 2,5 min en total en la primera).
 - `eval-full.yml` y su dataset, pospuestos a pre-release (D2-b).
