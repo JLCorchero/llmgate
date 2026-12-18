@@ -8,7 +8,7 @@
 | P1-3 | Límites de la suite y plantillas sin comprobar a 0 € | Corregido: gate determinista, con informe |
 | P2-4 | Proxy levantado sin clave | Corregido |
 | P2-5 | Doble evaluación de `test`; `hard_negative_fp` como métrica en pp | Corregida la doble evaluación. El formato del conteo queda pendiente (inocuo: el umbral es 0) |
-| P2-6 | Documentos desactualizados y trailers con nombre de modelo | Documentos corregidos. Trailers: decisión del usuario antes de fusionar |
+| P2-6 | Documentos desactualizados y trailers con nombre de modelo | Documentos corregidos. Trailers: eliminados antes de fusionar con el visto bueno del usuario. Los hashes desde `28e3111` citados en el informe son anteriores a esa limpieza |
 | P2-7 | Secreto accesible al código de ramas del repo; `pyproject.toml`/`uv.lock` no disparan el gate | Supuesto documentado en el plan (repo unipersonal con tope de crédito). Disparadores: decisión del usuario |
 
 Tests en rojo en `test(T8)` y arreglos en `fix(T8)`, con 9 mutaciones atrapadas. Sin P0, no hace falta segunda ronda.
