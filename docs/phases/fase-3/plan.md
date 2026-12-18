@@ -1,14 +1,26 @@
-# Fase 3 · Coste, presupuesto, fallback y panel: plan (borrador v1)
+# Fase 3 · Coste, presupuesto, fallback y panel: plan (borrador v2)
 
-- **Estado:** borrador del 2026-12-18, pendiente de la pre-revisión de Neon `high` y del visto bueno del usuario. Hasta entonces no se abren tickets, no se implementa y no se gasta.
+- **Estado:** borrador del 2026-12-18, revisado por el Orquestador contra el encargo completo del usuario. Pendiente de la pre-revisión de Neon `high` y del visto bueno. Hasta entonces no se abren tickets, no se implementa y no se gasta.
 - **Fuentes:** SPEC §P3, ADR-001, ADR-003 y encargo del usuario del 2026-12-18.
-- **Reparto:** dos bloques, cada uno con rama, auditoría, fusión y parada con visto bueno. El experimento de ahorro pasa al Bloque B: así el Bloque A no necesita gasto en modelos, salvo el canary que lanza su PR.
+- **Reparto:** dos bloques, cada uno con rama, auditoría, fusión y parada con visto bueno. El experimento de ahorro va en el Bloque B por decisión del usuario.
+
+## Cambios de la v2
+- Tope global de 40 €/mes ya aplicado en `AGENTS.md`, `MEMORY.md` y ADR-001.
+- Prompt A respondido de forma provisional, a falta de contrastarlo con Neon.
+- El experimento se adelanta al export y al panel, que antes no tenían de dónde leerlo.
+- El permiso de solo lectura de la base y las dependencias del panel ya tienen ticket.
+- Añadidos el origen de cada cifra de coste y la guía de `LLM_BASE_URL`.
 
 ## Antes del primer ticket
-1. Pasar el tope global del portfolio a **40 €/mes**: `AGENTS.md` (sin la excepción de 25–30 €), `MEMORY.md` y enmienda fechada en ADR-001. No cambian el coste marginal de LLMGate (0 €), el tope del canary (0,10 $) ni el del experimento (2 $).
-2. Pre-revisión de este plan con Neon `high`.
-3. Reevaluar el módulo UI/Frontend con el Prompt A, en otro worker. Propuesta de partida: activarlo solo en el Bloque B, con contrato congelado, test de deriva y una comprobación visual en navegador.
-4. Redactar ADR-004 (persistencia y telemetría) con lo que resuelva T0 y aprobarlo antes de T1.
+1. Pre-revisión de este plan con Neon `high`.
+2. Contraste del Prompt A con Neon `medium`, en otro worker.
+3. ADR-004 (persistencia y telemetría), redactado con lo que resuelva T0 y aprobado antes de T1.
+
+## Prompt A · Módulo UI/Frontend (evaluación provisional)
+- **Añadir, solo en el Bloque B: módulo UI/Frontend.** El TDD de Python no detecta un panel roto o ilegible. Cambio mínimo: lint, tipos y build en `make check`, más una revisión visual en navegador al cerrar.
+- **Añadir, solo en el Bloque B: contrato API ↔ Frontend.** Se podó cuando no había panel. Ahora la API, el export y los tipos TypeScript pueden divergir; basta un test de deriva.
+- **Podar:** regresión visual automática, Storybook y tests de extremo a extremo. Es una sola página de lectura.
+- `AGENTS.md` se actualiza con esto al abrir el Bloque B, si Neon no lo rebate.
 
 ## Reglas comunes
 - No se refactoriza la Fase 1 ni se rompen los contratos y tests de la Fase 2.
@@ -29,7 +41,9 @@
 - CA2: `upgrade`, `downgrade` y `upgrade` funcionan en el PostgreSQL del smoke, y el esquema coincide con los modelos.
 - CA3: importes en `Numeric`, fechas en UTC, estados con restricción y valores negativos rechazados.
 - CA4: un test falla si aparece una columna fuera de la lista aprobada. `budgets` guarda `key_alias`, nunca la clave.
-- CA5: `llm_events` y `eval_runs` llevan `origin` (`real` o `simulated`) obligatorio, sin valor por defecto.
+- CA5: las cuatro tablas distinguen `real` y `simulated` con un campo `origin` obligatorio, sin valor por defecto.
+- CA6: `eval_runs` distingue el Eval Gate del experimento de ahorro.
+- CA7: hay dos roles: uno de escritura para el registro y otro que solo puede leer. Un intento de escritura con el segundo falla en el smoke.
 
 ### T2 · Dominio `finops`
 - CA1: el evento se construye desde una lista blanca; una clave desconocida o un texto libre no pasa.
@@ -50,6 +64,7 @@
 - CA2: en el smoke, un proyecto agota su tope y recibe 422 sin que la petición llegue a `mock-llm`; otro proyecto sigue funcionando.
 - CA3: el rechazo queda registrado como `budget_exceeded` y no activa el fallback.
 - CA4: un test falla si un modelo de la configuración no tiene precio, porque sin precio LiteLLM omite la reserva previa.
+- CA5: en el smoke, el gasto de `llm_events` coincide con el que registra LiteLLM para la misma clave.
 
 ### T5 · Fallback y contratos
 - CA1: con el primario caído (503, timeout y conexión rechazada), el 100 % de los casos los sirve el secundario.
@@ -66,69 +81,73 @@
 
 **Cierre A:** `make check`, `make smoke`, auditoría con Neon `medium`, documentación, Obsidian y **parada**.
 
-## Bloque B · Lectura, API, panel y experimento (`fase-3b-panel`)
+## Bloque B · Experimento, lectura, API, panel y export (`fase-3b-panel`)
 
 ### T7 · Contrato congelado (Orquestador)
 - CA1: `readmodels/` define los DTO y casos de uso que compartirán API, export y, en la Fase 4, MCP. El MCP no se adelanta.
 - CA2: `schemas.py`, el OpenAPI y el JSON Schema del export se aprueban y se confirman en Git antes de implementar.
 - CA3: los tipos TypeScript se generan del contrato, y `make check` falla si divergen.
+- CA4: las dependencias de `web/` quedan fijadas con su lockfile. `make check` las usa ya instaladas y no las descarga.
 
-### T8 · Lectura y API
-- CA1: solo hay rutas `GET`, con un rol de PostgreSQL que únicamente tiene permiso de lectura.
-- CA2: los mismos tests pasan con el fake en memoria y, en el smoke, con PostgreSQL.
-- CA3: sin datos se responde vacío, no cero; las páginas tienen tamaño máximo y los errores no filtran detalles internos.
-- CA4: una métrica nunca suma datos reales y simulados.
+### T8 · Experimento de ahorro (gasto real)
+- CA1: antes de medir se confirman en Git los casos (40 sintéticos, distintos del canary y de `test`), los dos modelos, sus precios y el criterio.
+- CA2: criterio propuesto: el modelo pequeño supera al menos el 90 % de los casos y queda como mucho 5 puntos por debajo del grande. Puntuación determinista, 3 repeticiones por caso.
+- CA3: tope total de 2 $ con clave virtual y cortacircuitos propio; antes de lanzar se presenta la estimación del peor caso.
+- CA4: todo se prueba antes con `mock-llm` a 0 €; la ejecución real necesita confirmación expresa.
+- CA5: se publica el resultado sea cual sea, sin repetir hasta que salga bien.
 
 ### T9 · Importar ejecuciones y exportar
-- CA1: un script importa `eval_gate.json` a `eval_runs` con commit, fecha y enlace al run; importarlo dos veces no duplica.
+- CA1: un script importa a `eval_runs` los informes del Eval Gate y del experimento, con commit, fecha y origen; importarlos dos veces no duplica.
 - CA2: el export se construye con lista blanca. Un test siembra hashes, `key_alias`, claves, mensajes y errores, y falla si alguno aparece.
 - CA3: un campo nuevo en la base no llega al export sin cambiar el contrato.
 - CA4: el JSON es determinista e incluye origen y fecha de cada bloque.
 
-### T10 · Panel mínimo
-- CA1: una sola página con cinco secciones: coste, presupuesto, fallback, Eval Gate y PII. Sin login, filtros avanzados ni edición.
+### T10 · API de solo lectura
+- CA1: solo hay rutas `GET`, y la conexión usa el rol que solo puede leer.
+- CA2: los mismos tests pasan con el fake en memoria y, en el smoke, con PostgreSQL.
+- CA3: sin datos se responde vacío, no cero; las páginas tienen tamaño máximo y los errores no filtran detalles internos.
+- CA4: una métrica nunca suma datos reales y simulados.
+
+### T11 · Panel mínimo
+- CA1: una sola página con cinco secciones: coste (con el resultado del experimento), presupuesto, fallback, Eval Gate y PII. Sin login, filtros avanzados ni edición.
 - CA2: cada sección muestra origen y fecha; lo simulado lleva una etiqueta visible.
 - CA3: hay estados de carga, vacío y error; se usa con teclado y se lee en móvil.
 - CA4: el mismo panel funciona con la API local y con el JSON estático, sin llamadas externas.
 
-### T11 · Experimento de ahorro (gasto real)
-- CA1: antes de medir se confirman en Git los casos (40 sintéticos, distintos del canary y de `test`), los dos modelos, sus precios y el criterio.
-- CA2: criterio propuesto: el modelo pequeño supera al menos el 90 % de los casos y queda como mucho 5 puntos por debajo del grande. Puntuación determinista, 3 repeticiones por caso.
-- CA3: tope total de 2 $ con clave virtual y cortacircuitos propio; antes de lanzar se presenta la estimación del peor caso.
-- CA4: se ejecuta solo con confirmación expresa. Se publica el resultado sea cual sea, sin repetir hasta que salga bien.
-
-### T12 · Publicación
+### T12 · Publicación y guía
 - CA1: se comprueba el export real antes de subirlo.
 - CA2: el despliegue estático en Vercel Hobby se hace solo con confirmación; no expone la API ni el proxy.
+- CA3: una guía corta explica cómo conectar FinRAG y CampaignPilot con `LLM_BASE_URL` y cómo volver atrás.
 
-**Cierre B:** `make check`, `make smoke`, auditoría, documentación, Obsidian y parada antes de la Fase 4.
+**Cierre B:** `make check`, `make smoke`, revisión visual, auditoría, documentación, Obsidian y parada antes de la Fase 4.
 
 ## De dónde salen los datos del panel
-- **Reales:** ejecuciones del Eval Gate y experimento de ahorro.
+- **Reales:** coste y resultado de las ejecuciones del Eval Gate y del experimento. El Eval Gate guarda un coste contabilizado, que es una cota y no la factura; el panel lo dirá.
 - **Simulados y etiquetados:** presupuesto agotado, caída de proveedor y eventos de PII, generados con tráfico sintético por el proxy y `mock-llm`.
-- FinRAG y CampaignPilot no se tocan en esta fase. Se documenta cómo conectarlos con `LLM_BASE_URL`; hacerlo de verdad sería un encargo aparte.
-- Los informes `eval-report` de GitHub caducan pronto: el de `main`, el 2027-01-01. Si el importador no está listo, habrá que descargarlos antes o usar ejecuciones nuevas.
+- FinRAG y CampaignPilot no se tocan en esta fase. Conectarlos de verdad sería un encargo aparte.
+- Los informes `eval-report` de GitHub caducan pronto: el de `main`, el 2027-01-01. Conviene descargarlos antes; si no, habrá que usar ejecuciones nuevas.
 
 ## Riesgos
 - **El callback pierde o duplica eventos en un fallback.** T0 observa el comportamiento real antes de diseñar; T3 fija la idempotencia.
 - **LiteLLM o Phoenix filtran texto por un campo inesperado.** Lista blanca en todas las salidas y búsqueda del texto sembrado en el smoke.
 - **Las dependencias nuevas chocan con la imagen del proxy.** Es lo primero que se comprueba; si ocurre, se consulta la alternativa.
-- **El gasto registrado difiere del de LiteLLM.** LiteLLM es quien corta; nuestras tablas informan. El smoke compara ambos importes.
+- **El gasto registrado difiere del de LiteLLM.** LiteLLM es quien corta; nuestras tablas informan. T4 compara ambos importes.
 - **El panel crece.** Cinco secciones cerradas; cualquier añadido necesita visto bueno.
 - **Un experimento de 40 casos no detecta diferencias pequeñas.** Se publica como indicio, con el número de casos a la vista.
 
 ## Gasto previsto
 - **Mensual:** 0 €.
 - **Canary:** cambios en `litellm/`, `docker/`, `policies/`, `evals/` o Compose lo lanzan en cada push a un PR abierto, a unos 0,0025 $. Con 40 ejecuciones serían 0,10 $. Los PR se abren al final de cada bloque para reducirlas.
-- **Experimento:** como máximo 2 $, una sola vez.
-- **Total estimado:** hasta unos 2,10 $. La recarga de OpenRouter ya está hecha según el usuario; falta anotar importe y saldo, que se confirman antes de T11.
+- **Experimento:** como máximo 2 $, una sola vez, en el Bloque B.
+- **Total estimado:** hasta unos 2,10 $.
+- **Recarga de OpenRouter:** el usuario indica que ya está hecha, así que no se prevé otra si el saldo supera esos 2,10 $. El saldo lo confirma el usuario en el panel antes de T8.
 
 ## Decisiones para el usuario
-- **D1.** ¿Experimento en el Bloque B? Recomendado: sí.
+- **D1 (resuelta).** El experimento va en el Bloque B.
 - **D2.** ¿Servir la petición aunque falle nuestro registro? Recomendado: sí; el corte de gasto sigue en LiteLLM, que falla cerrado.
 - **D3.** ¿Datos de demo simulados y etiquetados, sin tocar FinRAG ni CampaignPilot? Recomendado: sí.
-- **D4.** ¿Vale el criterio del experimento (90 % y 5 puntos)? Los modelos se proponen en T11 con precios del momento.
-- **D5.** ¿Importe de la recarga y saldo actual de OpenRouter? Solo hace falta antes de T11.
+- **D4.** ¿Vale el criterio del experimento (90 % y 5 puntos)? Los modelos se proponen en T8 con precios del momento.
+- **D5.** ¿Saldo actual de OpenRouter? Solo hace falta antes de T8.
 
 ## Preguntas para la pre-revisión de Neon
 1. ¿Hay un camino por el que una petición gaste sin quedar registrada o se cuente dos veces?
