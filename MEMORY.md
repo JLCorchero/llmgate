@@ -8,7 +8,7 @@
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
 - **Fase 3: solo plan**, borrador v2 en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
 - **Siguiente:** pre-revisión del plan con Neon `high` (sin cuota hasta ~2026-12-20) y visto bueno del usuario. Hasta entonces, sin tickets, código ni gasto.
-- OpenRouter: recarga hecha según el usuario (2026-12-18); el saldo lo confirma él antes del experimento.
+- OpenRouter: recarga hecha (2026-12-18, dato del usuario); falta que confirme el saldo antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
