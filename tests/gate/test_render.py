@@ -15,7 +15,7 @@ from llmgate.gate.domain.canary import (
     CaseResult,
     JsonSchemaAssertion,
 )
-from llmgate.gate.domain.outcome import Response
+from llmgate.gate.domain.outcome import Response, classify
 from llmgate.gate.domain.policy import GatePolicy
 from llmgate.gate.domain.prompts import PromptMessage, PromptSpec
 from llmgate.gate.domain.report import (
@@ -297,6 +297,68 @@ def test_run_gate_output_never_contains_model_response_or_rendered_prompt() -> N
     for rendered in (report.model_dump_json(), render_markdown(report), render_html(report)):
         assert RESPONSE_MARKER not in rendered
         assert PROMPT_MARKER not in rendered
+
+
+def test_content_filter_partial_content_never_reaches_the_report() -> None:
+    """Enmienda 2026-12-18: el contenido parcial de un `content_filter` (con PII y un secreto
+    sintéticos) no debe aparecer en ningún formato; el estado sí debe verse."""
+    prompt = PromptSpec(
+        id="demo.prompt",
+        version="1.0.0",
+        owner="finrag",
+        model="canary-chat",
+        canary_cases="evals/canary/cases.yaml",
+        template=[PromptMessage(role="user", content="Pregunta: {question}")],
+        output_schema={"type": "object", "required": ["answer"]},
+    )
+    suite = CanarySuite(
+        version=1,
+        cases=[
+            CanaryCase(
+                id="c1",
+                prompt_id="demo.prompt",
+                max_tokens=100,
+                variables={"question": "hola"},
+                assertions=[JsonSchemaAssertion(type="json_schema")],
+            )
+        ],
+    )
+    leaked_body = json.dumps(
+        {
+            "choices": [
+                {
+                    "message": {
+                        "role": "assistant",
+                        "content": '{"answer": "DNI 48213976L sk-secret123',
+                    },
+                    "finish_reason": "content_filter",
+                }
+            ]
+        }
+    ).encode("utf-8")
+    outcome = classify(200, leaked_body, {"x-litellm-response-cost": "0.0001"})
+    client = FakeLlmClient([outcome])
+    deps = GateDeps(
+        prompt_source=FakePromptSource({prompt.id: prompt}, {"main": {prompt.id: prompt}}),
+        baseline_store=FakeBaselineStore(None),
+        pii_evaluator=FakePiiEvaluator(),
+        llm_client=client,
+        scanner=FakePiiScanner(),
+        validate_schema=lambda inst, schema: [],
+        policy=_policy(),
+        suite=suite,
+    )
+
+    report = run_gate(deps, "main")
+
+    assert report.canary is not None
+    assert report.canary.results[0].status == "content_filtered"
+    rendered = (report.model_dump_json(), render_markdown(report), render_html(report))
+    for text in rendered:
+        assert "48213976L" not in text
+        assert "sk-secret123" not in text
+    assert "content_filter" in rendered[1]
+    assert "content_filter" in rendered[2]
 
 
 def test_marker_literal_is_fixed() -> None:

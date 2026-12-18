@@ -18,6 +18,7 @@ from llmgate.gate.domain.canary import (
     NoPiiAssertion,
 )
 from llmgate.gate.domain.outcome import (
+    ContentFiltered,
     GuardrailRejection,
     InfraError,
     PromptContractError,
@@ -568,9 +569,87 @@ def test_price_drift_on_last_case_is_still_inconclusive() -> None:
 
 
 def test_infra_abort_reason_includes_normalized_detail() -> None:
-    deps = _base_deps(llm_client=FakeLlmClient([InfraError("upstream", "finish_content_filter")]))
+    deps = _base_deps(llm_client=FakeLlmClient([InfraError("upstream", "error_body")]))
 
     report = run_gate(deps, "main")
 
     assert report.verdict == Verdict.INCONCLUSIVE
-    assert report.reasons == ["infra:upstream:finish_content_filter"]
+    assert report.reasons == ["infra:upstream:error_body"]
+
+
+# --- Enmienda 2026-12-18: `ContentFiltered` es un resultado de caso, no un corte ----------
+
+
+def _filtered(cost: float | None = 0.00001) -> ContentFiltered:
+    return ContentFiltered(usage=None, reported_cost_usd=cost)
+
+
+def test_content_filtered_at_case_6_does_not_cut_the_canary() -> None:
+    responses: list[Any] = [_ok_response() for _ in range(12)]
+    responses[5] = _filtered()
+    client = FakeLlmClient(responses)
+    deps = _base_deps(llm_client=client)
+
+    report = run_gate(deps, "main")
+
+    assert len(client.requests) == 12
+    assert report.canary is not None
+    assert report.canary.aborted_reason is None
+    assert report.canary.results[5].status == "content_filtered"
+    later = report.canary.results[6:]
+    assert [r.status for r in later] == ["scored"] * 6
+    assert all(r.passed for r in later)
+
+
+def test_one_content_filtered_and_eleven_valid_pass() -> None:
+    responses: list[Any] = [_ok_response() for _ in range(12)]
+    responses[5] = _filtered()
+    report = run_gate(_base_deps(llm_client=FakeLlmClient(responses)), "main")
+
+    assert report.canary is not None
+    assert report.canary.passed_count == 11
+    assert report.canary.aborted_reason is None
+    assert report.verdict == Verdict.PASS
+    assert report.exit_code == 0
+
+
+def test_two_content_filtered_and_ten_valid_fail_without_abort() -> None:
+    responses: list[Any] = [_ok_response() for _ in range(12)]
+    responses[5] = _filtered()
+    responses[9] = _filtered()
+    report = run_gate(_base_deps(llm_client=FakeLlmClient(responses)), "main")
+
+    assert report.canary is not None
+    assert report.canary.passed_count == 10
+    assert report.canary.aborted_reason is None
+    assert report.verdict == Verdict.FAIL
+    assert report.exit_code == 1
+
+
+def test_content_filtered_without_cost_charges_worst_case_and_leaves_no_open_reservation() -> None:
+    responses: list[Any] = [_ok_response() for _ in range(12)]
+    responses[5] = _filtered(cost=None)
+    client = FakeLlmClient(responses)
+
+    report = run_gate(_base_deps(llm_client=client), "main")
+
+    assert len(client.requests) == 12
+    assert report.canary is not None
+    assert report.canary.aborted_reason is None
+    # Cada llamada se liquida con su peor caso: el total cargado coincide con el reservado.
+    assert report.canary.charged_usd == pytest.approx(report.cost_worst_case_usd)
+
+
+@pytest.mark.parametrize("position", [5, 11], ids=["caso-6", "caso-12"])
+def test_content_filtered_with_price_drift_is_inconclusive_and_cuts(position: int) -> None:
+    responses: list[Any] = [_ok_response() for _ in range(12)]
+    responses[position] = _filtered(cost=0.05)
+    client = FakeLlmClient(responses)
+
+    report = run_gate(_base_deps(llm_client=client), "main")
+
+    assert len(client.requests) == position + 1
+    assert report.canary is not None
+    assert report.canary.aborted_reason == "price_drift"
+    assert report.verdict == Verdict.INCONCLUSIVE
+    assert report.exit_code == 2

@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import json
+from dataclasses import fields
 from typing import Any
 
 import pytest
 from pydantic import ValidationError
 
 from llmgate.gate.domain.outcome import (
+    ContentFiltered,
     GuardrailRejection,
     InfraError,
     LlmOutcome,
@@ -193,7 +195,7 @@ def test_classify_invalid_or_negative_cost_returns_none(raw_cost: str) -> None:
 
 
 def test_classify_unknown_finish_reason_is_upstream_error() -> None:
-    outcome = classify(200, _chat_ok_body("bloqueado", "content_filter"), {})
+    outcome = classify(200, _chat_ok_body("bloqueado", "desconocido"), {})
     assert outcome == InfraError("upstream")
 
 
@@ -233,7 +235,7 @@ def test_fake_llm_client_script_order_and_exhaustion() -> None:
 @pytest.mark.parametrize(
     ("status", "body", "expected_kind", "expected_detail"),
     [
-        (200, _chat_ok_body("x", "content_filter"), "upstream", "finish_content_filter"),
+        (200, _chat_ok_body("x", "error"), "upstream", "finish_error"),
         (200, _chat_ok_body("x", "TEXTO del proveedor"), "upstream", "finish_other"),
         (200, b'{"error": {"message": "12345678Z"}}', "upstream", "error_body"),
         (200, b"no es json", "upstream", "invalid_body"),
@@ -257,3 +259,76 @@ def test_infra_error_detail_is_a_normalized_code(
 def test_infra_error_rejects_free_text_detail() -> None:
     with pytest.raises(ValueError, match="no normalizado"):
         InfraError("upstream", "texto libre 12345678Z")
+
+
+# --- Enmienda 2026-12-18: `content_filter` es resultado propio (ContentFiltered) -------
+
+
+def _choice_body(choice: dict[str, Any], usage: dict[str, Any] | None = None) -> bytes:
+    payload: dict[str, Any] = {"id": "chatcmpl-2", "choices": [choice]}
+    if usage is not None:
+        payload["usage"] = usage
+    return json.dumps(payload).encode("utf-8")
+
+
+@pytest.mark.parametrize(
+    "choice",
+    [
+        {"message": {"role": "assistant", "content": ""}, "finish_reason": "content_filter"},
+        {"message": {"role": "assistant", "content": None}, "finish_reason": "content_filter"},
+        {
+            "message": {"role": "assistant", "content": '{"answer": "parcial"}'},
+            "finish_reason": "content_filter",
+        },
+        {"finish_reason": "content_filter"},
+        {"message": None, "finish_reason": "content_filter"},
+    ],
+)
+def test_content_filter_is_content_filtered_with_usage_and_cost(choice: dict[str, Any]) -> None:
+    usage = {"prompt_tokens": 9, "completion_tokens": 0}
+    outcome = classify(200, _choice_body(choice, usage), {"X-LiteLLM-Response-Cost": "0.0007"})
+    assert outcome == ContentFiltered(usage=usage, reported_cost_usd=pytest.approx(0.0007))
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"x-litellm-response-cost": "-0.01"},
+        {"x-litellm-response-cost": "nan"},
+        {"x-litellm-response-cost": "abc"},
+    ],
+)
+def test_content_filter_with_invalid_or_missing_cost_has_no_cost(headers: dict[str, str]) -> None:
+    body = _choice_body({"message": {"content": ""}, "finish_reason": "content_filter"})
+    outcome = classify(200, body, headers)
+    assert isinstance(outcome, ContentFiltered)
+    assert outcome.reported_cost_usd is None
+
+
+def test_error_finish_reason_stays_finish_error() -> None:
+    body = _choice_body({"message": {"content": ""}, "finish_reason": "error"})
+    assert classify(200, body, {}) == InfraError("upstream", "finish_error")
+
+
+@pytest.mark.parametrize("finish_reason", ["desconocido", None])
+def test_unknown_or_null_finish_reason_stays_finish_other(finish_reason: str | None) -> None:
+    body = _choice_body({"message": {"content": "x"}, "finish_reason": finish_reason})
+    assert classify(200, body, {}) == InfraError("upstream", "finish_other")
+
+
+def test_error_body_wins_over_content_filter() -> None:
+    body = json.dumps(
+        {
+            "error": {"message": "fallo del proveedor"},
+            "choices": [{"message": {"content": ""}, "finish_reason": "content_filter"}],
+        }
+    ).encode("utf-8")
+    assert classify(200, body, {}) == InfraError("upstream", "error_body")
+
+
+def test_content_filtered_carries_no_content_field() -> None:
+    names = {f.name for f in fields(ContentFiltered)}
+    assert names == {"usage", "reported_cost_usd"}
+    outcome = ContentFiltered()
+    assert not hasattr(outcome, "content")

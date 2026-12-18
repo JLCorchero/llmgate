@@ -3,7 +3,7 @@
 import pytest
 from pydantic import ValidationError
 
-from llmgate.gate.domain.canary import CaseResult
+from llmgate.gate.domain.canary import CaseResult, content_filtered_case
 from llmgate.gate.domain.report import (
     Baseline,
     CanarySummary,
@@ -320,3 +320,31 @@ def test_gate_report_rejects_free_text_field() -> None:
             cost_worst_case_usd=0.0,
             model_output="texto libre del modelo",
         )
+
+
+# --- Enmienda 2026-12-18: `content_filtered` cuenta como fallo, no como infraestructura ----
+
+
+def test_summary_with_content_filtered_case_has_no_infra_error() -> None:
+    results = [scored("a", True), content_filtered_case("b")]
+    summary = CanarySummary(results=results, charged_usd=0.0, aborted_reason=None)
+    assert summary.has_infra_error is False
+    assert summary.passed_count == 1
+
+
+def test_one_new_content_filtered_failure_is_within_tolerance_but_fails_the_canary() -> None:
+    """Línea base 11/12; el PR pierde un caso más por `content_filter`: tolerancia 1, pero
+    solo 10 casos pasan y el umbral `min_cases_pass` (11) sigue exigiéndose."""
+    base_cases = {f"caso-{i:02d}": i != 11 for i in range(12)}
+    results = [scored(f"caso-{i:02d}", i < 10) for i in range(10)]
+    results.append(content_filtered_case("caso-10"))
+    results.append(scored("caso-11", False))
+    summary = CanarySummary(results=results, charged_usd=0.01, aborted_reason=None)
+
+    comparison = compare_with_baseline(
+        {}, summary, baseline_of(metrics={}, cases=base_cases), ZERO_TOLERANCE
+    )
+
+    assert comparison.newly_failing_cases == ["caso-10"]
+    assert comparison.within_tolerance is True
+    assert canary_verdict(summary, 11, comparison) == Verdict.FAIL

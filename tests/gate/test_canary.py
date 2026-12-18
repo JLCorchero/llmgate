@@ -12,6 +12,7 @@ from llmgate.gate.domain.canary import (
     CanaryCase,
     CanarySuite,
     ScoringTools,
+    content_filtered_case,
     infra_error_case,
     rejected_case,
     score_case,
@@ -342,3 +343,11 @@ def test_infra_error_case_is_not_passed_and_has_infra_status() -> None:
     assert result.case_id == "campaign-01-email"
     assert result.status == "infra_error"
     assert result.passed is False
+
+
+def test_content_filtered_case_fails_with_its_own_status_and_assertion() -> None:
+    result = content_filtered_case("finrag-06-inyeccion-en-contexto")
+    assert result.case_id == "finrag-06-inyeccion-en-contexto"
+    assert result.status == "content_filtered"
+    assert result.passed is False
+    assert result.failed_assertions == ["content_filter"]
