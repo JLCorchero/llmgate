@@ -1,0 +1,340 @@
+name: eval-gate
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  detect-changes:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.changes.outputs.run }}
+    env:
+      # Prefijos y ficheros que activan el Eval Gate (decisión D3).
+      GATE_TRIGGERS: |
+        prompts/
+        evals/
+        policies/
+        src/llmgate/gate/
+        src/llmgate/pii/
+        litellm/
+        scripts/eval_gate.py
+        scripts/canary_key.py
+        docker/
+        docker-compose.yml
+        docker-compose.ci.yml
+        .github/workflows/eval-gate.yml
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect relevant changes
+        id: changes
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            changed=$(git diff --name-only "$PR_BASE" "$PR_HEAD")
+          else
+            if [[ -z "$PUSH_BEFORE" || "$PUSH_BEFORE" =~ ^0+$ ]]; then
+              echo "run=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            changed=$(git diff --name-only "$PUSH_BEFORE" "$PUSH_SHA")
+          fi
+
+          run="false"
+          while IFS= read -r file; do
+            [[ -z "$file" ]] && continue
+            while IFS= read -r prefix; do
+              [[ -z "$prefix" ]] && continue
+              if [[ "$prefix" == */ ]]; then
+                if [[ "$file" == "$prefix"* ]]; then
+                  run="true"
+                  break 2
+                fi
+              else
+                if [[ "$file" == "$prefix" ]]; then
+                  run="true"
+                  break 2
+                fi
+              fi
+            done <<< "$GATE_TRIGGERS"
+          done <<< "$changed"
+
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  gate:
+    needs: detect-changes
+    if: needs.detect-changes.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Generate ephemeral secrets
+        run: |
+          set -euo pipefail
+          ENV_FILE="$RUNNER_TEMP/llmgate-ci.env"
+          LITELLM_PORT="4000"
+          POSTGRES_USER="llmgate_ci"
+          LITELLM_MASTER_KEY="sk-ci-$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          LITELLM_SALT_KEY="sk-salt-$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          POSTGRES_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          PII_HASH_SALT="$(python3 -c 'import secrets; print(secrets.token_hex(16))')"
+          LITELLM_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/litellm"
+
+          echo "::add-mask::$LITELLM_MASTER_KEY"
+          echo "::add-mask::$LITELLM_SALT_KEY"
+          echo "::add-mask::$POSTGRES_PASSWORD"
+          echo "::add-mask::$PII_HASH_SALT"
+          echo "::add-mask::$LITELLM_DATABASE_URL"
+
+          install -m 600 /dev/null "$ENV_FILE"
+          cat > "$ENV_FILE" <<EOF
+          LITELLM_PORT=${LITELLM_PORT}
+          LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
+          LITELLM_SALT_KEY=${LITELLM_SALT_KEY}
+          POSTGRES_USER=${POSTGRES_USER}
+          POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+          PII_HASH_SALT=${PII_HASH_SALT}
+          LITELLM_DATABASE_URL=${LITELLM_DATABASE_URL}
+          EOF
+
+      # Sin caché Buildx para mantener el workflow simple; se valorará GHCR si el build supera ~5 min.
+      - name: Start proxy stack
+        id: proxy
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
+            echo "has_key=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_key=false" >> "$GITHUB_OUTPUT"
+          fi
+          docker compose -p llmgate-ci \
+            -f docker-compose.yml \
+            -f docker-compose.ci.yml \
+            --env-file "$RUNNER_TEMP/llmgate-ci.env" \
+            up -d --build --wait postgres litellm
+
+      - name: Generate virtual canary key
+        if: steps.proxy.outputs.has_key == 'true'
+        run: |
+          set -euo pipefail
+          set -a
+          source "$RUNNER_TEMP/llmgate-ci.env"
+          set +a
+          uv run python scripts/canary_key.py generate \
+            --proxy-url "http://127.0.0.1:4000" \
+            --models canary-chat \
+            --max-budget 0.10 \
+            --duration 15m \
+            --out "$RUNNER_TEMP/canary.key"
+          CANARY_KEY="$(cat "$RUNNER_TEMP/canary.key")"
+          echo "::add-mask::$CANARY_KEY"
+
+      - name: Download baseline artifact
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/baseline"
+          run_id=$(gh run list \
+            --repo "$REPO" \
+            --workflow eval-gate.yml \
+            --branch main \
+            --event push \
+            --status success \
+            --limit 1 \
+            --json databaseId \
+            --jq '.[0].databaseId // empty' || true)
+          if [[ -n "$run_id" ]]; then
+            gh run download "$run_id" \
+              --repo "$REPO" \
+              --name eval-baseline \
+              --dir "$RUNNER_TEMP/baseline" || true
+          fi
+
+      - name: Run eval gate
+        id: run_gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/reports"
+          if [[ "$EVENT_NAME" == "pull_request" ]]; then
+            base_ref="$PR_BASE"
+          elif [[ -z "$PUSH_BEFORE" || "$PUSH_BEFORE" =~ ^0+$ ]]; then
+            base_ref="HEAD~1"
+          else
+            base_ref="$PUSH_BEFORE"
+          fi
+
+          if [[ -f "$RUNNER_TEMP/canary.key" ]]; then
+            export LLMGATE_CANARY_KEY
+            LLMGATE_CANARY_KEY="$(cat "$RUNNER_TEMP/canary.key")"
+          fi
+
+          args=(
+            --proxy-url "http://127.0.0.1:4000"
+            --base-ref "$base_ref"
+            --baseline "$RUNNER_TEMP/baseline/baseline.json"
+            --out "$RUNNER_TEMP/reports/eval_gate.json"
+            --comment-md "$RUNNER_TEMP/reports/comment.md"
+            --html "$RUNNER_TEMP/reports/eval_gate.html"
+          )
+          if [[ "$EVENT_NAME" == "push" ]]; then
+            args+=(--write-baseline "$RUNNER_TEMP/reports/baseline.json")
+          fi
+
+          set +e
+          uv run python scripts/eval_gate.py "${args[@]}"
+          rc=$?
+          set -e
+          echo "exit_code=$rc" >> "$GITHUB_OUTPUT"
+
+      - name: Delete virtual canary key
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ -f "$RUNNER_TEMP/canary.key" && -f "$RUNNER_TEMP/llmgate-ci.env" ]]; then
+            set -a
+            source "$RUNNER_TEMP/llmgate-ci.env"
+            set +a
+            uv run python scripts/canary_key.py delete \
+              --proxy-url "http://127.0.0.1:4000" \
+              --key-file "$RUNNER_TEMP/canary.key" || true
+          fi
+          rm -f "$RUNNER_TEMP/canary.key"
+
+      - name: Stop proxy stack
+        if: always()
+        run: |
+          set -euo pipefail
+          if [[ -f "$RUNNER_TEMP/llmgate-ci.env" ]]; then
+            docker compose -p llmgate-ci \
+              -f docker-compose.yml \
+              -f docker-compose.ci.yml \
+              --env-file "$RUNNER_TEMP/llmgate-ci.env" \
+              down -v --remove-orphans || true
+          fi
+
+      - name: Remove ephemeral env file
+        if: always()
+        run: rm -f "$RUNNER_TEMP/llmgate-ci.env"
+
+      - name: Comment on pull request
+        if: always() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          if [[ ! -f "$RUNNER_TEMP/reports/comment.md" ]]; then
+            exit 0
+          fi
+          comment_id=$(gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+            --paginate \
+            --jq '.[] | select(.body | contains("<!-- llmgate-eval-gate -->")) | .id' \
+            | head -n 1 || true)
+          if [[ -n "$comment_id" ]]; then
+            gh api "repos/${REPO}/issues/comments/${comment_id}" \
+              -X PATCH \
+              -F "body=@${RUNNER_TEMP}/reports/comment.md"
+          else
+            gh api "repos/${REPO}/issues/${PR_NUMBER}/comments" \
+              -X POST \
+              -F "body=@${RUNNER_TEMP}/reports/comment.md"
+          fi
+
+      - name: Upload eval report artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: eval-report
+          path: |
+            ${{ runner.temp }}/reports/eval_gate.json
+            ${{ runner.temp }}/reports/eval_gate.html
+            ${{ runner.temp }}/reports/comment.md
+          retention-days: 14
+          if-no-files-found: ignore
+
+      - name: Upload eval baseline artifact
+        if: always() && github.event_name == 'push' && steps.run_gate.outputs.exit_code == '0'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: eval-baseline
+          path: ${{ runner.temp }}/reports/baseline.json
+          retention-days: 90
+          if-no-files-found: error
+
+      - name: Exit with gate verdict
+        env:
+          GATE_EXIT_CODE: ${{ steps.run_gate.outputs.exit_code }}
+        run: exit "${GATE_EXIT_CODE:-2}"
+
+  eval-gate:
+    name: eval-gate
+    needs: [detect-changes, gate]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate gate status
+        env:
+          DETECT_RESULT: ${{ needs.detect-changes.result }}
+          DETECT_RUN: ${{ needs.detect-changes.outputs.run }}
+          GATE_RESULT: ${{ needs.gate.result }}
+        run: |
+          set -euo pipefail
+          if [[ "$DETECT_RESULT" != "success" ]]; then
+            echo "detect-changes failed: $DETECT_RESULT" >&2
+            exit 1
+          fi
+          if [[ "$DETECT_RUN" == "false" && "$GATE_RESULT" == "skipped" ]]; then
+            echo "No gate-relevant changes; passing at 0 EUR."
+            exit 0
+          fi
+          if [[ "$GATE_RESULT" == "success" ]]; then
+            echo "Eval gate passed."
+            exit 0
+          fi
+          echo "Eval gate failed (detect_run=$DETECT_RUN, gate_result=$GATE_RESULT)." >&2
+          exit 1
