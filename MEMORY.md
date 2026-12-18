@@ -6,7 +6,9 @@
 - Canary: `openrouter/mistralai/ministral-14b-2512`. Primera línea base publicada desde `main` (12/12); el artefacto caduca a los 90 días (2027-03-18). Falta ver un PR comparado contra ella.
 - Cada push a un PR que toque el gate, y cada fusión que lo toque, lanza un canary de pago (~0,0025 $).
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
-- **Siguiente:** **preguntar al usuario antes de abrir la Fase 3**. Antes de empezarla, recarga de OpenRouter de 4–5 $ con su confirmación.
+- **Fase 3: solo plan**, borrador v2 en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
+- **Siguiente:** pre-revisión del plan con Neon `high` (sin cuota hasta ~2026-12-20) y visto bueno del usuario. Hasta entonces, sin tickets, código ni gasto.
+- OpenRouter: recarga hecha según el usuario (2026-12-18); el saldo lo confirma él antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
@@ -16,7 +18,7 @@
 - Solo el Orquestador escribe en Obsidian (2 notas de LLMGate). `Pagos infraestructuras.md` es de solo lectura.
 
 ## Invariantes
-- 0 € en local · coste mensual marginal 0 € · tope global del portfolio ≤ 20 €/mes.
+- 0 € en local · coste mensual marginal 0 € · tope global del portfolio ≤ 40 €/mes.
 - Sin Streamlit, Langfuse, Grafana, K8s, Azure, Locust ni caché semántica.
 - Nunca texto con PII hacia el proveedor ni en logs, trazas o BD.
 - Canary: máximo 12 casos en total, ≤ 0,10 $/ejecución (LiteLLM + cortacircuitos propio); dataset completo solo en manual/pre-release.
