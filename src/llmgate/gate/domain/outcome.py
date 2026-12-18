@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
@@ -18,6 +18,7 @@ _GUARDRAIL_CODES: tuple[Literal["pii_blocked", "pii_unsupported_call_type"], ...
 _GUARDRAIL_MESSAGE_RE = re.compile(r"^\('(pii_blocked|pii_unsupported_call_type)', \(.*\)\)$")
 _VALID_FINISH_REASONS = frozenset({"stop", "tool_calls", "length"})
 _COST_HEADER = "x-litellm-response-cost"
+_DETAIL_RE = re.compile(r"[a-z0-9_]{1,40}")
 
 
 class LlmRequest(BaseModel):
@@ -76,8 +77,13 @@ class InfraError:
     """Error de infraestructura o transporte (no atribuible al prompt)."""
 
     kind: Literal["auth", "budget", "provider", "upstream", "network"]
+    # Solo diagnóstico: código normalizado propio, nunca texto del proveedor. No altera la
+    # clasificación (ADR-003) ni la igualdad.
+    detail: str | None = field(default=None, compare=False)
 
     def __post_init__(self) -> None:
+        if self.detail is not None and not _DETAIL_RE.fullmatch(self.detail):
+            raise ValueError("detalle de InfraError no normalizado")
         if self.kind not in {"auth", "budget", "provider", "upstream", "network"}:
             raise ValueError(f"tipo de InfraError desconocido: {self.kind}")
 
@@ -151,23 +157,26 @@ def _parse_cost_header(headers: Mapping[str, str]) -> float | None:
 
 def _classify_200(body: bytes, headers: Mapping[str, str]) -> LlmOutcome:
     payload = _parse_json_dict(body)
-    if payload is None or payload.get("error") is not None:
-        return InfraError("upstream")
+    if payload is None:
+        return InfraError("upstream", "invalid_body")
+    if payload.get("error") is not None:
+        return InfraError("upstream", "error_body")
 
     choices = payload.get("choices")
     if not isinstance(choices, list) or not choices:
-        return InfraError("upstream")
+        return InfraError("upstream", "no_choices")
     first = choices[0]
     if not isinstance(first, dict):
-        return InfraError("upstream")
+        return InfraError("upstream", "invalid_message")
 
     finish_reason = first.get("finish_reason")
     if finish_reason not in _VALID_FINISH_REASONS:
-        return InfraError("upstream")
+        known = finish_reason in ("content_filter", "error")
+        return InfraError("upstream", f"finish_{finish_reason}" if known else "finish_other")
 
     message = first.get("message")
     if not isinstance(message, dict):
-        return InfraError("upstream")
+        return InfraError("upstream", "invalid_message")
 
     raw_content = message.get("content")
     if raw_content is None:
@@ -175,7 +184,7 @@ def _classify_200(body: bytes, headers: Mapping[str, str]) -> LlmOutcome:
     elif isinstance(raw_content, str):
         content = raw_content
     else:
-        return InfraError("upstream")
+        return InfraError("upstream", "invalid_message")
 
     raw_usage = payload.get("usage")
     usage = raw_usage if isinstance(raw_usage, dict) else None
@@ -198,11 +207,11 @@ def classify(
     if status is None or timed_out:
         return InfraError("network")
     if status in {401, 403}:
-        return InfraError("auth")
+        return InfraError("auth", f"http_{status}")
     if status == 422:
         return InfraError("budget")
     if status == 429 or 500 <= status <= 599:
-        return InfraError("provider")
+        return InfraError("provider", f"http_{status}")
     if status == 400:
         payload = _parse_json_dict(body)
         if payload is not None:
@@ -214,4 +223,4 @@ def classify(
         return PromptContractError(404)
     if status == 200:
         return _classify_200(body, headers)
-    return InfraError("upstream")
+    return InfraError("upstream", f"http_{status}")

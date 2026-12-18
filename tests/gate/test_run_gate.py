@@ -565,3 +565,12 @@ def test_price_drift_on_last_case_is_still_inconclusive() -> None:
     assert report.canary is not None
     assert report.canary.aborted_reason == "price_drift"
     assert report.verdict == Verdict.INCONCLUSIVE
+
+
+def test_infra_abort_reason_includes_normalized_detail() -> None:
+    deps = _base_deps(llm_client=FakeLlmClient([InfraError("upstream", "finish_content_filter")]))
+
+    report = run_gate(deps, "main")
+
+    assert report.verdict == Verdict.INCONCLUSIVE
+    assert report.reasons == ["infra:upstream:finish_content_filter"]

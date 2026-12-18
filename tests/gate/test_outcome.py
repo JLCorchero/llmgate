@@ -228,3 +228,32 @@ def test_fake_llm_client_script_order_and_exhaustion() -> None:
 
     with pytest.raises(AssertionError):
         client.complete(req1)
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "expected_kind", "expected_detail"),
+    [
+        (200, _chat_ok_body("x", "content_filter"), "upstream", "finish_content_filter"),
+        (200, _chat_ok_body("x", "TEXTO del proveedor"), "upstream", "finish_other"),
+        (200, b'{"error": {"message": "12345678Z"}}', "upstream", "error_body"),
+        (200, b"no es json", "upstream", "invalid_body"),
+        (200, b'{"choices": []}', "upstream", "no_choices"),
+        (401, b"{}", "auth", "http_401"),
+        (403, b"{}", "auth", "http_403"),
+        (402, b"{}", "upstream", "http_402"),
+        (503, b"{}", "provider", "http_503"),
+    ],
+)
+def test_infra_error_detail_is_a_normalized_code(
+    status: int, body: bytes, expected_kind: str, expected_detail: str
+) -> None:
+    """Regresión de la primera ejecución real: `infra:upstream` no permitía saber la causa."""
+    outcome = classify(status, body, {})
+
+    assert isinstance(outcome, InfraError)
+    assert (outcome.kind, outcome.detail) == (expected_kind, expected_detail)
+
+
+def test_infra_error_rejects_free_text_detail() -> None:
+    with pytest.raises(ValueError, match="no normalizado"):
+        InfraError("upstream", "texto libre 12345678Z")

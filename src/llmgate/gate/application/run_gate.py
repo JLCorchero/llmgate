@@ -171,6 +171,8 @@ def _run_canary_sequential(
                 aborted_reason = breaker.trip_reason or "budget_exceeded"
             else:
                 aborted_reason = f"infra:{outcome.kind}"
+                if outcome.detail is not None:
+                    aborted_reason += f":{outcome.detail}"
             results.append(infra_error_case(case.id))
             _fill_remaining(idx + 1)
             break
