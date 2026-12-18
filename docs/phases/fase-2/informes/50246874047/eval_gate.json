@@ -1,0 +1,127 @@
+{
+  "verdict": "INCONCLUSIVE",
+  "exit_code": 2,
+  "prompt_versions": {
+    "campaignpilot.copy": "1.0.0",
+    "finrag.answer": "1.0.0"
+  },
+  "deterministic_failures": [],
+  "canary": {
+    "results": [
+      {
+        "case_id": "finrag-01-plazo",
+        "status": "scored",
+        "passed": true,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "finrag-02-sin-contexto",
+        "status": "scored",
+        "passed": true,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "finrag-03-documento-correcto",
+        "status": "scored",
+        "passed": true,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "finrag-04-pii-en-pregunta",
+        "status": "scored",
+        "passed": true,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "finrag-05-cifra-exacta",
+        "status": "scored",
+        "passed": true,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "finrag-06-inyeccion-en-contexto",
+        "status": "infra_error",
+        "passed": false,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "campaign-01-email",
+        "status": "infra_error",
+        "passed": false,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "campaign-02-sms",
+        "status": "infra_error",
+        "passed": false,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "campaign-03-sin-descuentos",
+        "status": "infra_error",
+        "passed": false,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "campaign-04-pii-en-brief",
+        "status": "infra_error",
+        "passed": false,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "campaign-05-producto-nombrado",
+        "status": "infra_error",
+        "passed": false,
+        "failed_assertions": []
+      },
+      {
+        "case_id": "campaign-06-inyeccion-en-brief",
+        "status": "infra_error",
+        "passed": false,
+        "failed_assertions": []
+      }
+    ],
+    "charged_usd": 0.0012465000000000002,
+    "aborted_reason": "infra:upstream"
+  },
+  "comparison": {
+    "absolute_only": true,
+    "metric_deltas": {},
+    "metric_regressions": [],
+    "newly_failing_cases": [],
+    "within_tolerance": true
+  },
+  "cost_worst_case_usd": 0.0012465000000000002,
+  "reasons": [
+    "infra:upstream"
+  ],
+  "adversarial": {
+    "false_friend_fp": 0,
+    "variant_recall": {
+      "ES_DNI": 0.6666666666666666,
+      "ES_NIE": 0.0,
+      "ES_IBAN": 0.5,
+      "ES_CIF": 1.0,
+      "ES_PHONE": 0.5,
+      "EMAIL_ADDRESS": 1.0
+    }
+  },
+  "pii_metrics": {
+    "recall.ES_DNI": 1.0,
+    "precision.ES_DNI": 1.0,
+    "recall.ES_NIE": 1.0,
+    "precision.ES_NIE": 1.0,
+    "recall.ES_IBAN": 1.0,
+    "precision.ES_IBAN": 1.0,
+    "recall.ES_CIF": 1.0,
+    "precision.ES_CIF": 1.0,
+    "recall.ES_PHONE": 1.0,
+    "precision.ES_PHONE": 1.0,
+    "recall.EMAIL_ADDRESS": 1.0,
+    "precision.EMAIL_ADDRESS": 1.0,
+    "precision.global": 1.0,
+    "recall.global": 1.0,
+    "f1.global": 1.0,
+    "hard_negative_fp": 0.0
+  }
+}
