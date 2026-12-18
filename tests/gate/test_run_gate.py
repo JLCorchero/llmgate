@@ -53,6 +53,7 @@ def _make_policy(
             "exit_codes": {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2},
             "canary": {
                 "max_cost_usd_per_run": max_cost_usd_per_run,
+                "max_cases_total": 12,
                 "min_cases_pass": min_cases_pass,
                 "max_tokens_per_case": 400,
                 "input_token_estimate": {
@@ -653,3 +654,60 @@ def test_content_filtered_with_price_drift_is_inconclusive_and_cuts(position: in
     assert report.canary.aborted_reason == "price_drift"
     assert report.verdict == Verdict.INCONCLUSIVE
     assert report.exit_code == 2
+
+
+# --- Auditoría de cierre: límites y plantillas se comprueban a 0 €, antes del canary ------------
+
+
+def _case(case_id: str, *, max_tokens: int = 100, question: str = "question") -> CanaryCase:
+    return CanaryCase(
+        id=case_id,
+        prompt_id="demo.prompt",
+        max_tokens=max_tokens,
+        variables={question: "x"},
+        assertions=[JsonSchemaAssertion(type="json_schema")],
+    )
+
+
+def _assert_fails_without_calls(deps: GateDeps, client: FakeLlmClient, failure: str) -> None:
+    report = run_gate(deps, "main")
+    assert report.verdict == Verdict.FAIL
+    assert report.deterministic_failures == [failure]
+    assert report.canary is None
+    assert client.requests == []
+
+
+def test_more_cases_than_allowed_fail_before_canary() -> None:
+    client = FakeLlmClient([])
+    deps = _base_deps(llm_client=client, suite=_make_suite(13))
+    _assert_fails_without_calls(deps, client, "too_many_cases:13")
+
+
+def test_case_over_token_limit_fails_before_canary() -> None:
+    client = FakeLlmClient([])
+    suite = CanarySuite(version=1, cases=[_case("c1", max_tokens=400), _case("c2", max_tokens=401)])
+    deps = _base_deps(llm_client=client, suite=suite)
+    _assert_fails_without_calls(deps, client, "max_tokens_exceeded:c2")
+
+
+def test_missing_template_variable_fails_before_canary() -> None:
+    client = FakeLlmClient([])
+    suite = CanarySuite(version=1, cases=[_case("c1"), _case("c2", question="otra")])
+    deps = _base_deps(llm_client=client, suite=suite)
+    _assert_fails_without_calls(deps, client, "prompt_render:c2:demo.prompt")
+
+
+@pytest.mark.parametrize("content", ["Devuelve {", "{0}", "{question.nope}"])
+def test_broken_template_fails_before_canary(content: str) -> None:
+    prompt = _make_prompt()
+    broken = prompt.model_copy(
+        update={"template": [prompt.template[0], PromptMessage(role="user", content=content)]}
+    )
+    client = FakeLlmClient([])
+    deps = _base_deps(
+        head={broken.id: broken},
+        base={broken.id: broken},
+        llm_client=client,
+        suite=CanarySuite(version=1, cases=[_case("c1")]),
+    )
+    _assert_fails_without_calls(deps, client, "prompt_render:c1:demo.prompt")

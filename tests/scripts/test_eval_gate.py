@@ -31,6 +31,7 @@ def _make_deps(*, passed_pii: bool = True, llm_client: FakeLlmClient | None = No
             "exit_codes": {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2},
             "canary": {
                 "max_cost_usd_per_run": 0.10,
+                "max_cases_total": 12,
                 "min_cases_pass": 1,
                 "max_tokens_per_case": 400,
                 "input_token_estimate": {
@@ -334,3 +335,29 @@ def test_cli_writes_comment_and_html_also_on_fail_and_inconclusive(
     assert html_file.is_file()
     assert comment.read_text(encoding="utf-8").startswith(MARKER)
     assert html_file.read_text(encoding="utf-8").startswith("<!DOCTYPE html>")
+
+
+def test_cli_write_baseline_reuses_report_metrics(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """El split `test` se evalúa una sola vez aunque se escriba la línea base."""
+    deps = _make_deps(
+        passed_pii=True,
+        llm_client=FakeLlmClient(
+            [Response(content=json.dumps({"ok": True}), finish_reason="stop")]
+        ),
+    )
+    evaluate = deps.pii_evaluator.evaluate_split
+    calls: list[str] = []
+    monkeypatch.setattr(
+        deps.pii_evaluator, "evaluate_split", lambda split: calls.append(split) or evaluate(split)
+    )
+    baseline = tmp_path / "baseline.json"
+    out = tmp_path / "report.json"
+
+    args = ["--base-ref", "main", "--out", str(out), "--write-baseline", str(baseline)]
+    assert eval_gate.main(args, deps=deps) == 0
+
+    assert calls == ["test"]
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert json.loads(baseline.read_text(encoding="utf-8"))["pii_metrics"] == report["pii_metrics"]

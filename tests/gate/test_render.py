@@ -225,6 +225,7 @@ def _policy() -> GatePolicy:
             "exit_codes": {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2},
             "canary": {
                 "max_cost_usd_per_run": 0.10,
+                "max_cases_total": 12,
                 "min_cases_pass": 1,
                 "max_tokens_per_case": 400,
                 "input_token_estimate": {

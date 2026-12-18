@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import os
 import re
 import subprocess
 from pathlib import Path
@@ -67,6 +68,15 @@ def validate_triggers(wf: dict[str, Any]) -> None:
     assert isinstance(pr, dict), "Falta trigger pull_request"
     assert "paths" not in pr, "on.pull_request no debe tener paths"
     assert "paths-ignore" not in pr, "on.pull_request no debe tener paths-ignore"
+
+
+def validate_push_paths(wf: dict[str, Any]) -> None:
+    """En push, los mismos disparadores que D3: un push ajeno al gate no debe crear un run en
+    verde sin artefacto `eval-baseline`, que ocultaría la línea base al siguiente PR."""
+    push = _get_on_section(wf).get("push")
+    assert isinstance(push, dict), "Falta trigger push"
+    expected = [p + "**" if p.endswith("/") else p for p in EXPECTED_D3_PREFIXES]
+    assert push.get("paths") == expected, f"paths de push distintos de D3: {push.get('paths')}"
 
 
 def validate_permissions(wf: dict[str, Any]) -> None:
@@ -438,3 +448,116 @@ def test_every_generated_secret_is_masked_before_use() -> None:
                 first_write = script.find('cat > "$ENV_FILE"')
                 assert first_write != -1
                 assert script.index(mask) < first_write, f"{var} escrito antes de enmascararse"
+
+
+def test_push_paths_match_d3_triggers() -> None:
+    validate_push_paths(_load_workflow())
+
+
+def test_negative_push_paths_rejects_missing_filter() -> None:
+    bad = copy.deepcopy(_load_workflow())
+    _get_on_section(bad)["push"].pop("paths", None)
+    with pytest.raises(AssertionError, match="paths de push"):
+        validate_push_paths(bad)
+
+
+def _step_script(job: str, name: str) -> str:
+    steps = _load_workflow()["jobs"][job]["steps"]
+    return next(str(s["run"]) for s in steps if s.get("name") == name)
+
+
+def _git(repo: Path, *args: str) -> str:
+    return subprocess.run(  # noqa: S603
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],  # noqa: S607
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+
+
+def _commit_file(repo: Path, rel: str) -> str:
+    path = repo / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{rel}\n" * 5, encoding="utf-8")  # contenido único: git no ve renombrados
+    _git(repo, "add", rel)
+    _git(repo, "commit", "-q", "--no-gpg-sign", "-m", rel)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+def _detect_changes(repo: Path, base: str, head: str, output: Path) -> list[str]:
+    subprocess.run(  # noqa: S603
+        ["/bin/bash", "-c", _step_script("detect-changes", "Detect relevant changes")],
+        cwd=repo,
+        env={
+            "PATH": os.environ["PATH"],
+            "EVENT_NAME": "pull_request",
+            "PR_BASE": base,
+            "PR_HEAD": head,
+            "GITHUB_OUTPUT": str(output),
+            "GATE_TRIGGERS": "\n".join(EXPECTED_D3_PREFIXES),
+        },
+        check=True,
+    )
+    return output.read_text(encoding="utf-8").split()
+
+
+def test_detect_changes_sees_gate_file_moved_away(tmp_path: Path) -> None:
+    """Mover un fichero fuera de las rutas del gate también lo dispara (git lo ve como rename)."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    base = _commit_file(repo, "policies/gate.yaml")
+    (repo / "docs").mkdir()
+    _git(repo, "mv", "policies/gate.yaml", "docs/gate.yaml")
+    _git(repo, "commit", "-q", "--no-gpg-sign", "-m", "mover")
+    head = _git(repo, "rev-parse", "HEAD")
+
+    assert _detect_changes(repo, base, head, tmp_path / "output") == ["run=true"]
+
+
+@pytest.mark.parametrize(
+    ("pr_file", "expected"), [("docs/nota.md", "run=false"), ("prompts/a.yaml", "run=true")]
+)
+def test_detect_changes_ignores_gate_changes_made_on_main(
+    tmp_path: Path, pr_file: str, expected: str
+) -> None:
+    """`main` avanza tocando el gate después de abrir la rama: solo cuentan los cambios del PR."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _commit_file(repo, "README.md")
+    _git(repo, "checkout", "-q", "-b", "pr")
+    head = _commit_file(repo, pr_file)
+    _git(repo, "checkout", "-q", "main")
+    base = _commit_file(repo, "policies/gate.yaml")
+    assert _detect_changes(repo, base, head, tmp_path / "output") == [expected]
+
+
+@pytest.mark.parametrize(
+    ("key", "expected_output", "starts_docker"),
+    [("", "has_key=false", False), ("clave-ficticia", "has_key=true", True)],
+)
+def test_proxy_only_starts_with_provider_key(
+    tmp_path: Path, key: str, expected_output: str, starts_docker: bool
+) -> None:
+    """Sin clave (p. ej. en un fork) no se construye ni se levanta nada."""
+    calls = tmp_path / "calls"
+    fake_docker = tmp_path / "docker"
+    fake_docker.write_text(f'#!/bin/bash\necho "$@" >> "{calls}"\n', encoding="utf-8")
+    fake_docker.chmod(0o755)
+    output = tmp_path / "output"
+
+    subprocess.run(  # noqa: S603
+        ["/bin/bash", "-c", _step_script("gate", "Start proxy stack")],
+        env={
+            "PATH": f"{tmp_path}:/usr/bin:/bin",
+            "OPENROUTER_API_KEY": key,
+            "GITHUB_OUTPUT": str(output),
+            "RUNNER_TEMP": str(tmp_path),
+        },
+        check=True,
+    )
+
+    assert output.read_text(encoding="utf-8").split() == [expected_output]
+    assert calls.exists() is starts_docker
