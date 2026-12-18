@@ -1,6 +1,6 @@
-# Fase 3 · Coste, presupuesto, fallback y panel: plan (borrador v3)
+# Fase 3 · Coste, presupuesto, fallback y panel: plan (borrador v3.1)
 
-- **Estado:** borrador del 2026-12-18 con las correcciones del usuario a la v2. Pendiente de la pre-revisión de Neon `high` y del visto bueno. Hasta entonces no se abren tickets, no se implementa y no se gasta.
+- **Estado:** borrador del 2026-12-18, v3 revisada por el usuario y con sus tres ajustes. Listo para la pre-revisión de Neon `high`; después necesita el visto bueno. Hasta entonces no se abren tickets, no se implementa y no se gasta.
 - **Fuentes:** SPEC §P3, ADR-001, ADR-003, encargo del usuario y revisión de la v2 (2026-12-18).
 - **Reparto:** dos bloques, cada uno con rama, auditoría, fusión y parada con visto bueno. El experimento de ahorro va en el Bloque B.
 
@@ -12,10 +12,17 @@
 5. Nuevo ticket T0b: `make check` en GitHub, sin secretos ni modelos.
 6. Los informes `eval-report` disponibles ya están guardados en `docs/phases/fase-2/informes/`.
 
+### Ajustes de la v3.1
+- T8 permite relanzar una repetición que falle por el proveedor, con límites y dejando constancia.
+- D2, D3 y D4 quedan abiertas a lo que encuentre la pre-revisión.
+- ADR-004 se sitúa entre T0 y T1.
+
 ## Antes del primer ticket
 1. Pre-revisión de este plan con Neon `high`.
 2. Contraste del Prompt A con Neon `medium`, en otro worker.
-3. ADR-004 (persistencia y telemetría), redactado con lo que resuelva T0 y aprobado antes de T1.
+3. Visto bueno del usuario al plan, con las correcciones que salgan de la pre-revisión.
+
+**ADR-004 (persistencia y telemetría) no va aquí:** se redacta después de T0, con lo que se observe, y se aprueba antes de T1.
 
 ## Prompt A · Módulo UI/Frontend (evaluación provisional)
 - **Añadir, solo en el Bloque B: módulo UI/Frontend.** El TDD de Python no detecta un panel roto o ilegible. Cambio mínimo: lint, tipos y build en `make check`, más una revisión visual en navegador al cerrar.
@@ -38,6 +45,8 @@
 - CA4: se comprueba qué atributos envía a Phoenix la integración de LiteLLM con `turn_off_message_logging`. Si incluye contenido o errores en bruto, se usa un exportador propio con lista blanca.
 - CA5: `litellm/config.yaml` declara un modelo primario y uno secundario, ambos en `mock-llm`, con precio y un único fallback. `mock-llm` puede devolver 503 en el primario, y el smoke comprueba que responde el secundario.
 - CA6: se observa qué hace LiteLLM cuando PostgreSQL está parado: código de respuesta, efecto de la caché de claves y recuperación al volver.
+
+**Después de T0 y antes de T1:** ADR-004 redactado y aprobado por el usuario.
 
 ### T0b · `make check` en GitHub
 - CA1: un workflow propio ejecuta `make check` en cada PR y en cada push a `main`, también si solo cambia documentación.
@@ -106,13 +115,15 @@
 - CA1: antes de medir se confirman en Git los casos (40 sintéticos, distintos del canary y de `test`), los dos modelos, sus precios y los criterios.
 - CA2: cada caso se repite 3 veces por modelo, con puntuación determinista, y se supera si acierta al menos 2.
 - CA3: **calidad:** el modelo pequeño supera al menos 36 de 40 casos (90 %) y como mucho 2 menos que el grande (5 puntos).
-- CA4: **ahorro:** el coste medio por caso del modelo pequeño es al menos un 50 % menor, medido con el coste real. También se publica cuántos casos sueltos no llegan a ese 50 %.
+- CA4: **ahorro:** el coste medio por caso del modelo pequeño es al menos un 50 % menor, medido con el coste real de las repeticiones puntuadas. El gasto de los intentos fallidos se publica aparte. También se indica cuántos casos sueltos no llegan a ese 50 %.
 - CA5: el resultado es favorable solo si se cumplen calidad y ahorro. Los límites tienen tests justo por encima y por debajo.
-- CA6: todas las peticiones pasan por el proxy, con el guardrail activo, y quedan en `llm_events` como `real`. Al terminar, el número de eventos y el gasto deben cuadrar con las peticiones y con LiteLLM; si no, el resultado es `INCONCLUSIVE`.
-- CA7: los modelos del experimento no tienen fallback, para no mezclar respuestas. Un fallo del proveedor no cuenta como fallo de calidad; si quedan repeticiones sin medir, el resultado es `INCONCLUSIVE`.
-- CA8: tope total de 2 $ con clave virtual y cortacircuitos propio. Antes de lanzar se presenta la estimación del peor caso.
+- CA6: todas las peticiones pasan por el proxy, con el guardrail activo. **Cada intento**, también los fallidos y los relanzados, deja su propio evento `real` en `llm_events`. Al terminar, el número de eventos debe cuadrar con el de intentos, y el gasto con el de LiteLLM; si no, el resultado es `INCONCLUSIVE`.
+- CA7: los modelos del experimento no tienen fallback, para no mezclar respuestas. Si una petición falla por el proveedor (429, 5xx, timeout o red), el script puede relanzar **solo esa repetición, hasta 2 veces**. `num_retries` sigue en 0: el relanzamiento es explícito y visible.
+- CA7b: nunca se relanza una respuesta ya puntuada, aunque falle la prueba. Un bloqueo del filtro de contenido cuenta como repetición fallida, igual que en el canary. Un rechazo por presupuesto o por PII no se relanza.
+- CA7c: un fallo del proveedor no cuenta como fallo de calidad. Si tras los relanzamientos falta alguna repetición, el resultado es `INCONCLUSIVE`.
+- CA8: tope total de 2 $ con clave virtual y cortacircuitos propio, **relanzamientos incluidos**. Un intento sin coste conocido, como un timeout, se contabiliza por su peor caso. Antes de lanzar se presenta la estimación, con y sin relanzamientos.
 - CA9: todo se prueba antes con `mock-llm` a 0 €. La ejecución real necesita el saldo confirmado y la autorización expresa del usuario.
-- CA10: se publica el resultado sea cual sea, sin repetir hasta que salga bien.
+- CA10: se publica el resultado sea cual sea, junto con los intentos totales y los relanzados, por modelo y motivo. El experimento completo no se repite para buscar un resultado mejor; relanzar según CA7 no es repetirlo.
 
 ### T9 · Importar ejecuciones y exportar
 - CA1: un script importa a `eval_runs` los informes del Eval Gate y del experimento, con modelo, commit, fecha y origen; importarlos dos veces no duplica. Los de la Fase 2 se leen de `docs/phases/fase-2/informes/`.
@@ -166,10 +177,12 @@
 - **OpenRouter:** la recarga ya está hecha según el usuario. No se prevé otra si el saldo supera esos 2,10 $.
 
 ## Decisiones del usuario
+D2, D3 y D4 recogen la posición actual del usuario, pero **no están cerradas**: Neon debe cuestionarlas y el usuario decide después.
+
 - **D1 · Sí.** El experimento va en el Bloque B.
-- **D2 · Sí, acotada.** La petición se sirve si falla la base `llmgate`; no se garantiza si cae PostgreSQL entero.
-- **D3 · Sí.** Datos de demo simulados y etiquetados, sin tocar FinRAG ni CampaignPilot.
-- **D4 · Sí.** Calidad de 90 % y 5 puntos, con 50 % de ahorro mínimo y 2 aciertos de 3.
+- **D2 · Abierta; posición actual: sí, acotada.** La petición se sirve si falla la base `llmgate`; no se garantiza si cae PostgreSQL entero.
+- **D3 · Abierta; posición actual: sí.** Datos de demo simulados y etiquetados, sin tocar FinRAG ni CampaignPilot.
+- **D4 · Abierta; posición actual: sí.** Calidad de 90 % y 5 puntos, con 50 % de ahorro mínimo en coste medio por caso y 2 aciertos de 3.
 - **D5 · Pendiente.** El usuario confirma el saldo de OpenRouter antes de T8.
 - **Por aprobar:** el plan completo, después de la pre-revisión.
 
@@ -180,3 +193,6 @@
 4. ¿Es correcto guardar `pii_events` sin proyecto si el guardrail no lo ofrece?
 5. ¿Son fiables las dos pruebas de caída de base de T3, con la caché de claves de LiteLLM de por medio?
 6. ¿El criterio del experimento es defendible con 40 casos y 2 aciertos de 3?
+7. ¿Es correcto el nuevo orden del fallback: configuración mínima en T0, registro en T3, presupuesto en T4 y pruebas completas en T5?
+8. ¿Deben mantenerse D2, D3 y D4? Da el mejor argumento en contra de cada una y una alternativa concreta.
+9. ¿Las reglas de relanzamiento de T8 pueden sesgar el resultado o superar los 2 $?
