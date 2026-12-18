@@ -71,6 +71,25 @@ def _render_messages(prompt: PromptSpec, variables: dict[str, str]) -> list[dict
     ]
 
 
+def _check_suite(deps: GateDeps, head: dict[str, PromptSpec]) -> list[str]:
+    """Límites de la suite y plantillas renderizables, a 0 € y antes de gastar en el canary."""
+    failures: list[str] = []
+    cases = deps.suite.cases
+    if len(cases) > deps.policy.canary.max_cases_total:
+        failures.append(f"too_many_cases:{len(cases)}")
+    for case in cases:
+        if case.max_tokens > deps.policy.canary.max_tokens_per_case:
+            failures.append(f"max_tokens_exceeded:{case.id}")
+        if case.prompt_id not in head:
+            failures.append(f"missing_prompt:{case.id}:{case.prompt_id}")
+            continue
+        try:
+            _render_messages(head[case.prompt_id], case.variables)
+        except (KeyError, IndexError, ValueError, AttributeError, TypeError):
+            failures.append(f"prompt_render:{case.id}:{case.prompt_id}")
+    return failures
+
+
 def _run_deterministic_checks(
     deps: GateDeps, head: dict[str, PromptSpec], base: dict[str, PromptSpec]
 ) -> tuple[list[str], dict[str, float], AdversarialSummary]:
@@ -86,9 +105,7 @@ def _run_deterministic_checks(
     if adv_eval.false_friend_fp > deps.policy.adversarial.max_false_positives_false_friends:
         failures.append(f"adversarial_false_friends:{adv_eval.false_friend_fp}")
 
-    for case in deps.suite.cases:
-        if case.prompt_id not in head:
-            failures.append(f"missing_prompt:{case.id}:{case.prompt_id}")
+    failures.extend(_check_suite(deps, head))
 
     adv_summary = AdversarialSummary(
         false_friend_fp=adv_eval.false_friend_fp,

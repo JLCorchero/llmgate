@@ -32,6 +32,7 @@ class CanaryPolicy(BaseModel):
 
     model_config = ConfigDict(extra="ignore", frozen=True)
 
+    max_cases_total: int = Field(gt=0)
     max_cost_usd_per_run: float = Field(gt=0)
     min_cases_pass: int = Field(ge=0)
     max_tokens_per_case: int = Field(gt=0)

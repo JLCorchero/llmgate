@@ -7,6 +7,20 @@ on:
   push:
     branches:
       - main
+    # Igual que GATE_TRIGGERS (D3): todo run de push en verde publica `eval-baseline`.
+    paths:
+      - prompts/**
+      - evals/**
+      - policies/**
+      - src/llmgate/gate/**
+      - src/llmgate/pii/**
+      - litellm/**
+      - scripts/eval_gate.py
+      - scripts/canary_key.py
+      - docker/**
+      - docker-compose.yml
+      - docker-compose.ci.yml
+      - .github/workflows/eval-gate.yml
 
 permissions:
   contents: read
@@ -52,13 +66,14 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            changed=$(git diff --name-only "$PR_BASE" "$PR_HEAD")
+            # Tres puntos: solo los cambios del PR, no los de main. --no-renames: ver también el origen.
+            changed=$(git diff --no-renames --name-only "$PR_BASE...$PR_HEAD")
           else
             if [[ -z "$PUSH_BEFORE" || "$PUSH_BEFORE" =~ ^0+$ ]]; then
               echo "run=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
-            changed=$(git diff --name-only "$PUSH_BEFORE" "$PUSH_SHA")
+            changed=$(git diff --no-renames --name-only "$PUSH_BEFORE" "$PUSH_SHA")
           fi
 
           run="false"
@@ -139,11 +154,11 @@ jobs:
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           set -euo pipefail
-          if [[ -n "${OPENROUTER_API_KEY:-}" ]]; then
-            echo "has_key=true" >> "$GITHUB_OUTPUT"
-          else
+          if [[ -z "${OPENROUTER_API_KEY:-}" ]]; then
             echo "has_key=false" >> "$GITHUB_OUTPUT"
+            exit 0 # sin clave el gate termina en INCONCLUSIVE y no usa el proxy
           fi
+          echo "has_key=true" >> "$GITHUB_OUTPUT"
           docker compose -p llmgate-ci \
             -f docker-compose.yml \
             -f docker-compose.ci.yml \

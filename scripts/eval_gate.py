@@ -104,8 +104,7 @@ def main(argv: list[str] | None = None, deps: GateDeps | None = None) -> int:
         args.html.write_text(render_html(report), encoding="utf-8")
 
     if args.write_baseline is not None and report.verdict == Verdict.PASS:
-        pii_metrics = resolved_deps.pii_evaluator.evaluate_split("test").metrics
-        baseline = build_baseline(report, pii_metrics)
+        baseline = build_baseline(report, report.pii_metrics)
         args.write_baseline.parent.mkdir(parents=True, exist_ok=True)
         args.write_baseline.write_text(baseline.model_dump_json(indent=2) + "\n", encoding="utf-8")
 
