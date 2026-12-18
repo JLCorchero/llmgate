@@ -6,8 +6,9 @@
 - Canary: `openrouter/mistralai/ministral-14b-2512`. Primera línea base publicada desde `main` (12/12); el artefacto caduca a los 90 días (2027-03-18). Falta ver un PR comparado contra ella.
 - Cada push a un PR que toque el gate, y cada fusión que lo toque, lanza un canary de pago (~0,0025 $).
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
-- **Fase 3: solo plan**, borrador v2 en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
+- **Fase 3: solo plan**, borrador v3 en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
 - **Siguiente:** pre-revisión del plan con Neon `high` (sin cuota hasta ~2026-12-20) y visto bueno del usuario. Hasta entonces, sin tickets, código ni gasto.
+- Informes `eval-report` de la Fase 2 (8) y primera línea base guardados en `docs/phases/fase-2/informes/`, con manifiesto.
 - OpenRouter: recarga hecha (2026-12-18, dato del usuario); falta que confirme el saldo antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
 
