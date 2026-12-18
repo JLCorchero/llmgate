@@ -1,6 +1,6 @@
-# Fase 3 · Coste, presupuesto, fallback y panel: plan (borrador v3.1)
+# Fase 3 · Coste, presupuesto, fallback y panel: plan (borrador v3.2, congelado)
 
-- **Estado:** borrador del 2026-12-18, v3 revisada por el usuario y con sus tres ajustes. Listo para la pre-revisión de Neon `high`; después necesita el visto bueno. Hasta entonces no se abren tickets, no se implementa y no se gasta.
+- **Estado:** borrador del 2026-12-18, v3 revisada por el usuario y con sus ajustes. **Congelado hasta el informe de Neon `high`**; después necesita el visto bueno. Hasta entonces no se abren tickets, no se implementa y no se gasta.
 - **Fuentes:** SPEC §P3, ADR-001, ADR-003, encargo del usuario y revisión de la v2 (2026-12-18).
 - **Reparto:** dos bloques, cada uno con rama, auditoría, fusión y parada con visto bueno. El experimento de ahorro va en el Bloque B.
 
@@ -16,6 +16,9 @@
 - T8 permite relanzar una repetición que falle por el proveedor, con límites y dejando constancia.
 - D2, D3 y D4 quedan abiertas a lo que encuentre la pre-revisión.
 - ADR-004 se sitúa entre T0 y T1.
+
+### Aclaración de la v3.2
+- T8 separa el coste contabilizado para el tope (peor caso) del coste registrado en `llm_events` (nulo si no se conoce).
 
 ## Antes del primer ticket
 1. Pre-revisión de este plan con Neon `high`.
@@ -117,13 +120,13 @@
 - CA3: **calidad:** el modelo pequeño supera al menos 36 de 40 casos (90 %) y como mucho 2 menos que el grande (5 puntos).
 - CA4: **ahorro:** el coste medio por caso del modelo pequeño es al menos un 50 % menor, medido con el coste real de las repeticiones puntuadas. El gasto de los intentos fallidos se publica aparte. También se indica cuántos casos sueltos no llegan a ese 50 %.
 - CA5: el resultado es favorable solo si se cumplen calidad y ahorro. Los límites tienen tests justo por encima y por debajo.
-- CA6: todas las peticiones pasan por el proxy, con el guardrail activo. **Cada intento**, también los fallidos y los relanzados, deja su propio evento `real` en `llm_events`. Al terminar, el número de eventos debe cuadrar con el de intentos, y el gasto con el de LiteLLM; si no, el resultado es `INCONCLUSIVE`.
+- CA6: todas las peticiones pasan por el proxy, con el guardrail activo. **Cada intento**, también los fallidos y los relanzados, deja su propio evento `real` en `llm_events`. Al terminar, el número de eventos debe cuadrar con el de intentos, y la suma de costes **conocidos** con la de LiteLLM para esos mismos intentos; si no, el resultado es `INCONCLUSIVE`. Los intentos sin coste conocido quedan fuera de esa comparación y se publican aparte.
 - CA7: los modelos del experimento no tienen fallback, para no mezclar respuestas. Si una petición falla por el proveedor (429, 5xx, timeout o red), el script puede relanzar **solo esa repetición, hasta 2 veces**. `num_retries` sigue en 0: el relanzamiento es explícito y visible.
 - CA7b: nunca se relanza una respuesta ya puntuada, aunque falle la prueba. Un bloqueo del filtro de contenido cuenta como repetición fallida, igual que en el canary. Un rechazo por presupuesto o por PII no se relanza.
-- CA7c: un fallo del proveedor no cuenta como fallo de calidad. Si tras los relanzamientos falta alguna repetición, el resultado es `INCONCLUSIVE`.
-- CA8: tope total de 2 $ con clave virtual y cortacircuitos propio, **relanzamientos incluidos**. Un intento sin coste conocido, como un timeout, se contabiliza por su peor caso. Antes de lanzar se presenta la estimación, con y sin relanzamientos.
+- CA7c: un fallo del proveedor no cuenta como fallo de calidad. Si tras los relanzamientos falta alguna repetición, el resultado es `INCONCLUSIVE`. Un timeout resuelto al relanzar no lo deja así por sí solo, aunque su coste no se conozca.
+- CA8: tope total de 2 $ con clave virtual y cortacircuitos propio, **relanzamientos incluidos**. Un intento sin coste conocido, como un timeout, cuenta por su peor caso **solo para el cortacircuitos y el tope**; en `llm_events` su coste queda nulo, como exige T2-CA3. Antes de lanzar se presenta la estimación, con y sin relanzamientos.
 - CA9: todo se prueba antes con `mock-llm` a 0 €. La ejecución real necesita el saldo confirmado y la autorización expresa del usuario.
-- CA10: se publica el resultado sea cual sea, junto con los intentos totales y los relanzados, por modelo y motivo. El experimento completo no se repite para buscar un resultado mejor; relanzar según CA7 no es repetirlo.
+- CA10: se publica el resultado sea cual sea, junto con los intentos totales, los relanzados y los que no tienen coste conocido, por modelo y motivo. El experimento completo no se repite para buscar un resultado mejor; relanzar según CA7 no es repetirlo.
 
 ### T9 · Importar ejecuciones y exportar
 - CA1: un script importa a `eval_runs` los informes del Eval Gate y del experimento, con modelo, commit, fecha y origen; importarlos dos veces no duplica. Los de la Fase 2 se leen de `docs/phases/fase-2/informes/`.
