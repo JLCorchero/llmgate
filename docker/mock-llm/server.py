@@ -175,5 +175,45 @@ def build_server(port: int = 8080, host: str = "127.0.0.1") -> ThreadingHTTPServ
     return ThreadingHTTPServer((host, port), MockLLMHandler)
 
 
+class DualMockServer:
+    """Gestiona los dos servidores HTTP (puerto general y puerto del primario)."""
+
+    def __init__(
+        self,
+        main_port: int = 8080,
+        primary_port: int = 8081,
+        host: str = "127.0.0.1",
+    ) -> None:
+        self.host = host
+        self.main_server = build_server(main_port, host=host)
+        self.primary_server = build_server(primary_port, host=host)
+        self.main_port: int = int(self.main_server.server_address[1])
+        self.primary_port: int = int(self.primary_server.server_address[1])
+        self._threads: list[threading.Thread] = []
+
+    def start(self) -> None:
+        for server in (self.main_server, self.primary_server):
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            self._threads.append(thread)
+
+    def close(self) -> None:
+        for server in (self.primary_server, self.main_server):
+            server.shutdown()
+            server.server_close()
+        for thread in self._threads:
+            thread.join(timeout=2)
+        self._threads.clear()
+
+
+def build_dual_servers(
+    main_port: int = 8080,
+    primary_port: int = 8081,
+    host: str = "127.0.0.1",
+) -> DualMockServer:
+    """Construye los dos servidores (general y primario) en el host indicado."""
+    return DualMockServer(main_port=main_port, primary_port=primary_port, host=host)
+
+
 if __name__ == "__main__":
     build_server(8080, host="0.0.0.0").serve_forever()  # noqa: S104

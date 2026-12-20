@@ -13,6 +13,16 @@ import yaml
 ROOT = Path(__file__).resolve().parents[2]
 DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}$")
 SECRET_KEY_TOKENS = ("KEY", "PASSWORD", "SALT")
+LOCAL_MAIN_API_BASE = "http://mock-llm:8080/v1"
+LOCAL_PRIMARY_API_BASE = "http://mock-llm:8081/v1"
+
+
+def _assert_local_model_api_base(model_name: str, api_base: object) -> None:
+    """Exige igualdad exacta: `mock-primary` en 8081 y el resto de modelos en 8080."""
+    expected = LOCAL_PRIMARY_API_BASE if model_name == "mock-primary" else LOCAL_MAIN_API_BASE
+    assert api_base == expected, (
+        f"{model_name} debe usar api_base={expected!r}, recibido {api_base!r}"
+    )
 
 
 def _extract_env_pairs(env_section: object) -> list[tuple[str, str]]:
@@ -58,7 +68,7 @@ def test_litellm_config_enforces_guardrail_privacy_and_zero_retries() -> None:
         model_params = model["litellm_params"]
         api_key = str(model_params["api_key"])
         assert api_key == "mock-not-a-secret" or api_key.startswith("os.environ/")
-        assert str(model_params["api_base"]).startswith("http://mock-llm:8080")
+        _assert_local_model_api_base(model["model_name"], model_params.get("api_base"))
 
 
 def test_litellm_dockerfile_pins_digest_and_policy_env() -> None:
@@ -216,7 +226,7 @@ def _assert_litellm_config_invariants(
             assert not str(m_params.get("model", "")).startswith("openrouter/"), (
                 "La config local no debe apuntar a openrouter/"
             )
-            assert str(m_params.get("api_base", "")).startswith("http://mock-llm:8080")
+            _assert_local_model_api_base(model["model_name"], m_params.get("api_base"))
             assert api_key == "mock-not-a-secret" or api_key.startswith("os.environ/")
 
     if is_ci:
@@ -363,6 +373,28 @@ def _load_local_config() -> dict:
 
 def test_local_config_declares_single_fallback() -> None:
     _assert_local_fallback(_load_local_config())
+
+
+@pytest.mark.parametrize(
+    ("model_name", "api_base"),
+    [
+        ("mock-secondary", "http://mock-llm:8081/v1"),
+        ("mock-chat", "http://mock-llm:8081/v1"),
+        ("mock-primary", "http://mock-llm:8080/v1"),
+        ("mock-primary", "http://example.com:8081/v1"),
+        ("mock-chat", "https://api.openai.com/v1"),
+    ],
+    ids=[
+        "secondary_en_8081",
+        "chat_en_8081",
+        "primary_en_8080",
+        "primary_host_externo",
+        "chat_host_externo",
+    ],
+)
+def test_local_model_api_base_rejects_wrong_port_or_host(model_name: str, api_base: str) -> None:
+    with pytest.raises(AssertionError, match="api_base="):
+        _assert_local_model_api_base(model_name, api_base)
 
 
 def test_local_fallback_negative_cases_fail() -> None:
