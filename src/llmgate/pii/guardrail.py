@@ -1,5 +1,6 @@
 """Guardrail de LiteLLM y núcleo puro de enmascaramiento de peticiones (ADR-002, Decisión A)."""
 
+import contextlib
 import copy
 import json
 import os
@@ -8,6 +9,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from litellm.integrations.custom_guardrail import CustomGuardrail
 from litellm.types.litellm_params import (
@@ -20,6 +22,7 @@ from llmgate.pii.audit import (
     AuditEvent,
     AuditSink,
     MissingSaltError,
+    current_request_sink,
     hash_value,
     json_logger_sink,
     load_salt,
@@ -764,6 +767,35 @@ class LLMGatePiiGuardrail(CustomGuardrail):
         self._engine = engine or PiiEngine(load_policy(resolved_policy_path))
         self._sink = sink or json_logger_sink()
 
+    @staticmethod
+    def _extract_valid_request_id(data: dict[str, Any]) -> str | None:
+        metadata = data.get("metadata")
+        if not isinstance(metadata, dict):
+            return None
+        raw_id = metadata.get("llmgate_request_id")
+        if not isinstance(raw_id, str):
+            return None
+        try:
+            UUID(raw_id)
+        except ValueError:
+            return None
+        return raw_id
+
+    def _emit_audit_event(
+        self,
+        event: AuditEvent,
+        request_id: str | None,
+        user_api_key_dict: Any,
+    ) -> None:
+        self._sink(event)
+        request_sink = current_request_sink()
+        if request_sink is None:
+            return
+        raw_alias = getattr(user_api_key_dict, "key_alias", None)
+        key_alias = raw_alias if isinstance(raw_alias, str) else None
+        with contextlib.suppress(Exception):
+            request_sink(event, request_id, key_alias)
+
     async def async_pre_call_hook(
         self,
         user_api_key_dict: Any,
@@ -772,13 +804,25 @@ class LLMGatePiiGuardrail(CustomGuardrail):
         call_type: str,
     ) -> dict[str, Any]:
         """Hook previo a la llamada al proveedor: audita y enmascara o rechaza."""
-        _ = (user_api_key_dict, cache)
+        _ = cache
+        saved_request_id = self._extract_valid_request_id(data)
+        scan_data = data
+        if saved_request_id is not None:
+            scan_data = dict(data)
+            scan_metadata = dict(data["metadata"])
+            scan_metadata.pop("llmgate_request_id", None)
+            scan_data["metadata"] = scan_metadata
         try:
-            outcome = redact_request(data, call_type, self._engine, self._salt)
+            outcome = redact_request(scan_data, call_type, self._engine, self._salt)
         except PiiBlockedError as exc:
             if exc.event is not None:
-                self._sink(exc.event)
+                self._emit_audit_event(exc.event, saved_request_id, user_api_key_dict)
             raise
         if outcome.event is not None:
-            self._sink(outcome.event)
-        return outcome.data
+            self._emit_audit_event(outcome.event, saved_request_id, user_api_key_dict)
+        result_data = outcome.data
+        if saved_request_id is not None and isinstance(result_data.get("metadata"), dict):
+            restored_metadata = dict(result_data["metadata"])
+            restored_metadata["llmgate_request_id"] = saved_request_id
+            result_data["metadata"] = restored_metadata
+        return result_data

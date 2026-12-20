@@ -25,7 +25,7 @@ from llmgate.finops.adapters.log_filter import LOGGER_NAMES, RedactErrorsFilter
 from llmgate.finops.application.recorder import EventRecorder
 from llmgate.finops.application.tracker import RequestTracker
 from llmgate.finops.domain.attribution import ModelCatalog
-from llmgate.finops.domain.event import LlmEvent
+from llmgate.finops.domain.event import EventRejected, LlmEvent
 from llmgate.finops.domain.pii_event import PiiEvent
 from llmgate.finops.fakes import InMemoryEventStore
 from llmgate.finops.ports import StoreUnavailable
@@ -989,12 +989,23 @@ def test_loss_warning_is_throttled_to_60_s_and_emitted_on_close(
 
 
 def test_rejected_event_is_counted_and_does_not_stop_the_others(
-    caplog: pytest.LogCaptureFixture,
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     logger, store, _, _, _, _ = _make_harness()
+    original_build = mod.build_event
+    calls = 0
+
+    def _reject_first(*args: Any, **kwargs: Any) -> LlmEvent:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise EventRejected("invalid_value")
+        return original_build(*args, **kwargs)
+
+    monkeypatch.setattr(mod, "build_event", _reject_first)
 
     async def _run() -> None:
-        await _succeed(logger, await _start_request(logger), prompt_tokens=-1)
+        await _succeed(logger, await _start_request(logger))
         await _succeed(logger, await _start_request(logger))
         await logger.flush_once()
 
@@ -1212,3 +1223,171 @@ def test_guardrail_sink_accepts_invalid_request_id_with_fresh_uuid() -> None:
     assert len(events) == 1
     event = events[0]
     assert (event.action, event.project) == ("reject", "unassigned")
+
+
+# ---------------------------------------------------------------------------
+# Formas observadas en el proxy real (LiteLLM 1.114.0, T3a.2)
+# ---------------------------------------------------------------------------
+
+
+class TransportError(Exception):
+    """Base de httpx: los errores de red del proveedor llegan sin código HTTP."""
+
+
+class RemoteProtocolError(TransportError):
+    pass
+
+
+def _cut_error(*, is_pre_first_chunk: bool = False) -> Exception:
+    """LiteLLM entrega un error de conexión 500 cuya causa es el corte del stream."""
+    error = APIConnectionError(f"cut {DNI}")
+    error.status_code = 500  # type: ignore[attr-defined]
+    error.__cause__ = MidStreamFallbackError(is_pre_first_chunk=is_pre_first_chunk)
+    return error
+
+
+async def _fail(logger: FinopsLogger, data: dict[str, Any], error: Exception, **slo: Any) -> None:
+    await logger.async_log_failure_event(
+        kwargs={
+            "litellm_params": {"metadata": data["metadata"]},
+            "exception": error,
+            "standard_logging_object": _slo(**slo),
+        },
+        response_obj=None,
+        start_time=T0,
+        end_time=T0,
+    )
+
+
+async def _final_failure(logger: FinopsLogger, data: dict[str, Any], error: Exception) -> None:
+    await logger.async_post_call_failure_hook(
+        request_data=data, original_exception=error, user_api_key_dict=_key("finrag--smoke")
+    )
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_real_stream_cut_by_provider(reverse: bool) -> None:
+    logger, store, _, _, _, _ = _make_harness()
+    slo: dict[str, Any] = {
+        "model_group": "mock-primary",
+        "prompt_tokens": 9,
+        "completion_tokens": 2,
+        "response_cost": 0.000013,
+    }
+
+    async def _run() -> None:
+        data = await _start_request(logger, "mock-primary")
+        final = {**data, "stream": True, "response_cost": 0.000013}
+        final["standard_logging_object"] = _slo(**slo)
+        steps = [
+            lambda: _fail(logger, data, RemoteProtocolError("peer closed"), **slo),
+            lambda: _final_failure(logger, final, _cut_error()),
+        ]
+        for step in reversed(steps) if reverse else steps:
+            await step()
+        await logger.async_close_proxy()
+
+    asyncio.run(_run())
+    events = _llm_events(store)
+    assert len(events) == 1
+    event = events[0]
+    assert event.status == "provider_interrupted"
+    assert (event.model_requested, event.model_served) == ("mock-primary", "mock-primary")
+    assert (event.input_tokens, event.output_tokens) == (9, 2)
+    assert event.cost_usd == Decimal("0.000013")
+    assert event.error_category == "connection"
+    assert event.fallback_used is False
+
+
+def test_real_secondary_cut_after_fallback_keeps_its_cost() -> None:
+    """El aviso final trae el coste del secundario, pero el detalle del primario."""
+    logger, store, _, _, _, _ = _make_harness()
+    primary: dict[str, Any] = {
+        "model_group": "mock-primary",
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "response_cost": 0.0,
+    }
+
+    async def _run() -> None:
+        data = await _start_request(logger, "mock-primary")
+        error = ServiceUnavailableError()
+        await _fail(logger, data, error, **primary)
+        await logger.log_success_fallback_event(
+            original_model_group="mock-primary",
+            kwargs={"metadata": data["metadata"]},
+            original_exception=error,
+        )
+        final = {**data, "stream": True, "response_cost": 0.000021}
+        final["standard_logging_object"] = _slo(**primary)
+        await _final_failure(logger, final, _cut_error())
+        await logger.async_close_proxy()
+
+    asyncio.run(_run())
+    events = _llm_events(store)
+    assert len(events) == 1
+    event = events[0]
+    assert event.status == "provider_interrupted"
+    assert event.fallback_used is True
+    assert event.error_category == "unavailable"
+    assert event.cost_usd == Decimal("0.000021")
+    # El detalle recibido es del primario: no se atribuye al secundario.
+    assert (event.model_served, event.input_tokens, event.output_tokens) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+    "error", [ServiceUnavailableError(status_code=503), _cut_error(is_pre_first_chunk=True)]
+)
+def test_real_failure_before_first_chunk_is_provider_error(error: Exception) -> None:
+    logger, store, _, _, _, _ = _make_harness()
+
+    async def _run() -> None:
+        data = await _start_request(logger, "mock-primary")
+        await _final_failure(logger, {**data, "stream": True, "response_cost": 0.0}, error)
+        await logger.async_close_proxy()
+
+    asyncio.run(_run())
+    events = _llm_events(store)
+    assert len(events) == 1
+    assert (events[0].status, events[0].cost_usd) == ("provider_error", None)
+
+
+def test_cyclic_exception_cause_does_not_hang() -> None:
+    logger, store, _, _, _, _ = _make_harness()
+    first, second = RuntimeError("a"), RuntimeError("b")
+    first.__cause__, second.__cause__ = second, first
+
+    async def _run() -> None:
+        await _final_failure(logger, await _start_request(logger), first)
+        await logger.async_close_proxy()
+
+    asyncio.run(_run())
+    assert [event.status for event in _llm_events(store)] == ["provider_error"]
+
+
+def test_unexpected_build_error_loses_only_that_event(
+    caplog: pytest.LogCaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    logger, store, _, _, _, _ = _make_harness()
+    original_build = mod.build_event
+    calls = 0
+
+    def _fail_first(*args: Any, **kwargs: Any) -> LlmEvent:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise RuntimeError(f"boom {DNI}")
+        return original_build(*args, **kwargs)
+
+    monkeypatch.setattr(mod, "build_event", _fail_first)
+
+    async def _run() -> None:
+        for _ in range(2):
+            await _succeed(logger, await _start_request(logger))
+        await logger.async_close_proxy()
+
+    with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+        asyncio.run(_run())
+    assert len(_llm_events(store)) == 1
+    assert len(_loss_warnings(caplog)) == 1
+    assert DNI not in caplog.text

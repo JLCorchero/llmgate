@@ -65,6 +65,7 @@ services:
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
       LITELLM_DATABASE_URL: ${LITELLM_DATABASE_URL}
       PII_HASH_SALT: ${PII_HASH_SALT}
+      LLMGATE_WRITER_PASSWORD: ${LLMGATE_WRITER_PASSWORD:-}
     healthcheck:
       test: ["CMD", "/app/.venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
       interval: 5s
@@ -94,6 +95,7 @@ services:
       LITELLM_DATABASE_URL: ${LITELLM_DATABASE_URL}
       PII_HASH_SALT: ${PII_HASH_SALT}
       LLMGATE_PII_POLICY: /app/policies/pii-block.yaml
+      LLMGATE_WRITER_PASSWORD: ${LLMGATE_WRITER_PASSWORD:-}
     healthcheck:
       test: ["CMD", "/app/.venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
       interval: 5s

@@ -7,7 +7,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 RECEIVED: list[dict[str, Any]] = []
-FAILING_MODELS: set[str] = set()
+MODEL_MODES: dict[str, str] = {}
+ALLOWED_MODES = frozenset({"503", "503pii", "cut"})
 _LOCK = threading.Lock()
 
 
@@ -31,7 +32,7 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         parsed = json.loads(raw.decode("utf-8"))
         return parsed if isinstance(parsed, dict) else {}
 
-    def _send_sse(self, body: dict[str, Any], req_num: int) -> None:
+    def _send_sse(self, body: dict[str, Any], req_num: int, *, cut: bool = False) -> None:
         """Responde con una secuencia `chat.completion.chunk` compatible con OpenAI (SSE)."""
         base: dict[str, Any] = {
             "id": f"chatcmpl-mock-{req_num}",
@@ -51,15 +52,18 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             {**base, "choices": [{"index": 0, "delta": {"content": "ok"}, "finish_reason": None}]},
             {**base, "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
         ]
-        stream_options = body.get("stream_options")
-        if isinstance(stream_options, dict) and stream_options.get("include_usage") is True:
-            events.append(
-                {
-                    **base,
-                    "choices": [],
-                    "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
-                }
-            )
+        if cut:
+            events = events[:2]
+        else:
+            stream_options = body.get("stream_options")
+            if isinstance(stream_options, dict) and stream_options.get("include_usage") is True:
+                events.append(
+                    {
+                        **base,
+                        "choices": [],
+                        "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+                    }
+                )
 
         self.send_response(200)
         self.send_header("Content-Type", "text/event-stream")
@@ -67,8 +71,11 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         self.end_headers()
         for event in events:
             self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
-        self.wfile.write(b"data: [DONE]\n\n")
+        if not cut:
+            self.wfile.write(b"data: [DONE]\n\n")
         self.wfile.flush()
+        if cut:
+            self.close_connection = True
 
     def do_GET(self) -> None:
         if self.path == "/health":
@@ -85,17 +92,19 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         if self.path == "/_reset":
             with _LOCK:
                 RECEIVED.clear()
-                FAILING_MODELS.clear()
+                MODEL_MODES.clear()
             self._send_json(200, {"status": "reset"})
             return
 
         if self.path == "/_mode":
             modes = self._read_json_body()
-            if any(mode != "503" for mode in modes.values()):
+            if any(
+                not isinstance(mode, str) or mode not in ALLOWED_MODES for mode in modes.values()
+            ):
                 self._send_json(400, {"error": "invalid_mode"})
                 return
             with _LOCK:
-                FAILING_MODELS.update(modes)
+                MODEL_MODES.update({str(k): str(v) for k, v in modes.items()})
             self._send_json(200, {"status": "ok"})
             return
 
@@ -104,14 +113,20 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             with _LOCK:
                 RECEIVED.append(body)
                 req_num = len(RECEIVED)
-                failing = body.get("model") in FAILING_MODELS
-            if failing:
+                mode = MODEL_MODES.get(str(body.get("model", "")))
+            if mode == "503":
                 self._send_json(
                     503, {"error": {"message": "mock_unavailable", "type": "server_error"}}
                 )
                 return
+            if mode == "503pii":
+                self._send_json(
+                    503,
+                    {"error": {"message": "mock_unavailable 12345678Z", "type": "server_error"}},
+                )
+                return
             if body.get("stream") is True:
-                self._send_sse(body, req_num)
+                self._send_sse(body, req_num, cut=(mode == "cut"))
                 return
             self._send_json(
                 200,

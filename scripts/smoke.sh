@@ -59,11 +59,33 @@ docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
   --entrypoint /app/.venv/bin/python3 \
   migrate /app/scripts/smoke_db.py
 
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+uv run python scripts/smoke.py \
+  --litellm-url "http://127.0.0.1:${LITELLM_PORT}" \
+  --litellm-block-url "http://127.0.0.1:${LITELLM_BLOCK_PORT}" \
+  --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
+
+# Verificación de filas FinOps y de su enlace con pii_events.
+docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
+  -v "$(pwd)/scripts/smoke_events.py:/app/scripts/smoke_events.py:ro" \
+  --entrypoint /app/.venv/bin/python3 \
+  migrate /app/scripts/smoke_events.py
+
+# Cierre ordenado: lanza una petición y para los proxies al instante; la fila debe persistirse.
+# Con ellos parados se buscan PII, IP y cabeceras en todas las tablas de las dos bases.
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
 uv run python scripts/smoke.py \
   --litellm-url "http://127.0.0.1:${LITELLM_PORT}" \
   --litellm-block-url "http://127.0.0.1:${LITELLM_BLOCK_PORT}" \
   --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}" \
-  --master-key "${LITELLM_MASTER_KEY}"
+  --shutdown-only
+
+docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" stop litellm litellm-block
+
+docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
+  -v "$(pwd)/scripts/smoke_events.py:/app/scripts/smoke_events.py:ro" \
+  --entrypoint /app/.venv/bin/python3 \
+  migrate /app/scripts/smoke_events.py --check-shutdown
 
 # 11. Verificación de logs: cero PII original y presencia de eventos JSON mask y block.
 LOGS_ALL="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm litellm-block mock-llm postgres)"

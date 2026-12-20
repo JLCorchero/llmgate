@@ -12,6 +12,8 @@ model_list:
 litellm_settings:
   num_retries: 0
   turn_off_message_logging: true
+  disable_end_user_cost_tracking: true
+  callbacks: ["llmgate.finops.adapters.litellm_logger.instance"]
 
 router_settings:
   num_retries: 0
@@ -20,6 +22,7 @@ general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY
   database_url: os.environ/LITELLM_DATABASE_URL
   fail_closed_budget_enforcement: true
+  disable_spend_logs: true
 
 guardrails:
   - guardrail_name: llmgate-pii
