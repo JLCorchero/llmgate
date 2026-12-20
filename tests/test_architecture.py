@@ -25,6 +25,8 @@ FINOPS_PACKAGE = ("llmgate", "finops", "domain")
 FINOPS_DOMAIN_ROOTS = STDLIB_PURE | {"datetime", "uuid"}
 FINOPS_DOMAIN_PREFIXES = ("llmgate.finops.domain",)
 FINOPS_APPLICATION_PREFIXES = (*FINOPS_DOMAIN_PREFIXES, "llmgate.finops.ports")
+# Relojes y generadores de identificadores aleatorios: fecha e id llegan como datos.
+CLOCK_OR_RANDOM_NAMES = frozenset({"now", "utcnow", "today", "uuid1", "uuid4"})
 
 
 def check_imports(
@@ -38,13 +40,20 @@ def check_imports(
     Recorre todo el AST (también imports dentro de funciones). Los imports relativos se
     resuelven contra `package`, el paquete del módulo analizado.
     """
-    del package  # STUB (Entrega 1): aún resuelve siempre contra el gate.
-    base = ["llmgate", "gate", "domain"]
 
     def allowed(module: str) -> bool:
         if module.split(".")[0] in allowed_roots:
             return True
         return any(module == p or module.startswith(p + ".") for p in allowed_prefixes)
+
+    def resolve(node: ast.ImportFrom) -> str:
+        if not node.level:
+            return node.module or ""
+        depth = len(package) - (node.level - 1)
+        if depth <= 0:  # sube por encima del paquete raíz: nunca es permitido
+            return "." * node.level + (node.module or "")
+        parts = list(package[:depth]) + ([node.module] if node.module else [])
+        return ".".join(parts)
 
     violations: list[str] = []
     for node in ast.walk(ast.parse(source)):
@@ -53,13 +62,14 @@ def check_imports(
                 if not allowed(alias.name):
                     violations.append(f"L{node.lineno}: import {alias.name}")
         elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                parts = base[: len(base) - (node.level - 1)]
-                module = ".".join(parts + ([node.module] if node.module else []))
-            else:
-                module = node.module or ""
+            module = resolve(node)
             if not allowed(module):
                 violations.append(f"L{node.lineno}: from {module} import ...")
+            for alias in node.names:
+                if alias.name in CLOCK_OR_RANDOM_NAMES:
+                    violations.append(f"L{node.lineno}: import {alias.name}")
+        elif isinstance(node, ast.Attribute) and node.attr in CLOCK_OR_RANDOM_NAMES:
+            violations.append(f"L{node.lineno}: uso de .{node.attr}")
         elif isinstance(node, ast.Name) and node.id in {"__import__", "importlib"}:
             violations.append(f"L{node.lineno}: uso de {node.id}")
     return violations

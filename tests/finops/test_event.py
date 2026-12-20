@@ -333,7 +333,8 @@ def test_every_documented_closed_value_is_accepted(field: str, value: str) -> No
 )
 def test_values_outside_closed_lists_are_rejected_without_echo(field: str, value: str) -> None:
     error = _assert_rejected(raw_event(**{field: value}), "invalid_value")
-    _assert_absent(error, value)
+    if value:  # la cadena vacía está contenida en cualquier texto
+        _assert_absent(error, value)
 
 
 def _check_values(constraint_name: str) -> frozenset[str]:

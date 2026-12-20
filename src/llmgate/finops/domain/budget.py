@@ -1,7 +1,4 @@
-"""Estado del presupuesto y resumen de costes (dominio puro, Fase 3 · T2).
-
-STUB de la Entrega 1: `budget_status` y `summarize_costs` devuelven valores equivocados.
-"""
+"""Estado del presupuesto y resumen de costes (dominio puro, Fase 3 · T2)."""
 
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -24,10 +21,33 @@ class CostSummary:
 
 
 def budget_status(spent: Decimal, limit: Decimal) -> BudgetStatus:
-    """`exceeded` si gasto >= límite; `warning` si gasto >= 80 %; si no `ok` (STUB)."""
+    """Estado del presupuesto frente a su límite.
+
+    `exceeded` si el gasto alcanza el límite (LiteLLM corta en ese punto), `warning` si llega
+    al 80 % y `ok` en otro caso. Un límite no positivo o un gasto negativo o no finito lanzan
+    `ValueError`.
+    """
+    if not spent.is_finite() or spent < 0:
+        raise ValueError("el gasto debe ser un número finito y no negativo")
+    if not limit.is_finite() or limit <= 0:
+        raise ValueError("el límite debe ser un número finito y positivo")
+    if spent >= limit:
+        return "exceeded"
+    if spent >= limit * WARNING_RATIO:
+        return "warning"
     return "ok"
 
 
 def summarize_costs(events: Iterable[LlmEvent]) -> CostSummary:
-    """Suma costes conocidos; mezclar `real` y `simulated` lanza ValueError (STUB)."""
-    return CostSummary(known_usd=Decimal("0"), unknown_count=0)
+    """Suma los costes conocidos y cuenta aparte los nulos.
+
+    Rechaza mezclar orígenes `real` y `simulated`, también cuando los costes son nulos.
+    """
+    items = list(events)
+    if len({event.origin for event in items}) > 1:
+        raise ValueError("no se pueden sumar eventos de orígenes distintos")
+    known = [event.cost_usd for event in items if event.cost_usd is not None]
+    return CostSummary(
+        known_usd=sum(known, Decimal("0")),
+        unknown_count=len(items) - len(known),
+    )
