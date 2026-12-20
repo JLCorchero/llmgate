@@ -82,3 +82,4 @@ panel-static: ## Compila el panel en modo estático y copia dist/panel-export.js
 	@test -d web/node_modules || { echo "panel-static: ejecuta antes 'make web-install'" >&2; exit 1; }
 	VITE_DATA_SOURCE=static npm run build --prefix web
 	cp dist/panel-export.json web/dist/panel-export.json
+	cp deploy/vercel.json web/dist/vercel.json

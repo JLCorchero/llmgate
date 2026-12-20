@@ -71,3 +71,21 @@ def test_dockerignore_excludes_secrets_and_node_modules() -> None:
     }
     for required in (".env", ".keys", "node_modules", "web/node_modules"):
         assert required in lines, f"Falta {required} en .dockerignore"
+
+
+def test_vercel_headers_match_the_local_panel() -> None:
+    # La demo pública debe llevar la misma política que el panel local.
+    import json
+    import re
+
+    nginx = NGINX_CONF_PATH.read_text(encoding="utf-8")
+    csp = re.search(r'Content-Security-Policy "([^"]+)"', nginx)
+    assert csp is not None
+    config = json.loads((ROOT / "deploy" / "vercel.json").read_text(encoding="utf-8"))
+    (rule,) = config["headers"]
+    headers = {item["key"]: item["value"] for item in rule["headers"]}
+    assert rule["source"] == "/(.*)"
+    assert headers["Content-Security-Policy"] == csp.group(1)
+    assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["Referrer-Policy"] == "no-referrer"
+    assert "rewrites" not in config and "redirects" not in config
