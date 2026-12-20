@@ -2,6 +2,7 @@
 set -euo pipefail
 
 # Smoke real determinista con entorno efímero y limpieza garantizada.
+START_SECONDS=$SECONDS
 PROJECT="llmgate-smoke"
 ENV_FILE="$(mktemp)"
 
@@ -15,9 +16,14 @@ rand_hex() {
   python3 -c "import secrets; print(secrets.token_hex(16))"
 }
 
+rand_alnum_secret() {
+  python3 -c "import secrets, string; alpha=string.ascii_letters; dig=string.digits; pool=alpha+dig; print(secrets.choice(alpha)+secrets.choice(dig)+''.join(secrets.choice(pool) for _ in range(46)))"
+}
+
 LITELLM_PORT="${LITELLM_PORT:-14000}"
 LITELLM_BLOCK_PORT="${LITELLM_BLOCK_PORT:-14001}"
 MOCK_LLM_PORT="${MOCK_LLM_PORT:-18081}"
+PHOENIX_PORT="${PHOENIX_PORT:-16006}"
 LITELLM_MASTER_KEY="sk-smoke-$(rand_hex)"
 LITELLM_SALT_KEY="sk-salt-$(rand_hex)"
 POSTGRES_USER="llmgate_smoke"
@@ -25,6 +31,12 @@ POSTGRES_PASSWORD="$(rand_hex)"
 PII_HASH_SALT="$(rand_hex)"
 LLMGATE_WRITER_PASSWORD="$(rand_hex)"
 LLMGATE_READER_PASSWORD="$(rand_hex)"
+PHOENIX_SECRET="$(rand_alnum_secret)"
+PHOENIX_ADMIN_SECRET="$(rand_alnum_secret)"
+while [ "$PHOENIX_ADMIN_SECRET" = "$PHOENIX_SECRET" ]; do
+  PHOENIX_ADMIN_SECRET="$(rand_alnum_secret)"
+done
+PHOENIX_COLLECTOR_ENDPOINT="http://phoenix:6006"
 LITELLM_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/litellm"
 LLMGATE_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/llmgate"
 
@@ -32,6 +44,7 @@ cat >"$ENV_FILE" <<EOF
 LITELLM_PORT=${LITELLM_PORT}
 LITELLM_BLOCK_PORT=${LITELLM_BLOCK_PORT}
 MOCK_LLM_PORT=${MOCK_LLM_PORT}
+PHOENIX_PORT=${PHOENIX_PORT}
 LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
 LITELLM_SALT_KEY=${LITELLM_SALT_KEY}
 POSTGRES_USER=${POSTGRES_USER}
@@ -39,6 +52,9 @@ POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 PII_HASH_SALT=${PII_HASH_SALT}
 LLMGATE_WRITER_PASSWORD=${LLMGATE_WRITER_PASSWORD}
 LLMGATE_READER_PASSWORD=${LLMGATE_READER_PASSWORD}
+PHOENIX_SECRET=${PHOENIX_SECRET}
+PHOENIX_ADMIN_SECRET=${PHOENIX_ADMIN_SECRET}
+PHOENIX_COLLECTOR_ENDPOINT=${PHOENIX_COLLECTOR_ENDPOINT}
 LITELLM_DATABASE_URL=${LITELLM_DATABASE_URL}
 LLMGATE_DATABASE_URL=${LLMGATE_DATABASE_URL}
 EOF
@@ -88,6 +104,21 @@ uv run python scripts/smoke_fallback.py \
   --litellm-block-url "http://127.0.0.1:${LITELLM_BLOCK_PORT}" \
   --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
 
+# Trazas en Phoenix local (T6): CA3 con Phoenix activo y CA4 tras pararlo.
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+LITELLM_SALT_KEY="$LITELLM_SALT_KEY" \
+POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+PII_HASH_SALT="$PII_HASH_SALT" \
+LLMGATE_WRITER_PASSWORD="$LLMGATE_WRITER_PASSWORD" \
+LLMGATE_READER_PASSWORD="$LLMGATE_READER_PASSWORD" \
+PHOENIX_ADMIN_SECRET="$PHOENIX_ADMIN_SECRET" \
+PHOENIX_SECRET="$PHOENIX_SECRET" \
+uv run python scripts/smoke_phoenix.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --phoenix-url "http://127.0.0.1:${PHOENIX_PORT}" \
+  --litellm-url "http://127.0.0.1:${LITELLM_PORT}"
+
 # Caídas y recuperación de la base (T3b) con clave dedicada llmgate--smoke.
 LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
 uv run python scripts/smoke_outage.py \
@@ -130,4 +161,4 @@ if ! echo "$LOGS_BLOCK" | grep -q '"action": "block"'; then
   exit 1
 fi
 
-echo "SMOKE OK"
+echo "SMOKE OK ($((SECONDS - START_SECONDS))s)"

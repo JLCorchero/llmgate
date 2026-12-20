@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 from litellm.integrations.custom_logger import CustomLogger
 
 from llmgate.finops.adapters import log_filter, postgres_store
+from llmgate.finops.adapters.phoenix_tracer import PhoenixTracer
 from llmgate.finops.adapters.proxy_catalog import load_catalog
 from llmgate.finops.application.recorder import EventRecorder
 from llmgate.finops.application.tracker import DEFAULT_MAX_ACTIVE, FinalNotice, RequestTracker
@@ -30,6 +31,7 @@ DEFAULT_DB_HOST = "postgres"
 DEFAULT_PROXY_CONFIG = "/app/config.yaml"
 LOSS_WARNING_INTERVAL_S = 60.0
 CLOSE_DEADLINE_S = 3.0
+TOTAL_CLOSE_DEADLINE_S = 4.5
 MAX_CAUSE_DEPTH = 5
 
 _logger = logging.getLogger(LOGGER_NAME)
@@ -215,7 +217,8 @@ class FinopsLogger(CustomLogger):
         store = postgres_store.PostgresEventStore(engine)
         recorder = EventRecorder(store)
         tracker = RequestTracker()
-        return cls(tracker=tracker, recorder=recorder, catalog=catalog, enabled=True)
+        tracer = _build_tracer_from_env(source)
+        return cls(tracker=tracker, recorder=recorder, tracer=tracer, catalog=catalog, enabled=True)
 
     def _on_pii_event(
         self,
@@ -268,7 +271,11 @@ class FinopsLogger(CustomLogger):
                 with self._lock:
                     self._rejected_count += 1
                 continue
-            self._recorder.submit(event)
+            with contextlib.suppress(Exception):
+                self._recorder.submit(event)
+            if self._tracer is not None:
+                with contextlib.suppress(Exception):
+                    self._tracer.emit(event)
 
     def _maybe_warn_losses(self, *, force: bool) -> None:
         if self._tracker is None or self._recorder is None:
@@ -514,11 +521,30 @@ class FinopsLogger(CustomLogger):
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
             self._task = None
+        deadline = self._monotonic_clock() + TOTAL_CLOSE_DEADLINE_S
         with contextlib.suppress(Exception):
             self._enqueue_ready(force=True)
         with contextlib.suppress(Exception):
             await asyncio.to_thread(self._recorder.close, CLOSE_DEADLINE_S, self._monotonic_clock)
+        if self._tracer is not None:
+            remaining = max(0.0, deadline - self._monotonic_clock())
+            with contextlib.suppress(Exception):
+                await asyncio.to_thread(self._tracer.close, remaining)
         self._maybe_warn_losses(force=True)
+
+
+def _build_tracer_from_env(source: Mapping[str, str]) -> EventTracer | None:
+    endpoint = source.get("PHOENIX_COLLECTOR_ENDPOINT", "").strip()
+    admin_secret = source.get("PHOENIX_ADMIN_SECRET", "").strip()
+    if not endpoint and not admin_secret:
+        return None
+    if not endpoint or not admin_secret:
+        _logger.warning("llmgate_phoenix_disabled reason=incomplete_config")
+        return None
+    if not endpoint.startswith(("http://", "https://")):
+        _logger.warning("llmgate_phoenix_disabled reason=invalid_endpoint")
+        return None
+    return PhoenixTracer(endpoint=endpoint, token=admin_secret)
 
 
 instance = FinopsLogger.from_env()
