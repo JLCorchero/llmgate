@@ -1,0 +1,22 @@
+# Secretos y claves locales
+.env
+.env.*
+.keys/
+
+# Git y entornos locales
+.git
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Artefactos y dependencias de Node
+node_modules/
+web/node_modules/
+web/dist/
+dist/
+reports/
+*.log
+.DS_Store

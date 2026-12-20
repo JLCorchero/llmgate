@@ -1,1 +1,88 @@
 @import "tailwindcss";
+
+:root {
+  color-scheme: light;
+  --color-bg: #eef2f5;
+  --color-surface: #ffffff;
+  --color-ink: #12283c;
+  --color-muted: #4a6072;
+  --color-accent: #0b6570;
+  --color-pass: #1f6b45;
+  --color-fail: #a62b1f;
+  --color-warn: #805300;
+  --color-border: #c9d5de;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: "Avenir Next", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+    line-height: 1.5;
+  }
+
+  body {
+    margin: 0;
+    min-width: 0;
+    overflow-x: clip;
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+  }
+
+  a {
+    color: var(--color-accent);
+    text-underline-offset: 0.18em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-commit {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+/* Rayado diagonal sutil para distinguir visualmente datos simulados además del texto. */
+.pattern-simulated {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 4px,
+    rgba(18, 40, 60, 0.08) 4px,
+    rgba(18, 40, 60, 0.08) 7px
+  );
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 50;
+  padding: 0.5rem 0.75rem;
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+  border: 2px solid var(--color-accent);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

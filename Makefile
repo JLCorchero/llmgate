@@ -7,7 +7,7 @@ HAS_PY  := $(wildcard pyproject.toml)
 HAS_WEB := $(wildcard web/package.json)
 HAS_COMPOSE := $(wildcard docker-compose.yml)
 
-.PHONY: help check smoke structure lint format-check test web-check web-install contract migrate project-key import-runs export-panel
+.PHONY: help check smoke structure lint format-check test web-check web-install contract panel-static migrate project-key import-runs export-panel
 
 help: ## Muestra los comandos disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -76,3 +76,9 @@ import-runs: ## Importa informes del Eval Gate y del experimento en eval_runs
 
 export-panel: ## Exporta el JSON estático del panel (OUT=dist/panel-export.json)
 	@scripts/tools.sh export-panel --out "$(OUT)"
+
+panel-static: ## Compila el panel en modo estático y copia dist/panel-export.json a web/dist/
+	@test -f dist/panel-export.json || { echo "panel-static: falta dist/panel-export.json. Ejecuta antes 'make export-panel'." >&2; exit 1; }
+	@test -d web/node_modules || { echo "panel-static: ejecuta antes 'make web-install'" >&2; exit 1; }
+	VITE_DATA_SOURCE=static npm run build --prefix web
+	cp dist/panel-export.json web/dist/panel-export.json

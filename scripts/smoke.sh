@@ -25,6 +25,7 @@ LITELLM_BLOCK_PORT="${LITELLM_BLOCK_PORT:-14001}"
 MOCK_LLM_PORT="${MOCK_LLM_PORT:-18081}"
 PHOENIX_PORT="${PHOENIX_PORT:-16006}"
 API_PORT="${API_PORT:-18000}"
+PANEL_PORT="${PANEL_PORT:-18088}"
 LITELLM_MASTER_KEY="sk-smoke-$(rand_hex)"
 LITELLM_SALT_KEY="sk-salt-$(rand_hex)"
 POSTGRES_USER="llmgate_smoke"
@@ -47,6 +48,7 @@ LITELLM_BLOCK_PORT=${LITELLM_BLOCK_PORT}
 MOCK_LLM_PORT=${MOCK_LLM_PORT}
 PHOENIX_PORT=${PHOENIX_PORT}
 API_PORT=${API_PORT}
+PANEL_PORT=${PANEL_PORT}
 LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
 LITELLM_SALT_KEY=${LITELLM_SALT_KEY}
 POSTGRES_USER=${POSTGRES_USER}
@@ -176,6 +178,21 @@ uv run python scripts/smoke_api.py \
   --project "$PROJECT" \
   --env-file "$ENV_FILE" \
   --api-url "http://127.0.0.1:${API_PORT}"
+
+# Panel mínimo detrás de nginx unprivileged (T11).
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+LITELLM_SALT_KEY="$LITELLM_SALT_KEY" \
+POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+PII_HASH_SALT="$PII_HASH_SALT" \
+LLMGATE_WRITER_PASSWORD="$LLMGATE_WRITER_PASSWORD" \
+LLMGATE_READER_PASSWORD="$LLMGATE_READER_PASSWORD" \
+PHOENIX_SECRET="$PHOENIX_SECRET" \
+PHOENIX_ADMIN_SECRET="$PHOENIX_ADMIN_SECRET" \
+uv run python scripts/smoke_panel.py \
+  --panel-url "http://127.0.0.1:${PANEL_PORT}" \
+  --api-url "http://127.0.0.1:${API_PORT}" \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE"
 
 # 11. Verificación de logs: cero PII original y presencia de eventos JSON mask y block.
 LOGS_ALL="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm litellm-block mock-llm postgres api)"
