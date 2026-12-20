@@ -30,8 +30,9 @@ model_list:
   - model_name: mock-primary
     litellm_params:
       model: openai/mock-primary
-      api_base: http://mock-llm:8080/v1
+      api_base: http://mock-llm:8081/v1
       api_key: mock-not-a-secret
+      timeout: 2
     model_info:
       input_cost_per_token: 1.0e-6
       output_cost_per_token: 2.0e-6
