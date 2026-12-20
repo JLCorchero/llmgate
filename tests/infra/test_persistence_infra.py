@@ -161,13 +161,15 @@ def test_smoke_ports_do_not_clash_with_local_stack() -> None:
     local_ports = {
         match.group(1)
         for service in compose["services"].values()
-        if not service.get("profiles")
+        # Solo se excluye lo exclusivo del smoke; Phoenix también se usa en local.
+        if service.get("profiles") != ["smoke"]
         for port in service.get("ports", [])
         if (match := re.search(r":-(\d+)\}", str(port)))
     }
     smoke_sh = (ROOT / "scripts" / "smoke.sh").read_text(encoding="utf-8")
     smoke_ports = re.findall(r'^\w+_PORT="\$\{\w+_PORT:-(\d+)\}"', smoke_sh, re.MULTILINE)
 
-    assert local_ports and len(smoke_ports) == 3
-    assert len(set(smoke_ports)) == 3
+    assert "6006" in local_ports
+    assert len(smoke_ports) == 4
+    assert len(set(smoke_ports)) == 4
     assert not local_ports & set(smoke_ports), "el smoke comparte puerto con el entorno local"
