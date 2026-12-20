@@ -1,0 +1,38 @@
+{
+  "occurred_at": "2026-12-20T19:04:17.050899Z",
+  "commit_sha": "df967e93fd643784dddda2da343a58d9721df251",
+  "origin": "real",
+  "provenance": "test_session",
+  "model": "ministral-14b-2512",
+  "projects": [
+    {
+      "project": "finrag",
+      "calls": 2,
+      "responses": 2,
+      "budget_rejections": 0,
+      "cost_usd": "0.0001032",
+      "masked_entities": {
+        "ES_DNI": 1
+      }
+    },
+    {
+      "project": "campaignpilot",
+      "calls": 2,
+      "responses": 2,
+      "budget_rejections": 0,
+      "cost_usd": "0.000139",
+      "masked_entities": {
+        "ES_DNI": 1
+      }
+    },
+    {
+      "project": "llmgate",
+      "calls": 36,
+      "responses": 35,
+      "budget_rejections": 1,
+      "cost_usd": "0.001904",
+      "masked_entities": {}
+    }
+  ],
+  "failed_checks": []
+}
