@@ -2,7 +2,7 @@
 
 Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y CampaignPilot: filtrado de PII española (Presidio), Eval Gate continuo en CI y control de coste/presupuesto/fallback con observabilidad. Cierre acotado con un mini servidor MCP de solo lectura.
 
-- Repo: `llmgate` (privado hasta el cierre; cierre público híbrido de v2.3.6 + Prompt D).
+- Repo: `llmgate` (privado hasta el cierre; cierre público híbrido de v2.3.7 + Prompt D).
 - Paquete Python: `llmgate` (`src/llmgate/`).
 - Índice vivo: `SPEC.md` · Estado: `MEMORY.md` · Decisiones: `docs/adr/` · Planes y auditorías: `docs/phases/`.
 
@@ -16,7 +16,7 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 7. **Sin punto único de fallo:** la integración con FinRAG y CampaignPilot (`LLM_BASE_URL`) es opcional; sus demos públicas no dependen de LLMGate. Sin proxy público desplegado.
 8. **Cero secretos** en Git y en Obsidian; nunca leer ni imprimir `.env` (solo comprobar que la variable existe).
 
-## Protocolo SDD + TDD (v2.3.6)
+## Protocolo SDD + TDD (v2.3.7)
 
 ### Parámetros
 - Esfuerzo: todos en `medium` (`high` solo por orden explícita del usuario), **salvo Gemini 4 Neon al pre-revisar planes/ADR de Opus (`high`)**; las auditorías de cierre van en `medium` y en un **worker diferente**.
@@ -41,9 +41,9 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 |---|---|---|---|
 | Orquestador | Claude Opus 5.5 (`claude-opus-5-5`, medium) | Claude Code | SPEC, CA, revisión de tests, enrutamiento, YAGNI, smoke, commits, merges, MEMORY.md y notas de Obsidian |
 | Implementador A | Claude Haiku 5.5 (`claude-haiku-5-5`) | Subagente de Opus; worker de Orca (`--agent claude --model claude-haiku-5-5`) si es largo o visible | 1–3 ficheros de un módulo, lógica pura, fixtures, docs acotadas |
-| Implementador B | Gemini 4 Hydrogen (`gemini-4-hydrogen-medium`) | Antigravity CLI (`agy`), worker de Orca (`--agent antigravity --model gemini-4-hydrogen-medium --surface terminal --worktree path:<RUTA_REPO>`) | Multi-módulo, integraciones, esquemas complejos, contexto >200 KB. Comparte cuota de Antigravity con Neon: si se agota, el respaldo es Haiku 5.5 troceando el ticket y **nunca se pospone la auditoría de Neon** |
-| Documentador | Gemini 4 Hydrogen (`medium`, o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
-| Auditor | Gemini 4 Neon (`gemini-4-neon-high` en planes/ADR; `gemini-4-neon-medium` en auditorías) | Antigravity CLI (`agy`), **worker distinto** para auditoría frente al de pre-revisión | Pre-revisión de planes/ADR de Opus (`high`) + auditoría de cierre en sesión limpia (`medium`). **Nunca usa el mismo modelo que el Implementador del ticket auditado** (riesgo conocido aceptado: Neon y Hydrogen comparten familia Gemini, mitigado por modelo distinto y sesión limpia). Formato: Veredicto (`APROBADO` / `APROBADO CON CONDICIONES` / `BLOQUEADO`) + `P0/P1/P2` × `aplicable-directo`/`escalar` + 2–3 preguntas de desafío. Nunca un "todo bien" sin mejoras |
+| Implementador B | Gemini Helium (`gemini-helium-medium`) | Antigravity CLI (`agy`), worker de Orca (`--agent antigravity --model gemini-helium-medium --surface terminal --worktree path:<RUTA_REPO>`) | Multi-módulo, integraciones, esquemas complejos, contexto >200 KB. Pasar siempre `medium` explícito (Helium trae `high` por defecto). Comparte cuota de Antigravity con Neon: si se agota, el respaldo es Haiku 5.5 troceando el ticket y **nunca se pospone la auditoría de Neon** |
+| Documentador | Gemini Helium (`medium`, o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
+| Auditor | Gemini 4 Neon (`gemini-4-neon-high` en planes/ADR; `gemini-4-neon-medium` en auditorías) | Antigravity CLI (`agy`), **worker distinto** para auditoría frente al de pre-revisión | Pre-revisión de planes/ADR de Opus (`high`) + auditoría de cierre en sesión limpia (`medium`). **Nunca usa el mismo modelo que el Implementador del ticket auditado** (riesgo conocido aceptado: Neon y Helium comparten familia Gemini, mitigado por modelo distinto y sesión limpia; si se agota la cuota de Antigravity, la auditoría de Neon nunca se pospone). Formato: Veredicto (`APROBADO` / `APROBADO CON CONDICIONES` / `BLOQUEADO`) + `P0/P1/P2` × `aplicable-directo`/`escalar` + 2–3 preguntas de desafío. Nunca un "todo bien" sin mejoras |
 
 - Los workers no hacen commit ni merge, no tocan rutas protegidas y no escriben fuera del repo. Informan con `worker_done` (incluida la salida de tests) o `ask`.
 - **Aislamiento sin `opencode.json`:** al ejecutar B en Antigravity, la protección descansa en `--worktree path:<RUTA_REPO>`, la regla de aislamiento del repo y la revisión de `git status`/`git diff` del Orquestador antes de cada commit.

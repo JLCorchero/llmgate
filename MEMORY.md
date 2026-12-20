@@ -13,7 +13,7 @@
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
-- SDD + TDD v2.3.6: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
+- SDD + TDD v2.3.7: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
 - Rutas protegidas (solo Orquestador): SPEC/AGENTS/MEMORY, `prompts/`, `policies/`, `evals/`, `src/llmgate/api/schemas.py`, `docs/adr/`, dependencias.
 - Rutas de infraestructura (worker solo si el ticket lo declara): `litellm/config.yaml`, `docker/`, `docker-compose.yml`, `migrations/`, `.github/workflows/`.
 - Solo el Orquestador escribe en Obsidian (2 notas de LLMGate). `Pagos infraestructuras.md` es de solo lectura.
@@ -29,7 +29,7 @@
 - Nombre: **LLMGate** (repo `llmgate`, paquete `llmgate`). El directorio local sigue siendo `LLMOps liger`.
 - Panel: React + API de solo lectura en local; versión estática con datos reales exportados en Vercel Hobby para la demo pública.
 - Canary en CI: modelo pequeño estable de pago vía bolsa OpenRouter con tope duro por ejecución (≤ 0,10 $); `:free`/Groq solo en local y en tests de fallback. Fallo de red/cuota = `INCONCLUSIVE`, separado de regresión.
-- Repo privado hasta el cierre (cierre público híbrido v2.3.6 + Prompt D).
+- Repo privado hasta el cierre (cierre público híbrido v2.3.7 + Prompt D).
 - Rutas protegidas en modo mixto (ver Reglas clave).
 - Bolsa OpenRouter (~3,32 $): experimento de ahorro ≤ 2 $; **recarga de 4–5 $ antes de la Fase 3** con confirmación previa.
 - `ES_PHONE`: se exige `+34` o contexto (prioridad 0 FP).
