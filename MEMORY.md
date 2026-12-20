@@ -8,7 +8,7 @@
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
 - **Fase 3: plan v4 aprobado**, en `docs/phases/fase-3/plan.md`, ya en `main`. Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
 - T0b (`make check` en GitHub) fusionado en `main`. T0 hecho en la rama `fase-3a-finops`, sin PR todavía: observaciones en `docs/phases/fase-3/observaciones-t0.md`.
-- ADR-004 aprobado (2026-12-20). T1 (esquema, migraciones y roles), T2 (dominio `finops`), T3a (registro por petición), T3b (caídas de la base, `docs/guia-caidas-base.md`), T4 (presupuesto por proyecto, `make project-key`) y T5 (fallback completo) hechos. **Siguiente:** T6 (trazas con Phoenix), último ticket del Bloque A. Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
+- ADR-004 aprobado (2026-12-20). T1 (esquema, migraciones y roles), T2 (dominio `finops`), T3a (registro por petición), T3b (caídas de la base, `docs/guia-caidas-base.md`), T4 (presupuesto por proyecto, `make project-key`), T5 (fallback completo) y T6 (trazas en Phoenix, opcional, `docs/guia-phoenix.md`) hechos. **En curso:** cierre del Bloque A (auditoría, entregable, PR y parada). Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
 - Informes `eval-report` de la Fase 2 (8) y primera línea base guardados en `docs/phases/fase-2/informes/`, con manifiesto.
 - OpenRouter: recarga hecha (2026-12-18, dato del usuario); falta que confirme el saldo antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
