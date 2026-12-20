@@ -12,7 +12,7 @@ PG_DIALECT = postgresql.dialect()
 
 ORIGIN_VALUES = {"real", "simulated"}
 PROVENANCE_VALUES = {"eval_gate", "experiment", "test_session", "smoke"}
-CALL_TYPE_VALUES = {"chat", "embedding"}
+CALL_TYPE_VALUES = {"chat", "embedding", "other"}
 PERIOD_VALUES = {"total", "1d", "7d", "30d"}
 EVAL_KIND_VALUES = {"eval_gate", "experiment"}
 VERDICT_VALUES = {"PASS", "FAIL", "INCONCLUSIVE"}

@@ -96,6 +96,35 @@ def test_offline_downgrade_drops_all_tables() -> None:
         )
 
 
+def test_offline_upgrade_0002_adds_other_call_type_checks() -> None:
+    sql = _normalize(_render_offline_sql("upgrade", "0001_initial:0002_call_type_other"))
+    for table, constraint in (
+        ("llm_events", "ck_llm_events_call_type"),
+        ("pii_events", "ck_pii_events_call_type"),
+    ):
+        assert f"ALTER TABLE {table} DROP CONSTRAINT {constraint}" in sql
+        assert (
+            f"ALTER TABLE {table} ADD CONSTRAINT {constraint} "
+            "CHECK (call_type IN ('chat', 'embedding', 'other'))"
+        ) in sql
+
+
+def test_offline_downgrade_0002_restores_previous_checks_without_deleting_data() -> None:
+    sql = _normalize(_render_offline_sql("downgrade", "0002_call_type_other:0001_initial"))
+    assert "DELETE " not in sql.upper()
+    assert "TRUNCATE " not in sql.upper()
+    assert "DROP TABLE" not in sql.upper()
+    for table, constraint in (
+        ("llm_events", "ck_llm_events_call_type"),
+        ("pii_events", "ck_pii_events_call_type"),
+    ):
+        assert f"ALTER TABLE {table} DROP CONSTRAINT {constraint}" in sql
+        assert (
+            f"ALTER TABLE {table} ADD CONSTRAINT {constraint} "
+            "CHECK (call_type IN ('chat', 'embedding'))"
+        ) in sql
+
+
 def test_validate_database_url_accepts_and_normalizes_valid_urls() -> None:
     raw = "postgresql://owner:pw@postgres:5432/llmgate"
     expected = "postgresql+psycopg://owner:pw@postgres:5432/llmgate"

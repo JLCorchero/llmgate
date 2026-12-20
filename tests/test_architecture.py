@@ -24,6 +24,8 @@ FINOPS_PACKAGE = ("llmgate", "finops", "domain")
 # Dominio finops (T2): biblioteca estándar pura; `datetime` y `uuid` solo como tipos.
 FINOPS_DOMAIN_ROOTS = STDLIB_PURE | {"datetime", "uuid"}
 FINOPS_DOMAIN_PREFIXES = ("llmgate.finops.domain",)
+# `threading` solo se admite en `finops/application` para la cola acotada (T3a.1).
+FINOPS_APPLICATION_ROOTS = FINOPS_DOMAIN_ROOTS | {"threading"}
 FINOPS_APPLICATION_PREFIXES = (*FINOPS_DOMAIN_PREFIXES, "llmgate.finops.ports")
 # Relojes y generadores de identificadores aleatorios: fecha e id llegan como datos.
 CLOCK_OR_RANDOM_NAMES = frozenset({"now", "utcnow", "today", "uuid1", "uuid4"})
@@ -273,14 +275,45 @@ def test_relative_import_from_nested_package_uses_its_own_package() -> None:
     assert escaped == ["L1: from llmgate.finops.adapters import ..."]
 
 
+def test_threading_is_only_allowed_in_finops_application() -> None:
+    source = "import threading\n"
+    assert (
+        check_imports(
+            source,
+            FINOPS_APPLICATION_ROOTS,
+            FINOPS_APPLICATION_PREFIXES,
+            package=("llmgate", "finops", "application"),
+        )
+        == []
+    )
+    assert (
+        len(check_imports(source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, FINOPS_PACKAGE)) == 1
+    )
+    assert (
+        len(
+            check_imports(
+                source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, ("llmgate", "finops")
+            )
+        )
+        == 1
+    )
+
+
 def test_real_finops_layers_have_no_violations() -> None:
     violations: list[str] = []
-    for layer, prefixes in (
-        ("domain", FINOPS_DOMAIN_PREFIXES),
-        ("application", FINOPS_APPLICATION_PREFIXES),
+    for layer, roots, prefixes in (
+        ("domain", FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES),
+        ("application", FINOPS_APPLICATION_ROOTS, FINOPS_APPLICATION_PREFIXES),
     ):
         for path in _python_files(FINOPS / layer):
             source = path.read_text(encoding="utf-8")
-            found = check_imports(source, FINOPS_DOMAIN_ROOTS, prefixes, _package_of(path))
+            found = check_imports(source, roots, prefixes, _package_of(path))
             violations.extend(f"{path.relative_to(ROOT)}: {item}" for item in found)
+    ports_path = FINOPS / "ports.py"
+    if ports_path.is_file():
+        source = ports_path.read_text(encoding="utf-8")
+        found = check_imports(
+            source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, _package_of(ports_path)
+        )
+        violations.extend(f"{ports_path.relative_to(ROOT)}: {item}" for item in found)
     assert violations == []

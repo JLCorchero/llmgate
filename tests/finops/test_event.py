@@ -346,3 +346,7 @@ def test_closed_lists_match_the_table_check_constraints() -> None:
     assert _check_values("ck_llm_events_status") == STATUSES
     assert _check_values("ck_llm_events_call_type") == CALL_TYPES
     assert _check_values("ck_llm_events_error_category") == ERROR_CATEGORIES
+
+
+def test_call_types_include_other() -> None:
+    assert frozenset({"chat", "embedding", "other"}) == CALL_TYPES
