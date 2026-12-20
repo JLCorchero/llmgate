@@ -28,7 +28,9 @@ def catalog_from_config(config: Mapping[str, object]) -> ModelCatalog:
         if isinstance(api_base, str) and api_base:
             with contextlib.suppress(ValueError):
                 host = urlparse(api_base).hostname
-        origins[model_name] = origin_for_host(host)
+        # Con varios despliegues, basta uno real para que el modelo cuente como real.
+        if origins.get(model_name) != "real":
+            origins[model_name] = origin_for_host(host)
     return ModelCatalog(origins)
 
 

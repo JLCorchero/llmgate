@@ -212,10 +212,10 @@ def _run_finops_cases(
                 f"FinOps 4 (stream cortado): esperado 200, recibido {status}: {raw}"
             )
 
-        # 5. Fallback (primario 503 -> secundario 200)
+        # 5. Fallback (primario 503 con PII en el error -> secundario 200)
         _reset_mock(mock_url)
         mode_status, _, mode_raw = _http_json(
-            f"{mock_url}/_mode", method="POST", payload={"mock-primary": "503"}
+            f"{mock_url}/_mode", method="POST", payload={"mock-primary": "503pii"}
         )
         if mode_status != 200:
             raise AssertionError(f"FinOps 5: /_mode 503 devolvió {mode_status}: {mode_raw}")

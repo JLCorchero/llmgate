@@ -438,8 +438,9 @@ class FinopsLogger(CustomLogger):
                     status = "budget_exceeded"
                 elif (
                     key_alias is not None
+                    and code is not None
+                    and 400 <= code < 500
                     and code not in (401, 403)
-                    and (code is None or code < 500)
                 ):
                     status = "invalid_request"
                 else:

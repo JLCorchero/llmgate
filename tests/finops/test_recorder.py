@@ -1,10 +1,13 @@
 """Cola acotada y drenado no bloqueante de eventos (Fase 3 · T3a.1 · ROJO)."""
 
 import threading
+import time
 from datetime import UTC, datetime
 from decimal import Decimal
 from itertools import count
 from uuid import UUID
+
+import pytest
 
 from llmgate.finops.application.recorder import EventRecorder
 from llmgate.finops.domain.event import LlmEvent
@@ -193,3 +196,79 @@ def test_concurrent_drain_returns_without_saving_twice() -> None:
         release_save.set()
         drain_thread.join(timeout=2.0)
     assert saved_ids == [UUID(int=1)]
+
+
+class _SlowStore:
+    """Base que no responde hasta que el test la libera; después aplica `failure` si la hay."""
+
+    def __init__(self, failure: Exception | None = None) -> None:
+        self.entered = threading.Event()
+        self.release = threading.Event()
+        self.saved: list[UUID] = []
+        self._failure = failure
+
+    def save(self, event) -> None:
+        self.entered.set()
+        self.release.wait(timeout=5.0)
+        if self._failure is not None:
+            raise self._failure
+        self.saved.append(event.request_id)
+
+
+def _timed_close(recorder: EventRecorder, deadline_s: float) -> float:
+    started = time.monotonic()
+    recorder.close(deadline_s=deadline_s, clock=time.monotonic)
+    return time.monotonic() - started
+
+
+@pytest.mark.parametrize("failure", [None, StoreUnavailable("x"), StoreRejected("x")])
+def test_close_respects_the_deadline_while_a_drain_is_saving(failure: Exception | None) -> None:
+    store = _SlowStore(failure)
+    recorder = EventRecorder(store, capacity=10)
+    for n in (1, 2, 3):
+        assert recorder.submit(_event(n)) is True
+    drain_thread = threading.Thread(target=recorder.drain)
+    drain_thread.start()
+    try:
+        assert store.entered.wait(timeout=2.0)
+        assert _timed_close(recorder, 0.2) < 1.0
+        # Uno a medio guardar, sin confirmar, y dos en cola.
+        assert recorder.lost_count == 3
+    finally:
+        store.release.set()
+        drain_thread.join(timeout=5.0)
+    # Lo que termine después no cambia la cuenta ni sigue escribiendo.
+    assert recorder.lost_count == 3
+    assert len(store.saved) <= 1
+
+
+def test_close_respects_the_deadline_when_its_own_save_is_slow() -> None:
+    store = _SlowStore()
+    recorder = EventRecorder(store, capacity=10)
+    for n in (1, 2):
+        assert recorder.submit(_event(n)) is True
+    try:
+        assert _timed_close(recorder, 0.2) < 1.0
+        assert store.entered.is_set()
+        assert recorder.lost_count == 2
+    finally:
+        store.release.set()
+
+
+def test_close_finishes_the_queue_once_the_running_drain_lets_go() -> None:
+    store = _SlowStore()
+    recorder = EventRecorder(store, capacity=10)
+    for n in (1, 2, 3):
+        assert recorder.submit(_event(n)) is True
+    drain_thread = threading.Thread(target=recorder.drain)
+    drain_thread.start()
+    assert store.entered.wait(timeout=2.0)
+    releaser = threading.Timer(0.1, store.release.set)
+    releaser.start()
+
+    recorder.close(deadline_s=3.0, clock=time.monotonic)
+    drain_thread.join(timeout=5.0)
+    releaser.join(timeout=5.0)
+
+    assert store.saved == [UUID(int=1), UUID(int=2), UUID(int=3)]
+    assert recorder.lost_count == 0

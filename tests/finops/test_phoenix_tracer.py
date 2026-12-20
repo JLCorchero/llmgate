@@ -549,22 +549,27 @@ def test_loss_warning_is_rate_limited_and_close_reports_the_rest(
 def test_full_queue_drops_are_counted_and_never_block_emit(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    with _local_otlp_server(block=True) as (endpoint, _state), caplog.at_level(logging.WARNING):
+    with _local_otlp_server(block=True) as (endpoint, state), caplog.at_level(logging.WARNING):
         tracer = PhoenixTracer(
             endpoint=endpoint,
             token=TOKEN,
             max_queue_size=5,
-            export_timeout_s=1.0,
+            export_timeout_s=5.0,
             schedule_delay_millis=10.0,
         )
         started = time.monotonic()
         for n in range(50):
             tracer.emit(_make_event(request_id=UUID(int=100 + n)))
         assert time.monotonic() - started < 0.5
-        tracer.close(timeout_s=0.3)
+        assert state.request_arrived.wait(timeout=5.0)
+        assert state.release_event is not None
+        state.release_event.set()
+        tracer.close(timeout_s=5.0)
+        delivered = len(state.all_spans())
 
-    # El servidor no confirmó ninguno: descartados, en cola y en vuelo cuentan como perdidos.
-    assert tracer.lost_count == 50
+    # Como mucho llegan el lote en vuelo (5) y la cola (5); el resto se descartó por cola llena.
+    assert 0 < delivered <= 10
+    assert tracer.lost_count == 50 - delivered
     assert not any(r.name.startswith("opentelemetry") for r in caplog.records)
 
 

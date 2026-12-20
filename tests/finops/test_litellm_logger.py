@@ -327,6 +327,17 @@ def test_catalog_from_config_classifies_origins() -> None:
     assert catalog.origin_of("direct-provider") == "real"
 
 
+@pytest.mark.parametrize("real_first", [True, False])
+def test_catalog_keeps_real_when_a_model_mixes_deployments(real_first: bool) -> None:
+    """Un modelo con algún despliegue real nunca se presenta como simulado."""
+    entries = [
+        {"model_name": "mixto", "litellm_params": {"api_base": "https://api.openrouter.ai/v1"}},
+        {"model_name": "mixto", "litellm_params": {"api_base": "http://mock-llm:8080/v1"}},
+    ]
+    catalog = catalog_from_config({"model_list": entries if real_first else entries[::-1]})
+    assert catalog.origin_of("mixto") == "real"
+
+
 def test_catalog_from_config_handles_missing_or_corrupt_entries() -> None:
     assert catalog_from_config({}).origin_of("anything") == "real"
     assert catalog_from_config({"model_list": "bad"}).origin_of("anything") == "real"
@@ -1407,6 +1418,22 @@ def test_proxy_outage_before_pre_call_creates_no_row(status_code: int) -> None:
         await logger.async_post_call_failure_hook(
             request_data={"model": "mock-chat", "call_type": "acompletion"},
             original_exception=ServiceUnavailableError(status_code=status_code),
+            user_api_key_dict=_key("llmgate--smoke"),
+        )
+        await logger.async_close_proxy()
+
+    asyncio.run(_run())
+    assert _llm_events(store) == []
+
+
+def test_untracked_error_without_code_is_not_blamed_on_the_client() -> None:
+    """Sin código no se sabe qué falló: no puede quedar como petición inválida a coste 0."""
+    logger, store, _, _, _, _ = _make_harness()
+
+    async def _run() -> None:
+        await logger.async_post_call_failure_hook(
+            request_data={"model": "mock-chat", "call_type": "acompletion"},
+            original_exception=RuntimeError("fallo interno"),
             user_api_key_dict=_key("llmgate--smoke"),
         )
         await logger.async_close_proxy()
