@@ -6,7 +6,7 @@ PROJECT="llmgate-smoke"
 ENV_FILE="$(mktemp)"
 
 cleanup() {
-  docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" down -v --remove-orphans >/dev/null 2>&1 || true
+  docker compose -p "$PROJECT" --profile smoke --profile migrate --env-file "$ENV_FILE" down -v --remove-orphans >/dev/null 2>&1 || true
   rm -f "$ENV_FILE"
 }
 trap cleanup EXIT
@@ -23,7 +23,10 @@ LITELLM_SALT_KEY="sk-salt-$(rand_hex)"
 POSTGRES_USER="llmgate_smoke"
 POSTGRES_PASSWORD="$(rand_hex)"
 PII_HASH_SALT="$(rand_hex)"
+LLMGATE_WRITER_PASSWORD="$(rand_hex)"
+LLMGATE_READER_PASSWORD="$(rand_hex)"
 LITELLM_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/litellm"
+LLMGATE_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/llmgate"
 
 cat >"$ENV_FILE" <<EOF
 LITELLM_PORT=${LITELLM_PORT}
@@ -34,10 +37,27 @@ LITELLM_SALT_KEY=${LITELLM_SALT_KEY}
 POSTGRES_USER=${POSTGRES_USER}
 POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 PII_HASH_SALT=${PII_HASH_SALT}
+LLMGATE_WRITER_PASSWORD=${LLMGATE_WRITER_PASSWORD}
+LLMGATE_READER_PASSWORD=${LLMGATE_READER_PASSWORD}
 LITELLM_DATABASE_URL=${LITELLM_DATABASE_URL}
+LLMGATE_DATABASE_URL=${LLMGATE_DATABASE_URL}
 EOF
 
 docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" up -d --build --wait
+
+# Migraciones y verificación de esquema, restricciones, roles y límites de conexión.
+docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm migrate
+
+LLMGATE_WRITER_PASSWORD="$LLMGATE_WRITER_PASSWORD" \
+LLMGATE_READER_PASSWORD="$LLMGATE_READER_PASSWORD" \
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
+  -e LLMGATE_WRITER_PASSWORD \
+  -e LLMGATE_READER_PASSWORD \
+  -e LITELLM_MASTER_KEY \
+  -v "$(pwd)/scripts/smoke_db.py:/app/scripts/smoke_db.py:ro" \
+  --entrypoint /app/.venv/bin/python3 \
+  migrate /app/scripts/smoke_db.py
 
 uv run python scripts/smoke.py \
   --litellm-url "http://127.0.0.1:${LITELLM_PORT}" \

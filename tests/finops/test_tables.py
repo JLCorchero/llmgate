@@ -274,7 +274,7 @@ def test_domain_check_constraints_compiled_for_pg() -> None:
     llm_checks = "\n".join(_table_checks(_get_table("llm_events")))
     for col in ("input_tokens", "output_tokens", "cost_usd", "latency_ms"):
         assert re.search(rf"\b{col}\s*>=\s*0\b", llm_checks), f"falta CHECK {col} >= 0"
-    assert "fallback_used" in llm_checks and "error_category IS NOT NULL" in llm_checks.upper()
+    assert re.search(r"NOT fallback_used OR error_category IS NOT NULL", llm_checks)
 
     pii_checks = "\n".join(_table_checks(_get_table("pii_events")))
     assert re.search(

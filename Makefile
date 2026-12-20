@@ -7,7 +7,7 @@ HAS_PY  := $(wildcard pyproject.toml)
 HAS_WEB := $(wildcard web/package.json)
 HAS_COMPOSE := $(wildcard docker-compose.yml)
 
-.PHONY: help check smoke structure lint format-check test web-check
+.PHONY: help check smoke structure lint format-check test web-check migrate
 
 help: ## Muestra los comandos disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -52,3 +52,6 @@ ifneq ($(HAS_COMPOSE),)
 else
 	@echo "smoke: sin docker-compose.yml todavía"
 endif
+
+migrate: ## Aplica las migraciones de Alembic sobre la base llmgate
+	docker compose --profile migrate run --rm migrate
