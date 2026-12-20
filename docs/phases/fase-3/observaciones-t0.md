@@ -70,3 +70,9 @@ Medido con el mismo proxy y dos modos de corte de `mock-llm`. Coste: 0 €.
 - **Fallback y corte del secundario:** llegan el `failure` del primario, `fallback_ok` y `post_call_failure`. El coste del secundario solo viene en `request_data["response_cost"]`; el detalle (`standard_logging_object`) sigue siendo el del primario.
 - **Orden en `pre_call`:** el callback se ejecuta antes que el guardrail, también cuando la petición se rechaza.
 - **Cierre:** LiteLLM llama a `async_close_proxy` al apagarse, con un máximo de 5 s.
+
+## Observado en T4 (presupuesto por proyecto)
+
+- La reserva previa usa el coste máximo posible: tokens de entrada contados más `max_tokens` al precio de salida. Sin `max_tokens`, LiteLLM supone una salida larga por defecto, así que una clave con un tope muy bajo puede recibir 422 en su primera petición aunque el coste real cupiese. Conviene fijar `max_tokens` en los clientes.
+- `POST /key/delete` con un alias inexistente responde 404. `GET /key/list` solo devuelve el alias con `return_full_object=true`.
+- Gasto comparado en el smoke con `finrag--test_session` (una petición del primario y otra del secundario): 0,000006 USD en `llm_events` y en LiteLLM.
