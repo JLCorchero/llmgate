@@ -28,48 +28,48 @@ export function CostsSection({ data, loading, error, onRetry }: CostsSectionProp
           <ExperimentHero experiment={data.experiment} />
 
           <div>
-            <h3 className="mb-3 text-base font-semibold text-[#12283c]">Totales por origen</h3>
+            <h3 className="mb-3 text-base font-semibold text-ink">Totales por origen</h3>
             {data.totals.length === 0 ? (
-              <p className="text-sm text-[#4a6072]">No hay totales de coste registrados.</p>
+              <p className="text-body text-muted">No hay totales de coste registrados.</p>
             ) : (
-              <div className="flex flex-wrap gap-6">
+              <div className="flex flex-wrap gap-4">
                 {data.totals.map((total) => (
                   <div
                     key={total.origin}
-                    className={`min-w-[200px] border border-[#c9d5de] bg-white px-4 py-3 ${
+                    className={`glass-panel min-w-[220px] rounded-lg px-4 py-3.5 ${
                       total.origin === "simulated" ? "pattern-simulated" : ""
                     }`}
                   >
                     <OriginBadge origin={total.origin} />
-                    <p className="tabular mt-1 text-2xl font-semibold text-[#12283c]">
+                    <p className="tabular mt-2 text-2xl font-semibold text-ink">
                       {formatUsd(total.known_cost_usd)}
                     </p>
-                    <p className="tabular mt-1 text-xs text-[#4a6072]">
+                    <p className="tabular mt-1 text-note text-muted">
                       Sin coste conocido: {formatCount(total.unknown_cost_count)}
                     </p>
                   </div>
                 ))}
               </div>
             )}
-            <p className="mt-2 text-xs text-[#4a6072]">
+            <p className="mt-2.5 text-note text-muted">
               Los datos reales y simulados nunca se suman entre sí.
             </p>
           </div>
 
           <div>
-            <h3 className="mb-3 text-base font-semibold text-[#12283c]">
+            <h3 className="mb-3 text-base font-semibold text-ink">
               Detalle por proyecto y modelo
             </h3>
             {data.items.length === 0 ? (
-              <p className="text-sm text-[#4a6072]">No hay filas de coste registradas.</p>
+              <p className="text-body text-muted">No hay filas de coste registradas.</p>
             ) : (
               <TableFrame label="Tabla de coste por proyecto y modelo">
-                <table className="w-full min-w-[960px] border-collapse text-left text-sm">
+                <table className="w-full min-w-[820px] border-collapse text-left text-sm lg:min-w-0">
                   <caption className="sr-only">
                     Gasto conocido agrupado por proyecto, modelo, origen y procedencia.
                   </caption>
                   <thead>
-                    <tr className="border-b border-[#c9d5de] bg-[#eef2f5] text-xs font-semibold text-[#12283c]">
+                    <tr className="glass-elevated border-b border-line text-note font-semibold text-ink">
                       <th scope="col" className="px-2.5 py-2.5">Proyecto</th>
                       <th scope="col" className="px-2.5 py-2.5">Modelo</th>
                       <th scope="col" className="px-2.5 py-2.5">Origen</th>
@@ -81,16 +81,16 @@ export function CostsSection({ data, loading, error, onRetry }: CostsSectionProp
                       <th scope="col" className="px-2.5 py-2.5">Último dato</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#c9d5de]">
+                  <tbody className="divide-y divide-line">
                     {data.items.map((row, idx) => (
                       <tr
                         key={`${row.project}-${row.origin}-${row.provenance ?? "none"}-${row.source}-${idx}`}
                         className={row.origin === "simulated" ? "pattern-simulated" : ""}
                       >
-                        <th scope="row" className="px-2.5 py-2.5 font-medium text-[#12283c]">
+                        <th scope="row" className="px-2.5 py-2.5 font-medium text-ink">
                           {PROJECT_LABELS[row.project]}
                         </th>
-                        <td className="px-2.5 py-2.5 text-[#12283c] break-words">
+                        <td className="min-w-[11rem] max-w-[260px] px-2.5 py-2.5 text-ink wrap-anywhere">
                           {row.models.join(", ")}
                         </td>
                         <td className="px-2.5 py-2.5">
@@ -99,31 +99,31 @@ export function CostsSection({ data, loading, error, onRetry }: CostsSectionProp
                         <td className="px-2.5 py-2.5">
                           <ProvenanceBadge provenance={row.provenance} />
                         </td>
-                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-[#12283c]">
+                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-ink">
                           {formatCount(row.records)}
                         </td>
-                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-[#12283c]">
+                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-ink">
                           <div>{formatUsd(row.known_cost_usd)}</div>
                           {row.upper_bound && (
-                            <div className="text-xs font-normal text-[#805300]">
+                            <div className="text-note font-normal text-warn">
                               Cota máxima, no factura
                             </div>
                           )}
                           {row.unknown_cost_count > 0 && (
-                            <div className="text-xs text-[#4a6072]">
+                            <div className="text-note text-muted">
                               Sin coste: {formatCount(row.unknown_cost_count)}
                             </div>
                           )}
                         </td>
-                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-[#4a6072]">
+                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-muted">
                           {row.input_tokens === null && row.output_tokens === null
                             ? "Sin dato"
                             : `${formatCount(row.input_tokens)} / ${formatCount(row.output_tokens)}`}
                         </td>
-                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-[#4a6072]">
+                        <td className="tabular px-2.5 py-2.5 text-right whitespace-nowrap text-muted">
                           {formatLatencyMs(row.median_latency_ms)}
                         </td>
-                        <td className="tabular px-2.5 py-2.5 text-[#4a6072] whitespace-nowrap">
+                        <td className="tabular px-2.5 py-2.5 text-note text-muted">
                           {formatDateTime(row.last_at)}
                         </td>
                       </tr>

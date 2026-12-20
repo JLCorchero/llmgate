@@ -5,6 +5,7 @@ import {
   budgetStatusLabel,
   provenanceLabel,
 } from "../lib/labels";
+import { BudgetStatusIcon, VerdictIcon } from "./Icons";
 
 interface OriginBadgeProps {
   origin: BudgetRow["origin"];
@@ -13,13 +14,13 @@ interface OriginBadgeProps {
 export function OriginBadge({ origin }: OriginBadgeProps) {
   if (origin === "simulated") {
     return (
-      <span className="pattern-simulated inline-block border border-[#12283c] bg-white px-2 py-0.5 text-xs font-semibold text-[#12283c] whitespace-nowrap">
+      <span className="pattern-simulated inline-flex items-center rounded-sm border border-line-strong bg-elevated px-2 py-0.5 text-note font-semibold text-ink whitespace-nowrap">
         {ORIGIN_LABELS.simulated}
       </span>
     );
   }
   return (
-    <span className="inline-block border border-[#c9d5de] bg-[#eef2f5] px-2 py-0.5 text-xs font-medium text-[#12283c] whitespace-nowrap">
+    <span className="inline-flex items-center rounded-sm border border-line bg-elevated px-2 py-0.5 text-note font-medium text-ink whitespace-nowrap">
       {ORIGIN_LABELS.real}
     </span>
   );
@@ -35,8 +36,8 @@ export function ProvenanceBadge({ provenance }: ProvenanceBadgeProps) {
     <span
       className={
         isTestSession
-          ? "inline-block border border-[#805300] bg-white px-2 py-0.5 text-xs font-semibold text-[#805300] whitespace-nowrap"
-          : "inline-block border border-transparent text-xs text-[#4a6072] whitespace-nowrap"
+          ? "inline-flex items-center rounded-sm border border-warn bg-warn-bg px-2 py-0.5 text-note font-semibold text-warn whitespace-nowrap"
+          : "inline-flex items-center text-note text-muted whitespace-nowrap"
       }
     >
       {provenanceLabel(provenance)}
@@ -50,18 +51,19 @@ interface VerdictBadgeProps {
 }
 
 const VERDICT_COLORS: Record<ExperimentResult["verdict"], string> = {
-  PASS: "border-[#1f6b45] text-[#1f6b45] bg-white",
-  FAIL: "border-[#a62b1f] text-[#a62b1f] bg-white",
-  INCONCLUSIVE: "border-[#805300] text-[#805300] bg-white",
+  PASS: "border-pass text-pass bg-pass-bg",
+  FAIL: "border-fail text-fail bg-fail-bg",
+  INCONCLUSIVE: "border-warn text-warn bg-warn-bg",
 };
 
 export function VerdictBadge({ verdict, large = false }: VerdictBadgeProps) {
-  const size = large ? "px-2.5 py-1 text-sm" : "px-2 py-0.5 text-xs";
+  const size = large ? "px-2.5 py-1 text-sm" : "px-2 py-0.5 text-note";
   return (
     <span
-      className={`inline-block border font-semibold whitespace-nowrap ${size} ${VERDICT_COLORS[verdict]}`}
+      className={`inline-flex items-center gap-1.5 rounded-sm border font-semibold whitespace-nowrap ${size} ${VERDICT_COLORS[verdict]}`}
     >
-      {VERDICT_LABELS[verdict]}
+      <VerdictIcon verdict={verdict} />
+      <span>{VERDICT_LABELS[verdict]}</span>
     </span>
   );
 }
@@ -71,17 +73,20 @@ interface BudgetStatusBadgeProps {
 }
 
 const BUDGET_COLORS: Record<NonNullable<BudgetRow["status"]>, string> = {
-  ok: "border-[#1f6b45] text-[#1f6b45] bg-white",
-  warning: "border-[#805300] text-[#805300] bg-white",
-  exceeded: "border-[#a62b1f] text-[#a62b1f] bg-white",
+  ok: "border-pass text-pass bg-pass-bg",
+  warning: "border-warn text-warn bg-warn-bg",
+  exceeded: "border-fail text-fail bg-fail-bg",
 };
 
 export function BudgetStatusBadge({ status }: BudgetStatusBadgeProps) {
   const color =
-    status === null ? "border-[#c9d5de] text-[#4a6072] bg-white" : BUDGET_COLORS[status];
+    status === null ? "border-line-strong text-muted bg-elevated" : BUDGET_COLORS[status];
   return (
-    <span className={`inline-block border px-2 py-0.5 text-xs font-semibold whitespace-nowrap ${color}`}>
-      {budgetStatusLabel(status)}
+    <span
+      className={`inline-flex items-center gap-1.5 rounded-sm border px-2 py-0.5 text-note font-semibold whitespace-nowrap ${color}`}
+    >
+      <BudgetStatusIcon status={status} />
+      <span>{budgetStatusLabel(status)}</span>
     </span>
   );
 }

@@ -9,14 +9,14 @@ interface TableFrameProps {
 export function TableFrame({ label, children }: TableFrameProps) {
   return (
     <div>
-      <p className="mb-2 text-xs text-[#4a6072] md:hidden">
+      <p className="mb-2 text-note text-muted lg:hidden">
         Desliza la tabla para ver todas las columnas.
       </p>
       <div
         role="region"
         aria-label={label}
         tabIndex={0}
-        className="overflow-x-auto border border-[#c9d5de] bg-white"
+        className="glass-panel overflow-x-auto rounded-lg"
       >
         {children}
       </div>
