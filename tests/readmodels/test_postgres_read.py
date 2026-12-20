@@ -182,6 +182,16 @@ def test_build_reader_engine_uses_reader_role_and_limits() -> None:
         engine.dispose()
 
 
+def test_reader_engine_pool_fits_the_role_limit_and_fails_fast() -> None:
+    # El rol admite 5 conexiones: la API usa 4 y deja una para el export.
+    engine = build_reader_engine(host="postgres", password="dummy-reader-value", pool_size=4)  # noqa: S106
+    try:
+        assert (engine.pool.size(), engine.pool._max_overflow) == (4, 0)
+        assert 0 < engine.pool._timeout <= 5
+    finally:
+        engine.dispose()
+
+
 def test_reads_exactly_the_allowed_columns_in_one_read_only_snapshot() -> None:
     engine = _FakeEngine()
     with _store(engine).snapshot() as store:

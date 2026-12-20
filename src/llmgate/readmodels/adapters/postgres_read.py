@@ -61,7 +61,9 @@ _PII_COLUMNS = (
 )
 
 
-def build_reader_engine(*, host: str, password: str, port: int = 5432) -> Engine:
+def build_reader_engine(
+    *, host: str, password: str, port: int = 5432, pool_size: int = 1
+) -> Engine:
     """Crea un `Engine` mínimo para el rol `llmgate_reader` con parámetros ocultos."""
     url = URL.create(
         drivername="postgresql+psycopg",
