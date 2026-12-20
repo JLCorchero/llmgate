@@ -217,7 +217,7 @@ class _FakeClient:
 
 def _ok_response(content: str | None = None, cost: float = 0.001) -> Response:
     text = content if content is not None else json.dumps({"answer": SEEDED_RESPONSE_TEXT})
-    return Response(content=text, reported_cost_usd=cost)
+    return Response(content=text, finish_reason="stop", reported_cost_usd=cost)
 
 
 def _ev(

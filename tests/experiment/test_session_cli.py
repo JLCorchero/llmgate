@@ -101,3 +101,4 @@ def test_wrapper_without_report_keeps_the_previous_one(tmp_path: Path) -> None:
     assert docker_args != []
     assert rc == 2
     assert out_file.read_text(encoding="utf-8") == "anterior"
+    assert list(tmp_path.glob(".tmp.*")) == []

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 from collections import Counter, defaultdict
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -12,6 +11,12 @@ from itertools import product
 from typing import Any
 
 from llmgate.experiment.domain.breaker import ExperimentBreaker
+from llmgate.experiment.domain.common import (
+    COST_TOLERANCE_USD,
+    DEFAULT_WAIT_TIMEOUT_S,
+    render_messages,
+    sanitize_schema_name,
+)
 from llmgate.experiment.domain.policy import ExperimentPolicy, ModelRole
 from llmgate.experiment.domain.report import (
     AttemptRecord,
@@ -63,12 +68,7 @@ from llmgate.readmodels.domain.views import (
     Verdict,
 )
 
-COST_TOLERANCE_USD = Decimal("1e-9")
-# LiteLLM v1.114.0 escribe el gasto de la clave cada PROXY_BATCH_WRITE_AT (10 s) + jitter (0..5 s).
-# 45 s da un margen de 3x el ciclo máximo normal.
-DEFAULT_WAIT_TIMEOUT_S = 45.0
 EXIT_CODES: dict[Verdict, int] = {"PASS": 0, "FAIL": 1, "INCONCLUSIVE": 2}
-_SCHEMA_NAME_RE = re.compile(r"[^A-Za-z0-9_-]")
 _ROLES: tuple[ModelRole, ...] = ("small", "reference")
 
 
@@ -119,16 +119,6 @@ def _to_decimal(value: float) -> Decimal:
     return Decimal(str(value))
 
 
-def _sanitize_schema_name(prompt_id: str) -> str:
-    return _SCHEMA_NAME_RE.sub("_", prompt_id) or "response"
-
-
-def _render_messages(prompt: PromptSpec, variables: dict[str, str]) -> list[dict[str, str]]:
-    return [
-        {"role": msg.role, "content": msg.content.format(**variables)} for msg in prompt.template
-    ]
-
-
 def _estimate_case_worst_case(
     policy: ExperimentPolicy,
     role: ModelRole,
@@ -155,7 +145,7 @@ def estimate_experiment(
     totals: dict[ModelRole, Decimal] = {"small": Decimal("0"), "reference": Decimal("0")}
     for case in suite.cases:
         prompt = prompts[case.prompt_id]
-        messages = _render_messages(prompt, case.variables)
+        messages = render_messages(prompt, case.variables)
         for role in _ROLES:
             totals[role] += _estimate_case_worst_case(policy, role, prompt, case, messages)
 
@@ -425,7 +415,7 @@ def _run_repetition(
     """Ejecuta una repetición con sus relanzamientos; devuelve también si hay que parar todo."""
     policy = deps.policy
     prompt = deps.prompts[case.prompt_id]
-    messages = _render_messages(prompt, case.variables)
+    messages = render_messages(prompt, case.variables)
     worst_case = _estimate_case_worst_case(policy, role, prompt, case, messages)
     request = LlmRequest(
         model=policy.models.get(role).name,
@@ -433,7 +423,7 @@ def _run_repetition(
         max_tokens=case.max_tokens,
         temperature=policy.temperature,
         output_schema=prompt.output_schema,
-        schema_name=_sanitize_schema_name(prompt.id),
+        schema_name=sanitize_schema_name(prompt.id),
     )
 
     made = 0
