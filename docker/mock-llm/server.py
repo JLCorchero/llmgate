@@ -10,7 +10,7 @@ from typing import Any
 
 RECEIVED: list[dict[str, Any]] = []
 MODEL_MODES: dict[str, str] = {}
-ALLOWED_MODES = frozenset({"503", "503pii", "cut", "hang", "json", "tool"})
+ALLOWED_MODES = frozenset({"503", "503_once", "503pii", "cut", "hang", "json", "tool"})
 HANG_TIMEOUT_S = 10.0
 _LOCK = threading.Lock()
 _HANG_EVENT = threading.Event()
@@ -173,9 +173,12 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             with _LOCK:
                 RECEIVED.append(body)
                 req_num = len(RECEIVED)
-                mode = MODEL_MODES.get(str(body.get("model", "")))
+                model_key = str(body.get("model", ""))
+                mode = MODEL_MODES.get(model_key)
+                if mode == "503_once":
+                    MODEL_MODES.pop(model_key, None)
                 hang_event = _HANG_EVENT
-            if mode == "503":
+            if mode in ("503", "503_once"):
                 self._send_json(
                     503, {"error": {"message": "mock_unavailable", "type": "server_error"}}
                 )

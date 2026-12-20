@@ -104,6 +104,14 @@ uv run python scripts/smoke_fallback.py \
   --litellm-block-url "http://127.0.0.1:${LITELLM_BLOCK_PORT}" \
   --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
 
+# Experimento de ahorro (T8b) con clave efímera llmgate--experiment y 503_once.
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+uv run python scripts/smoke_experiment.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --litellm-url "http://127.0.0.1:${LITELLM_PORT}" \
+  --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
+
 # Trazas en Phoenix local (T6): CA3 con Phoenix activo y CA4 tras pararlo.
 LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
 LITELLM_SALT_KEY="$LITELLM_SALT_KEY" \

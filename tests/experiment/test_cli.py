@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 SCRIPT_PATH = REPO_ROOT / "scripts" / "experiment.py"
 WRAPPER_PATH = REPO_ROOT / "scripts" / "experiment.sh"
 COMMIT_SHA = "b" * 40
-VIRTUAL_KEY = "sk-virt-experiment-secret-999"
+VIRTUAL_KEY = "sk-virt-fake-999"
 
 
 def _load_cli():
@@ -51,6 +51,15 @@ def test_cli_accepts_container_flags() -> None:
     assert args.proxy_url == "http://litellm:4000"
     assert args.proxy_config == Path("/app/config.yaml")
     assert args.db_host == "postgres"
+
+
+def test_abbreviated_confirmation_is_rejected() -> None:
+    cli = _load_cli()
+
+    with pytest.raises(SystemExit) as exc_info:
+        cli._parse_args(["--confirm-real"])
+
+    assert exc_info.value.code == 2
 
 
 def test_estimate_runs_without_network(capsys: pytest.CaptureFixture[str]) -> None:

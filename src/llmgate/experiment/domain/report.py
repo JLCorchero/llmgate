@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict
 
 from llmgate.experiment.domain.policy import ModelRole
 from llmgate.experiment.domain.verdict import VerdictReason
-from llmgate.readmodels.domain.views import ErrorCategory, ExperimentResult
+from llmgate.readmodels.domain.views import ExperimentResult
 
 OutcomeKind = Literal[
     "response",
@@ -32,6 +32,14 @@ RepetitionStatus = Literal[
     "aborted",
 ]
 
+StoppedReason = Literal[
+    "cost_cap",
+    "price_drift",
+    "infra_budget",
+    "infra_auth",
+    "prompt_contract_error",
+]
+
 
 class _Strict(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -46,7 +54,6 @@ class AttemptRecord(_Strict):
     repetition: int
     attempt: int
     outcome_kind: OutcomeKind
-    error_category: ErrorCategory | None = None
 
 
 class CaseRepetitionReport(_Strict):
@@ -80,12 +87,11 @@ class ExperimentReport(_Strict):
     result: ExperimentResult
     verdict_reasons: list[VerdictReason]
     reconciliation: ReconciliationSummary
-    stopped_reason: str | None
+    stopped_reason: StoppedReason | None
     cases: list[CaseRepetitionReport]
     attempts: list[AttemptRecord]
 
 
 def to_deterministic_json(report: ExperimentReport) -> str:
-    """Stub: devuelve objeto vacío."""
-    del report
-    return "{}\n"
+    """Serializa el informe de forma determinista sin exponer textos libres."""
+    return report.model_dump_json(indent=2) + "\n"

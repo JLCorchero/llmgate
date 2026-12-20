@@ -95,7 +95,7 @@ class _RecordingKeyIssuer:
     def issue(self, budget: ProjectBudget) -> str:
         self._events.append(f"key_issue:{budget.key_alias}")
         self.issued_budgets.append(budget)
-        return "sk-virt-fake-experiment"
+        return "sk-virt-fake-888"
 
     def revoke(self, alias: str) -> None:
         self._events.append(f"key_delete:{alias}")
