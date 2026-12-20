@@ -33,7 +33,7 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 - dependencias: `pyproject.toml`, `uv.lock`, `web/package.json`, `web/package-lock.json`
 
 ### Rutas de infraestructura (worker solo si el ticket lo declara; revisión estricta del Orquestador)
-- `litellm/config.yaml`, `docker/` (Dockerfile de LiteLLM + Presidio), `docker-compose.yml`, `migrations/`, `.github/workflows/`
+- `litellm/` (todas las configuraciones), `docker/` (Dockerfile de LiteLLM + Presidio), `docker-compose*.yml`, `migrations/`, `.github/workflows/`
 - Todo cambio aquí exige en la revisión: `default_on: true` y `turn_off_message_logging: true` intactos, `num_retries: 0`, versiones fijadas y ningún secreto.
 
 ### Agentes
@@ -80,9 +80,7 @@ Se crean en Fase 0 y se actualizan al cerrar cada fase (Etapa 5).
 - **Al finalizar y hacer público el repo:** archivar `AGENTS.md` y `MEMORY.md` completos (con Prompt 1 de ajuste puntual y Prompt 2 de fase nueva, formato FinRAG/DemandCast) en `~/Documents/Obsidian/AGENTS proyectos terminados/LLMGate — Archivo operativo (AGENTS y MEMORY).md`; dejar en GitHub un `AGENTS.md` público minimalista (~20 líneas, agnóstico) y retirar `MEMORY.md`, `.agents/`, `.claude/`, `opencode.json` y `skills-lock.json` (`git rm` + `.gitignore`).
 
 ### Skills
-- Cada spec nombra las skills que el worker lee antes de la Entrega 1 (`.agents/skills/<x>/SKILL.md`).
-- `AGENTS.md` y `SPEC.md` prevalecen sobre la skill. Una skill nunca justifica dependencias sin ADR.
-- Excluir las skills que envían código o datos a servicios externos.
+- Una skill nunca justifica dependencias sin ADR, y se excluyen las que envían código o datos a servicios externos.
 
 ## Módulos activos (§2b, calibrados con Prompt A el 2026-12-17)
 - **ML / LLM / Evaluación (desde Fase 1):** umbrales pre-registrados en `policies/` antes de medir; split fijo `calibration`/`test` estratificado, prohibido ajustar contra `test`; desempate determinista de *spans* `(-score, -(end-start), start, end, entity)`; en CI, veredicto `PASS`/`FAIL`/`INCONCLUSIVE` con códigos de salida `0`/`1`/`2` y tope duro por ejecución. Ejecuciones largas o con cuota, fuera del ciclo del ticket.

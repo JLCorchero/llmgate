@@ -1,6 +1,6 @@
 # Fase 3 · Coste, presupuesto, fallback y panel: plan (v4)
 
-- **Estado:** v4 del 2026-12-20, con los 13 hallazgos de la pre-revisión de Neon `high` (`APROBADO CON CONDICIONES`) incorporados. Pendiente del contraste del Prompt A y del visto bueno final del usuario. Hasta entonces no se abren tickets, no se implementa y no se gasta.
+- **Estado:** **v4 aprobada por el usuario el 2026-12-20**, con la pre-revisión de Neon `high` y la calibración del Prompt A incorporadas. El gasto real (T8c y T8d) y cada fusión necesitan confirmación aparte.
 - **Fuentes:** SPEC §P3, ADR-001, ADR-003, encargo y revisiones del usuario, y `prerevision-neon-high.md`.
 - **Reparto:** dos bloques, cada uno con rama, auditoría, fusión y parada con visto bueno. El experimento de ahorro va en el Bloque B.
 
@@ -19,18 +19,19 @@
 
 ## Orden de arranque
 1. Pre-revisión con Neon `high`: **hecha**.
-2. Contraste del Prompt A con Neon `medium`, en otro worker.
-3. Visto bueno final del usuario a este plan.
+2. Contraste del Prompt A con Neon `medium`: **hecho**.
+3. Visto bueno final del usuario a este plan: **dado**.
 4. **T0b** en un PR propio desde `main`, sin gasto en modelos. Se fusiona con visto bueno y protege el resto de la fase.
 5. **T0**, ya en la rama del Bloque A.
 6. **ADR-004 (persistencia y telemetría)**, redactado con lo observado en T0 y aprobado por el usuario.
 7. T1 y siguientes.
 
-## Prompt A · Módulo UI/Frontend (evaluación provisional)
-- **Añadir, solo en el Bloque B: módulo UI/Frontend.** El TDD de Python no detecta un panel roto o ilegible. Cambio mínimo: lint, tipos y build en `make check`, más una revisión visual en navegador al cerrar.
-- **Añadir, solo en el Bloque B: contrato API ↔ Frontend.** Se podó cuando no había panel. Ahora la API, el export y los tipos TypeScript pueden divergir; basta un test de deriva.
-- **Podar:** regresión visual automática, Storybook y tests de extremo a extremo. Es una sola página de lectura.
-- `AGENTS.md` se actualiza con esto al abrir el Bloque B, si Neon no lo rebate.
+## Prompt A · Calibración (Neon `medium`, aprobada por el usuario)
+Informe en `calibracion-prompt-a.md`.
+- **Activar desde T7 el contrato API ↔ Frontend.** El OpenAPI y el JSON Schema del export quedan congelados y pasan a ser rutas protegidas. `make check` falla si los tipos o el export divergen.
+- **No activar el módulo UI/Frontend.** Es una sola página de lectura: bastan `web-check` (lint, tipos y build) y la revisión en navegador de T11. Sin tests de componentes, extremo a extremo, Storybook ni regresión visual.
+- **Skills:** la sección de `AGENTS.md` se reduce a dos reglas de seguridad.
+- Los módulos se actualizan en `AGENTS.md` al abrir el Bloque B.
 
 ## Reglas comunes
 - No se refactoriza la Fase 1 ni se rompen los contratos y tests de la Fase 2.
@@ -171,6 +172,7 @@
 - CA2: cada sección muestra origen, procedencia y fecha; lo simulado y la sesión de prueba llevan una etiqueta visible.
 - CA3: hay estados de carga, vacío y error; se usa con teclado y se lee en móvil.
 - CA4: el mismo panel funciona con la API local y con el JSON estático, sin llamadas externas.
+- CA5: se verifica con el contrato congelado, `web-check` y una lista de comprobación en navegador. No hay paso rojo con tests de componentes ni se instalan herramientas para ello.
 
 ### T12 · Seguridad, publicación y guía
 - CA1: **puerta previa:** el Prompt D se ejecuta en un worker nuevo y de solo lectura sobre la versión exacta que se va a publicar, incluidos el export real y el build del panel.
@@ -216,4 +218,3 @@ Tomadas el 2026-12-20, tras la pre-revisión:
 
 Pendientes:
 - **D5.** Saldo de OpenRouter, antes de T8c.
-- **Visto bueno final a esta v4.**

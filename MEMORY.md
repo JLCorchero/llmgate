@@ -6,8 +6,8 @@
 - Canary: `openrouter/mistralai/ministral-14b-2512`. Primera línea base publicada desde `main` (12/12); el artefacto caduca a los 90 días (2027-03-18). Falta ver un PR comparado contra ella.
 - Cada push a un PR que toque el gate, y cada fusión que lo toque, lanza un canary de pago (~0,0025 $).
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
-- **Fase 3: solo plan**, v4 (incorpora la pre-revisión de Neon `high`), en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
-- **Siguiente:** contraste del Prompt A (Neon `medium`, `docs/phases/fase-3/encargo-prompt-a.md`) y visto bueno final del usuario a la v4. Después, T0b en un PR propio. Hasta entonces, sin tickets, código ni gasto.
+- **Fase 3: plan v4 aprobado**, en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
+- **Siguiente:** v4 aprobada por el usuario (2026-12-20). T0b en la rama `fase-3-ci`, con PR propio; después, T0 en `fase-3a-finops` y ADR-004. Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
 - Informes `eval-report` de la Fase 2 (8) y primera línea base guardados en `docs/phases/fase-2/informes/`, con manifiesto.
 - OpenRouter: recarga hecha (2026-12-18, dato del usuario); falta que confirme el saldo antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
@@ -15,7 +15,7 @@
 ## Reglas clave (resumen; la fuente es AGENTS.md)
 - SDD + TDD v2.3.7: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
 - Rutas protegidas (solo Orquestador): SPEC/AGENTS/MEMORY, `prompts/`, `policies/`, `evals/`, `src/llmgate/api/schemas.py`, `docs/adr/`, dependencias.
-- Rutas de infraestructura (worker solo si el ticket lo declara): `litellm/config.yaml`, `docker/`, `docker-compose.yml`, `migrations/`, `.github/workflows/`.
+- Rutas de infraestructura (worker solo si el ticket lo declara): `litellm/`, `docker/`, `docker-compose*.yml`, `migrations/`, `.github/workflows/`.
 - Solo el Orquestador escribe en Obsidian (2 notas de LLMGate). `Pagos infraestructuras.md` es de solo lectura.
 
 ## Invariantes
