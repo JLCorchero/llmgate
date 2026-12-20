@@ -80,8 +80,9 @@ def _run_wrapper(
     docker_exit_code: int = 0,
     docker_stdout: str = '{"result": {"verdict": "PASS"}}\n',
     compose_file: str | None = None,
+    wrapper: Path = WRAPPER_PATH,
 ) -> tuple[int, str, list[str], str]:
-    """Ejecuta `scripts/experiment.sh` con `docker` y `git` falsos."""
+    """Ejecuta `wrapper` con `docker` y `git` falsos."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir(exist_ok=True)
     docker_log = tmp_path / "docker.log"
@@ -127,7 +128,7 @@ def _run_wrapper(
         env.pop("COMPOSE_FILE", None)
 
     proc = subprocess.run(  # noqa: S603
-        [str(WRAPPER_PATH), *args],
+        [str(wrapper), *args],
         cwd=REPO_ROOT,
         env=env,
         capture_output=True,
