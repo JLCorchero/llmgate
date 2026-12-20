@@ -331,3 +331,71 @@ def test_litellm_config_negative_cases_fail_invariants() -> None:
     bad["guardrails"][0]["litellm_params"]["default_on"] = False
     with pytest.raises(AssertionError):
         _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)
+
+
+# --- Fallback mínimo (Fase 3 · T0-CA5) ---
+
+
+def _assert_local_fallback(config: dict) -> None:
+    """Un único fallback, con la pausa explícita y todo en `router_settings`."""
+    router = config["router_settings"]
+    assert router.get("fallbacks") == [{"mock-primary": ["mock-secondary"]}], "fallback único"
+    assert router.get("allowed_fails") == 2, "allowed_fails explícito"
+    assert router.get("cooldown_time") == 5, "cooldown_time explícito"
+
+    other_settings = {**config["litellm_settings"], **config["general_settings"]}
+    repeated = [
+        key
+        for key in other_settings
+        if "fallback" in key or key in ("allowed_fails", "cooldown_time")
+    ]
+    assert not repeated, f"fallback fuera de router_settings: {repeated}"
+
+    names = [model["model_name"] for model in config["model_list"]]
+    for name in ("mock-primary", "mock-secondary"):
+        assert names.count(name) == 1, f"{name} debe tener un solo despliegue"
+
+
+def _load_local_config() -> dict:
+    return yaml.safe_load((ROOT / "litellm" / "config.yaml").read_text(encoding="utf-8"))
+
+
+def test_local_config_declares_single_fallback() -> None:
+    _assert_local_fallback(_load_local_config())
+
+
+def test_local_fallback_negative_cases_fail() -> None:
+    import copy
+
+    import pytest
+
+    base = _load_local_config()
+    _assert_local_fallback(base)
+
+    def mutated(section: str, key: str, value: object) -> dict:
+        bad = copy.deepcopy(base)
+        bad[section][key] = value
+        return bad
+
+    second = [{"mock-primary": ["mock-secondary"]}, {"canary-chat": ["mock-secondary"]}]
+    duplicated = copy.deepcopy(base)
+    duplicated["model_list"].append(
+        next(m for m in base["model_list"] if m["model_name"] == "mock-primary")
+    )
+    cases = [
+        (mutated("router_settings", "fallbacks", second), "fallback único"),
+        (mutated("router_settings", "allowed_fails", None), "allowed_fails explícito"),
+        (mutated("router_settings", "cooldown_time", None), "cooldown_time explícito"),
+        (mutated("litellm_settings", "default_fallbacks", ["x"]), "fuera de router_settings"),
+        (duplicated, "un solo despliegue"),
+    ]
+    for bad, reason in cases:
+        with pytest.raises(AssertionError, match=reason):
+            _assert_local_fallback(bad)
+
+
+def test_ci_config_has_no_fallback() -> None:
+    """El canary mide un modelo concreto: un fallback cambiaría el modelo sin avisar."""
+    config = yaml.safe_load((ROOT / "litellm" / "config.ci.yaml").read_text(encoding="utf-8"))
+    for section in ("litellm_settings", "router_settings", "general_settings"):
+        assert not [key for key in config[section] if "fallback" in key]
