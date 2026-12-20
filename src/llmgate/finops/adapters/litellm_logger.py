@@ -9,18 +9,16 @@ import time
 from collections import OrderedDict
 from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
-from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 from uuid import UUID, uuid4
 
-import yaml
 from litellm.integrations.custom_logger import CustomLogger
 
 from llmgate.finops.adapters import log_filter, postgres_store
+from llmgate.finops.adapters.proxy_catalog import load_catalog
 from llmgate.finops.application.recorder import EventRecorder
 from llmgate.finops.application.tracker import DEFAULT_MAX_ACTIVE, FinalNotice, RequestTracker
-from llmgate.finops.domain.attribution import ModelCatalog, origin_for_host
+from llmgate.finops.domain.attribution import ModelCatalog
 from llmgate.finops.domain.event import EventRejected, build_event
 from llmgate.finops.domain.pii_event import build_pii_event
 from llmgate.pii.audit import AuditEvent, register_request_sink
@@ -34,39 +32,6 @@ CLOSE_DEADLINE_S = 3.0
 MAX_CAUSE_DEPTH = 5
 
 _logger = logging.getLogger(LOGGER_NAME)
-
-
-def catalog_from_config(config: Mapping[str, object]) -> ModelCatalog:
-    """Construye un `ModelCatalog` desde el YAML del proxy."""
-    model_list = config.get("model_list")
-    if not isinstance(model_list, list):
-        return ModelCatalog({})
-    origins: dict[str, Any] = {}
-    for entry in model_list:
-        if not isinstance(entry, Mapping):
-            continue
-        model_name = entry.get("model_name")
-        if not isinstance(model_name, str) or not model_name:
-            continue
-        params = entry.get("litellm_params")
-        api_base = params.get("api_base") if isinstance(params, Mapping) else None
-        host: str | None = None
-        if isinstance(api_base, str) and api_base:
-            with contextlib.suppress(ValueError):
-                host = urlparse(api_base).hostname
-        origins[model_name] = origin_for_host(host)
-    return ModelCatalog(origins)
-
-
-def _load_catalog_from_path(config_path: str) -> ModelCatalog:
-    try:
-        raw_text = Path(config_path).read_text(encoding="utf-8")
-        parsed = yaml.safe_load(raw_text)
-    except (OSError, yaml.YAMLError):
-        return ModelCatalog({})
-    if not isinstance(parsed, Mapping):
-        return ModelCatalog({})
-    return catalog_from_config(parsed)
 
 
 def _normalize_call_type(raw: object) -> str:
@@ -242,7 +207,7 @@ class FinopsLogger(CustomLogger):
         config_path = (
             source.get("LLMGATE_PROXY_CONFIG", DEFAULT_PROXY_CONFIG).strip() or DEFAULT_PROXY_CONFIG
         )
-        catalog = _load_catalog_from_path(config_path)
+        catalog = load_catalog(config_path)
         engine = postgres_store.build_engine(host=host, password=password)
         store = postgres_store.PostgresEventStore(engine)
         recorder = EventRecorder(store)

@@ -71,6 +71,14 @@ docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
   --entrypoint /app/.venv/bin/python3 \
   migrate /app/scripts/smoke_events.py
 
+# Presupuesto por proyecto (T4) con claves campaignpilot--test_session y finrag--test_session.
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+uv run python scripts/smoke_budget.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --litellm-url "http://127.0.0.1:${LITELLM_PORT}" \
+  --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
+
 # Caídas y recuperación de la base (T3b) con clave dedicada llmgate--smoke.
 LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
 uv run python scripts/smoke_outage.py \

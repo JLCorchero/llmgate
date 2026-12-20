@@ -396,7 +396,7 @@ def test_make_project_key_writes_private_file_and_never_overwrites(tmp_path: Pat
     assert stat.S_IMODE(key_file.stat().st_mode) == 0o600
 
     # Con el fichero ya presente no se llama a docker: la clave nueva no podría guardarse.
-    rc, _, args = _run_make(tmp_path, stdout="sk-should-not-overwrite")
+    rc, _, args = _run_make(tmp_path, stdout="sk-otra-clave")
     assert rc != 0
     assert args == []
     assert key_file.read_text(encoding="utf-8").strip() == ISSUED_KEY

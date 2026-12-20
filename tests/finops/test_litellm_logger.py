@@ -19,9 +19,9 @@ from llmgate.finops.adapters.litellm_logger import (
     LOGGER_NAME,
     REQUEST_ID_KEY,
     FinopsLogger,
-    catalog_from_config,
 )
 from llmgate.finops.adapters.log_filter import LOGGER_NAMES, RedactErrorsFilter
+from llmgate.finops.adapters.proxy_catalog import catalog_from_config
 from llmgate.finops.application.recorder import EventRecorder
 from llmgate.finops.application.tracker import RequestTracker
 from llmgate.finops.domain.attribution import ModelCatalog
