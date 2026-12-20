@@ -7,7 +7,7 @@ HAS_PY  := $(wildcard pyproject.toml)
 HAS_WEB := $(wildcard web/package.json)
 HAS_COMPOSE := $(wildcard docker-compose.yml)
 
-.PHONY: help check smoke structure lint format-check test web-check migrate project-key
+.PHONY: help check smoke structure lint format-check test web-check web-install contract migrate project-key
 
 help: ## Muestra los comandos disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -39,12 +39,21 @@ else
 	@echo "test: sin pyproject.toml (Fase 0), se omite"
 endif
 
-web-check: ## lint + build del panel (desde Fase 3)
+web-check: ## Contrato, lint, tipos y build del panel (sin red)
 ifneq ($(HAS_WEB),)
-	cd web && npm run lint && npm run build
+	@test -d web/node_modules || { echo "web-check: ejecuta antes 'make web-install'" >&2; exit 1; }
+	scripts/check_types.sh
+	cd web && npm run lint && npm run typecheck && npm run build
 else
 	@echo "web-check: sin web/ (antes de Fase 3), se omite"
 endif
+
+web-install: ## Instala las dependencias fijadas del panel (usa la red)
+	npm ci --prefix web --ignore-scripts
+
+contract: ## Regenera el contrato y los tipos del panel (cambio deliberado; ruta protegida)
+	uv run python scripts/contract.py contracts
+	scripts/check_types.sh --write
 
 smoke: structure ## Smoke real determinista (lo ejecuta el Orquestador)
 ifneq ($(HAS_COMPOSE),)
