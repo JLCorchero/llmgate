@@ -1,0 +1,8 @@
+# Stub del ticket T0b (paso rojo): cabecera mínima, sin implementar. El workflow real llega en el paso verde.
+name: check
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check: {}
