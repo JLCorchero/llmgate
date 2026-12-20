@@ -153,3 +153,21 @@ def test_smoke_script_runs_migrate_and_smoke_db() -> None:
     assert "migrate" in smoke_sh, "smoke.sh debe ejecutar el servicio migrate"
     assert "smoke_db.py" in smoke_sh, "smoke.sh debe ejecutar scripts/smoke_db.py"
     assert (ROOT / "scripts" / "smoke_db.py").is_file(), "Falta scripts/smoke_db.py"
+
+
+def test_smoke_ports_do_not_clash_with_local_stack() -> None:
+    """El smoke debe poder correr con el entorno local levantado."""
+    compose = yaml.safe_load((ROOT / "docker-compose.yml").read_text(encoding="utf-8"))
+    local_ports = {
+        match.group(1)
+        for service in compose["services"].values()
+        if not service.get("profiles")
+        for port in service.get("ports", [])
+        if (match := re.search(r":-(\d+)\}", str(port)))
+    }
+    smoke_sh = (ROOT / "scripts" / "smoke.sh").read_text(encoding="utf-8")
+    smoke_ports = re.findall(r'^\w+_PORT="\$\{\w+_PORT:-(\d+)\}"', smoke_sh, re.MULTILINE)
+
+    assert local_ports and len(smoke_ports) == 3
+    assert len(set(smoke_ports)) == 3
+    assert not local_ports & set(smoke_ports), "el smoke comparte puerto con el entorno local"
