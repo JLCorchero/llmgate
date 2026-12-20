@@ -22,7 +22,7 @@ GATE_PATH = ROOT / ".github" / "workflows" / "eval-gate.yml"
 
 PINNED_USES_RE = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
 FORBIDDEN_TOKENS = ("eval_gate", "eval-gate", "docker", "make smoke")
-EXPECTED_RUNS = ["uv sync --frozen", "make check"]
+EXPECTED_RUNS = ["uv sync --frozen", "npm ci --prefix web --ignore-scripts", "make check"]
 _SHA = "0123456789abcdef0123456789abcdef01234567"
 
 # Workflow válido de referencia: todas las reglas pasan sobre esta copia.
@@ -44,6 +44,7 @@ VALID_WORKFLOW: dict[str, Any] = {
                 },
                 {"uses": f"astral-sh/setup-uv@{_SHA}"},
                 {"name": "Dependencias", "run": "uv sync --frozen"},
+                {"name": "Dependencias web", "run": "npm ci --prefix web --ignore-scripts"},
                 {"name": "Make check", "run": "make check"},
             ],
         }
