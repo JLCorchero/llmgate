@@ -104,7 +104,10 @@ llm_events = Table(
         "provenance IN ('eval_gate', 'experiment', 'test_session', 'smoke')",
         name="ck_llm_events_provenance",
     ),
-    CheckConstraint("call_type IN ('chat', 'embedding')", name="ck_llm_events_call_type"),
+    CheckConstraint(
+        "call_type IN ('chat', 'embedding', 'other')",
+        name="ck_llm_events_call_type",
+    ),
     CheckConstraint(
         "status IN ('success', 'provider_error', 'budget_exceeded', 'pii_blocked', "
         "'invalid_request', 'client_closed', 'provider_interrupted')",
@@ -143,7 +146,10 @@ pii_events = Table(
         "provenance IN ('eval_gate', 'experiment', 'test_session', 'smoke')",
         name="ck_pii_events_provenance",
     ),
-    CheckConstraint("call_type IN ('chat', 'embedding')", name="ck_pii_events_call_type"),
+    CheckConstraint(
+        "call_type IN ('chat', 'embedding', 'other')",
+        name="ck_pii_events_call_type",
+    ),
     CheckConstraint("action IN ('mask', 'block', 'reject')", name="ck_pii_events_action"),
     CheckConstraint(
         "jsonb_typeof(entity_counts) = 'object'",

@@ -12,7 +12,7 @@ from uuid import UUID
 
 from llmgate.finops.domain.attribution import ModelCatalog, Origin, attribute
 
-CALL_TYPES: frozenset[str] = frozenset({"chat", "embedding"})
+CALL_TYPES: frozenset[str] = frozenset({"chat", "embedding", "other"})
 STATUSES: frozenset[str] = frozenset(
     {
         "success",
