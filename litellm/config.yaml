@@ -26,13 +26,35 @@ model_list:
       # Mismos precios que policies/gate.yaml para probar el gate en local a 0 €.
       input_cost_per_token: 2.0e-7
       output_cost_per_token: 2.0e-7
+  # Pareja primario/secundario para probar el fallback (mock-llm puede devolver 503 en el primario).
+  - model_name: mock-primary
+    litellm_params:
+      model: openai/mock-primary
+      api_base: http://mock-llm:8080/v1
+      api_key: mock-not-a-secret
+    model_info:
+      input_cost_per_token: 1.0e-6
+      output_cost_per_token: 2.0e-6
+  - model_name: mock-secondary
+    litellm_params:
+      model: openai/mock-secondary
+      api_base: http://mock-llm:8080/v1
+      api_key: mock-not-a-secret
+    model_info:
+      input_cost_per_token: 1.0e-6
+      output_cost_per_token: 2.0e-6
 
 litellm_settings:
   num_retries: 0
   turn_off_message_logging: true
 
+# Fallback y pausa: todo en este bloque. Al tercer fallo, el primario descansa 5 s.
 router_settings:
   num_retries: 0
+  fallbacks:
+    - mock-primary: ["mock-secondary"]
+  allowed_fails: 2
+  cooldown_time: 5
 
 general_settings:
   master_key: os.environ/LITELLM_MASTER_KEY

@@ -7,6 +7,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 RECEIVED: list[dict[str, Any]] = []
+FAILING_MODELS: set[str] = set()
 _LOCK = threading.Lock()
 
 
@@ -84,7 +85,18 @@ class MockLLMHandler(BaseHTTPRequestHandler):
         if self.path == "/_reset":
             with _LOCK:
                 RECEIVED.clear()
+                FAILING_MODELS.clear()
             self._send_json(200, {"status": "reset"})
+            return
+
+        if self.path == "/_mode":
+            modes = self._read_json_body()
+            if any(mode != "503" for mode in modes.values()):
+                self._send_json(400, {"error": "invalid_mode"})
+                return
+            with _LOCK:
+                FAILING_MODELS.update(modes)
+            self._send_json(200, {"status": "ok"})
             return
 
         if self.path == "/v1/chat/completions":
@@ -92,6 +104,12 @@ class MockLLMHandler(BaseHTTPRequestHandler):
             with _LOCK:
                 RECEIVED.append(body)
                 req_num = len(RECEIVED)
+                failing = body.get("model") in FAILING_MODELS
+            if failing:
+                self._send_json(
+                    503, {"error": {"message": "mock_unavailable", "type": "server_error"}}
+                )
+                return
             if body.get("stream") is True:
                 self._send_sse(body, req_num)
                 return

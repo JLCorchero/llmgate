@@ -94,13 +94,45 @@ def _get_mock_requests(mock_url: str) -> list[dict[str, Any]]:
     return body
 
 
+def _check_fallback(litellm_url: str, mock_url: str, auth_headers: dict[str, str]) -> None:
+    """Paso 10b: con el primario en 503 responde el secundario; al recuperarse, el primario."""
+
+    def served_models() -> tuple[str, list[str]]:
+        status, body, raw = _http_json(
+            f"{litellm_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-primary",
+                "messages": [{"role": "user", "content": "Consulta de estado"}],
+            },
+            headers=auth_headers,
+        )
+        if status != 200 or not isinstance(body, dict):
+            raise AssertionError(f"Paso 10b: esperado 200, recibido {status}: {raw}")
+        called = [str(item.get("model")) for item in _get_mock_requests(mock_url)]
+        return str(body.get("model")), called
+
+    _reset_mock(mock_url)
+    status, _, raw = _http_json(f"{mock_url}/_mode", method="POST", payload={"mock-primary": "503"})
+    if status != 200:
+        raise AssertionError(f"Paso 10b: POST /_mode devolvió {status}: {raw}")
+    result = served_models()
+    if result != ("mock-secondary", ["mock-primary", "mock-secondary"]):
+        raise AssertionError(f"Paso 10b: fallback inesperado: {result}")
+
+    _reset_mock(mock_url)
+    result = served_models()
+    if result != ("mock-primary", ["mock-primary"]):
+        raise AssertionError(f"Paso 10b: el primario no vuelve a responder: {result}")
+
+
 def run_smoke(
     litellm_url: str,
     litellm_block_url: str,
     mock_url: str,
     master_key: str,
 ) -> None:
-    """Ejecuta las 8 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
+    """Ejecuta las comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
     auth_headers = {"Authorization": f"Bearer {master_key}"}
 
     # 1. Chat sin parámetro `guardrails` con DNI -> 200 y enmascarado en mock-llm.
@@ -484,6 +516,8 @@ def run_smoke(
                 text=True,
                 check=False,
             )
+
+    _check_fallback(litellm_url, mock_url, auth_headers)
 
 
 def main() -> int:
