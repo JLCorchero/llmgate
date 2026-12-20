@@ -1,4 +1,5 @@
 import js from "@eslint/js";
+import jsxA11yX from "eslint-plugin-jsx-a11y-x";
 import reactHooks from "eslint-plugin-react-hooks";
 import tseslint from "typescript-eslint";
 
@@ -7,4 +8,13 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.strict,
   reactHooks.configs.flat.recommended,
+  {
+    files: ["src/**/*.tsx"],
+    plugins: { "jsx-a11y-x": jsxA11yX },
+    rules: {
+      ...jsxA11yX.configs.strict.rules,
+      // Una región con desplazamiento y nombre propio debe poder recibir el foco para moverla con teclado.
+      "jsx-a11y-x/no-noninteractive-tabindex": ["error", { roles: ["region"] }],
+    },
+  },
 );
