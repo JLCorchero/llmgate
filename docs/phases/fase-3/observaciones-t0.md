@@ -63,3 +63,10 @@ Fecha: 2026-12-20. LiteLLM 1.114.0 (misma imagen que el proyecto), PostgreSQL 16
 - **Error del proveedor:** LiteLLM escribe su texto y el traceback en los logs. Un filtro sobre sus tres *loggers* lo elimina.
 - Con los dos ajustes y el filtro, el DNI sembrado en mensaje, metadatos, `user` y error no apareció en ninguna de las 124 tablas ni en los logs.
 - El cliente sí recibe el texto de error del proveedor en su respuesta. No sale hacia terceros ni se guarda.
+
+## Añadido en T3a (2026-12-20)
+Medido con el mismo proxy y dos modos de corte de `mock-llm`. Coste: 0 €.
+- **Stream cortado por el proveedor:** `post_call_failure` recibe un `APIConnectionError` con código 500. El `MidStreamFallbackError` de LiteLLM solo queda como causa (`__cause__`). Esa causa distingue el corte de un 503 anterior al primer fragmento, que no la tiene.
+- **Fallback y corte del secundario:** llegan el `failure` del primario, `fallback_ok` y `post_call_failure`. El coste del secundario solo viene en `request_data["response_cost"]`; el detalle (`standard_logging_object`) sigue siendo el del primario.
+- **Orden en `pre_call`:** el callback se ejecuta antes que el guardrail, también cuando la petición se rechaza.
+- **Cierre:** LiteLLM llama a `async_close_proxy` al apagarse, con un máximo de 5 s.
