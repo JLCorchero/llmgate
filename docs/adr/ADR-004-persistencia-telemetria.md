@@ -1,6 +1,6 @@
 # ADR-004 · Persistencia y telemetría
 
-- **Estado:** **Propuesto** (2026-12-20). Necesita la aprobación del usuario antes de T1.
+- **Estado:** **Aceptado** (2026-12-20, aprobado por el usuario).
 - **Origen:** plan v4 de la Fase 3 y lo observado en T0 (`docs/phases/fase-3/observaciones-t0.md`).
 - **Relación:** concreta ADR-001 (dos bases, presupuesto en LiteLLM) y ADR-003 (dominio puro y puertos).
 
