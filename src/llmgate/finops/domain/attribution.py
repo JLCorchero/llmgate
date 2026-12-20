@@ -58,6 +58,10 @@ class ModelCatalog:
     def __init__(self, origins: Mapping[str, Origin]) -> None:
         self._origins = dict(origins)
 
+    def contains(self, model: object) -> bool:
+        """Indica si el modelo está configurado exactamente en el catálogo."""
+        return isinstance(model, str) and model in self._origins
+
     def origin_of(self, model: object) -> Origin:
         """Origen del modelo configurado.
 

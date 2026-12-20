@@ -7,6 +7,7 @@ import os
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -399,3 +400,68 @@ def test_ci_config_has_no_fallback() -> None:
     config = yaml.safe_load((ROOT / "litellm" / "config.ci.yaml").read_text(encoding="utf-8"))
     for section in ("litellm_settings", "router_settings", "general_settings"):
         assert not [key for key in config[section] if "fallback" in key]
+
+
+# --- Precios obligatorios en ambas configuraciones (Fase 3 · T4-CA4) ---
+
+
+@pytest.mark.parametrize(
+    ("config_name", "is_ci"),
+    [("config.yaml", False), ("config.ci.yaml", True)],
+    ids=["local", "ci"],
+)
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "no_model_info",
+        "missing_input",
+        "missing_output",
+        "zero_input",
+        "zero_output",
+        "negative_input",
+        "negative_output",
+        "string_input",
+        "string_output",
+        "bool_input",
+        "bool_output",
+    ],
+)
+def test_litellm_pricing_invariants_reject_invalid_model_prices(
+    config_name: str,
+    is_ci: bool,
+    mutation: str,
+) -> None:
+    import copy
+
+    base = yaml.safe_load((ROOT / "litellm" / config_name).read_text(encoding="utf-8"))
+    gate_pricing = _load_gate_model_pricing()
+    # La configuración base válida debe pasar antes de mutar.
+    _assert_litellm_config_invariants(base, is_ci=is_ci, gate_pricing=gate_pricing)
+
+    bad = copy.deepcopy(base)
+    model = bad["model_list"][0]
+    if mutation == "no_model_info":
+        model.pop("model_info", None)
+    elif mutation == "missing_input":
+        model["model_info"].pop("input_cost_per_token", None)
+    elif mutation == "missing_output":
+        model["model_info"].pop("output_cost_per_token", None)
+    elif mutation == "zero_input":
+        model["model_info"]["input_cost_per_token"] = 0
+    elif mutation == "zero_output":
+        model["model_info"]["output_cost_per_token"] = 0.0
+    elif mutation == "negative_input":
+        model["model_info"]["input_cost_per_token"] = -1e-6
+    elif mutation == "negative_output":
+        model["model_info"]["output_cost_per_token"] = -1e-6
+    elif mutation == "string_input":
+        model["model_info"]["input_cost_per_token"] = "0.000001"  # noqa: S105
+    elif mutation == "string_output":
+        model["model_info"]["output_cost_per_token"] = "0.000002"  # noqa: S105
+    elif mutation == "bool_input":
+        model["model_info"]["input_cost_per_token"] = True
+    elif mutation == "bool_output":
+        model["model_info"]["output_cost_per_token"] = True
+
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=is_ci, gate_pricing=gate_pricing)
