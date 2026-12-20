@@ -58,6 +58,7 @@ eval_runs = Table(
     Column("cases_total", Integer, nullable=False),
     Column("cost_usd", Numeric(20, 12), nullable=True),
     Column("report_sha256", Text, nullable=True),
+    Column("experiment", JSONB(none_as_null=True), nullable=True),
     UniqueConstraint("kind", "run_number", name="uq_eval_runs_kind_run_number"),
     CheckConstraint("origin IN ('real', 'simulated')", name="ck_eval_runs_origin"),
     CheckConstraint(
@@ -77,6 +78,10 @@ eval_runs = Table(
     ),
     CheckConstraint("cost_usd >= 0", name="ck_eval_runs_cost_usd"),
     CheckConstraint("report_sha256 ~ '^[0-9a-f]{64}$'", name="ck_eval_runs_report_sha256"),
+    CheckConstraint(
+        "experiment IS NULL OR (kind = 'experiment' AND jsonb_typeof(experiment) = 'object')",
+        name="ck_eval_runs_experiment",
+    ),
 )
 
 llm_events = Table(

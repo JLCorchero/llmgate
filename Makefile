@@ -7,7 +7,7 @@ HAS_PY  := $(wildcard pyproject.toml)
 HAS_WEB := $(wildcard web/package.json)
 HAS_COMPOSE := $(wildcard docker-compose.yml)
 
-.PHONY: help check smoke structure lint format-check test web-check web-install contract migrate project-key
+.PHONY: help check smoke structure lint format-check test web-check web-install contract migrate project-key import-runs export-panel
 
 help: ## Muestra los comandos disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -63,9 +63,16 @@ else
 endif
 
 migrate: ## Aplica las migraciones de Alembic sobre la base llmgate
-	docker compose --profile migrate run --rm migrate
+	docker compose --profile migrate run --build --rm migrate
 
 KEYS_DIR ?= .keys
+OUT ?= dist/panel-export.json
 
 project-key: ## Crea una clave virtual de proyecto registrada en budgets
 	@PROJECT="$(PROJECT)" PROVENANCE="$(PROVENANCE)" BUDGET="$(BUDGET)" PERIOD="$(PERIOD)" MODELS="$(MODELS)" KEYS_DIR="$(KEYS_DIR)" scripts/project_key.sh
+
+import-runs: ## Importa informes del Eval Gate y del experimento en eval_runs
+	@scripts/tools.sh import-runs
+
+export-panel: ## Exporta el JSON estático del panel (OUT=dist/panel-export.json)
+	@scripts/tools.sh export-panel --out "$(OUT)"

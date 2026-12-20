@@ -324,7 +324,11 @@ def test_real_finops_layers_have_no_violations() -> None:
 READMODELS = ROOT / "src" / "llmgate" / "readmodels"
 READMODELS_DOMAIN_ROOTS = FINOPS_DOMAIN_ROOTS | {"pydantic"}
 READMODELS_DOMAIN_PREFIXES = ("llmgate.readmodels.domain", "llmgate.finops.domain")
-READMODELS_APPLICATION_PREFIXES = (*READMODELS_DOMAIN_PREFIXES, "llmgate.readmodels.ports")
+READMODELS_APPLICATION_PREFIXES = (
+    *READMODELS_DOMAIN_PREFIXES,
+    "llmgate.readmodels.ports",
+    "llmgate.readmodels.application",
+)
 
 
 @pytest.mark.parametrize(

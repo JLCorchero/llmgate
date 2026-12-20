@@ -305,3 +305,11 @@ def test_no_forbidden_columns_anywhere() -> None:
         table = _get_table(table_name)
         found = sorted(set(table.columns.keys()) & FORBIDDEN_COLUMNS)
         assert not found, f"{table_name}: columnas prohibidas por privacidad: {found}"
+
+
+def test_missing_experiment_is_stored_as_sql_null_not_json_null() -> None:
+    # Con el `null` de JSON, el CHECK rechazaría todas las filas del Eval Gate.
+    column = _get_table("eval_runs").c.experiment
+    bind = column.type.bind_processor(postgresql.dialect())
+    assert bind is not None
+    assert bind(None) is None

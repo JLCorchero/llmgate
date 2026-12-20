@@ -59,6 +59,8 @@ LITELLM_DATABASE_URL=${LITELLM_DATABASE_URL}
 LLMGATE_DATABASE_URL=${LLMGATE_DATABASE_URL}
 EOF
 
+# `run` no reconstruye: sin esto, `migrate` compararía la base con el código de una imagen vieja.
+docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" build --quiet migrate
 docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" up -d --build --wait
 
 # Migraciones y verificación de esquema, restricciones, roles y límites de conexión.
@@ -157,6 +159,11 @@ docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
   -v "$(pwd)/scripts/smoke_events.py:/app/scripts/smoke_events.py:ro" \
   --entrypoint /app/.venv/bin/python3 \
   migrate /app/scripts/smoke_events.py --check-shutdown
+
+# Export estático del panel e importación transaccional de ejecuciones (T9).
+uv run python scripts/smoke_export.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE"
 
 # 11. Verificación de logs: cero PII original y presencia de eventos JSON mask y block.
 LOGS_ALL="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm litellm-block mock-llm postgres)"
