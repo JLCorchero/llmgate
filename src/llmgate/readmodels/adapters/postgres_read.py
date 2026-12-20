@@ -75,8 +75,10 @@ def build_reader_engine(
     )
     return create_engine(
         url,
-        pool_size=1,
+        pool_size=pool_size,
         max_overflow=0,
+        pool_timeout=3,
+        pool_pre_ping=True,
         connect_args={"connect_timeout": 2},
         hide_parameters=True,
     )

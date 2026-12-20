@@ -188,6 +188,7 @@ def test_reader_engine_pool_fits_the_role_limit_and_fails_fast() -> None:
     try:
         assert (engine.pool.size(), engine.pool._max_overflow) == (4, 0)
         assert 0 < engine.pool._timeout <= 5
+        assert engine.pool._pre_ping is True
     finally:
         engine.dispose()
 

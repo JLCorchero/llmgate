@@ -1,13 +1,28 @@
 """Arranque de la API de solo lectura sobre PostgreSQL (Fase 3 · T10)."""
 
+import os
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
 
 from llmgate.api.app import create_app
-from llmgate.readmodels.fakes import InMemoryReadStore
+from llmgate.readmodels.adapters.postgres_read import PostgresReadStore, build_reader_engine
+
+_API_POOL_SIZE = 4
 
 
 def build_app() -> FastAPI:
-    """Stub mínimo para Entrega 1 (ROJO): la implementación real se añade en Entrega 2."""
-    return create_app(InMemoryReadStore(), clock=lambda: datetime.now(UTC))
+    """Construye la aplicación conectada al rol de solo lectura `llmgate_reader`."""
+    password = os.environ.get("LLMGATE_READER_PASSWORD", "")
+    if not password:
+        raise RuntimeError("missing_reader_password")
+    host = os.environ.get("LLMGATE_DB_HOST", "postgres")
+    port = int(os.environ.get("LLMGATE_DB_PORT", "5432"))
+    engine = build_reader_engine(
+        host=host,
+        password=password,
+        port=port,
+        pool_size=_API_POOL_SIZE,
+    )
+    store = PostgresReadStore(engine)
+    return create_app(store, clock=lambda: datetime.now(UTC))

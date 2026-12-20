@@ -170,6 +170,6 @@ def test_smoke_ports_do_not_clash_with_local_stack() -> None:
     smoke_ports = re.findall(r'^\w+_PORT="\$\{\w+_PORT:-(\d+)\}"', smoke_sh, re.MULTILINE)
 
     assert "6006" in local_ports
-    assert len(smoke_ports) == 4
-    assert len(set(smoke_ports)) == 4
+    assert len(smoke_ports) == 5
+    assert len(set(smoke_ports)) == 5
     assert not local_ports & set(smoke_ports), "el smoke comparte puerto con el entorno local"

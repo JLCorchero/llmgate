@@ -287,3 +287,36 @@ def test_api_app_does_not_import_adapters_or_sqlalchemy_and_main_wires_reader() 
 
     main_modules = _imported_modules(API_MAIN_PATH)
     assert "llmgate.readmodels.adapters.postgres_read" in main_modules
+
+
+def test_internal_error_middleware_does_not_reraise_after_response_start(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import asyncio
+
+    from llmgate.api.app import _InternalErrorMiddleware
+
+    seeded = "SEEDED_AFTER_START_99"
+    sent: list[dict[str, object]] = []
+
+    async def _failing_app(scope: object, receive: object, send: object) -> None:
+        del scope, receive
+        assert callable(send)
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        raise RuntimeError(seeded)
+
+    async def _receive() -> dict[str, object]:
+        return {"type": "http.request", "body": b"", "more_body": False}
+
+    async def _send(message: dict[str, object]) -> None:
+        sent.append(message)
+
+    middleware = _InternalErrorMiddleware(_failing_app)  # type: ignore[arg-type]
+    with caplog.at_level(logging.ERROR):
+        asyncio.run(middleware({"type": "http"}, _receive, _send))  # type: ignore[arg-type]
+
+    assert len(sent) == 1
+    assert sent[0]["type"] == "http.response.start"
+    assert seeded not in caplog.text
+    assert "internal" in caplog.text
+    assert "RuntimeError" in caplog.text
