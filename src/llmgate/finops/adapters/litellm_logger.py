@@ -21,6 +21,7 @@ from llmgate.finops.application.tracker import DEFAULT_MAX_ACTIVE, FinalNotice, 
 from llmgate.finops.domain.attribution import ModelCatalog
 from llmgate.finops.domain.event import EventRejected, build_event
 from llmgate.finops.domain.pii_event import build_pii_event
+from llmgate.finops.ports import EventTracer
 from llmgate.pii.audit import AuditEvent, register_request_sink
 
 REQUEST_ID_KEY = "llmgate_request_id"
@@ -167,6 +168,7 @@ class FinopsLogger(CustomLogger):
         *,
         tracker: RequestTracker | None = None,
         recorder: EventRecorder | None = None,
+        tracer: EventTracer | None = None,
         catalog: ModelCatalog | None = None,
         clock: Callable[[], datetime] | None = None,
         uuid_factory: Callable[[], UUID] | None = None,
@@ -177,6 +179,7 @@ class FinopsLogger(CustomLogger):
         super().__init__()
         self._tracker = tracker
         self._recorder = recorder
+        self._tracer = tracer
         self._catalog = catalog or ModelCatalog({})
         self._clock: Callable[[], datetime] = clock or (lambda: datetime.now(UTC))
         self._uuid_factory: Callable[[], UUID] = uuid_factory or uuid4

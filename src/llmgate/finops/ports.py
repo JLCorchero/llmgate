@@ -32,6 +32,18 @@ class EventStore(Protocol):
         ...
 
 
+class EventTracer(Protocol):
+    """Puerto de emisión de trazas desde eventos LLM normalizados."""
+
+    def emit(self, event: LlmEvent) -> None:
+        """Emite una traza sin bloquear por red ni lanzar excepciones."""
+        ...
+
+    def close(self, timeout_s: float) -> None:
+        """Cierra el emisor respetando el límite de tiempo sin lanzar excepciones."""
+        ...
+
+
 class BudgetRegistry(Protocol):
     """Puerto de registro de presupuestos de proyecto."""
 

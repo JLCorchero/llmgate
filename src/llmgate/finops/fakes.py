@@ -28,6 +28,37 @@ class InMemoryEventStore:
         self.events.append(event)
 
 
+class FakeEventTracer:
+    """Trazador en memoria con fallo programable y traza de llamadas."""
+
+    def __init__(
+        self,
+        *,
+        emit_error: Exception | None = None,
+        close_error: Exception | None = None,
+        calls: list[str] | None = None,
+    ) -> None:
+        self.events: list[LlmEvent] = []
+        self.closed_timeouts: list[float] = []
+        self._emit_error = emit_error
+        self._close_error = close_error
+        self.calls: list[str] = calls if calls is not None else []
+
+    def emit(self, event: LlmEvent) -> None:
+        """Registra el evento o lanza el error programado."""
+        self.calls.append("emit")
+        if self._emit_error is not None:
+            raise self._emit_error
+        self.events.append(event)
+
+    def close(self, timeout_s: float) -> None:
+        """Anota el cierre con su tiempo límite o lanza el error programado."""
+        self.calls.append("close")
+        self.closed_timeouts.append(timeout_s)
+        if self._close_error is not None:
+            raise self._close_error
+
+
 class InMemoryBudgetRegistry:
     """Registro de presupuestos en memoria con traza de llamadas y fallo programable."""
 
