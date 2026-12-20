@@ -8,7 +8,7 @@
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
 - **Fase 3: plan v4 aprobado**, en `docs/phases/fase-3/plan.md`, ya en `main`. Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
 - T0b (`make check` en GitHub) fusionado en `main`. T0 hecho en la rama `fase-3a-finops`, sin PR todavía: observaciones en `docs/phases/fase-3/observaciones-t0.md`.
-- ADR-004 aprobado (2026-12-20). **En curso:** T1 (esquema, migraciones y roles). Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
+- ADR-004 aprobado (2026-12-20). T1 (esquema, migraciones y roles) y T2 (dominio `finops`) hechos. **En curso:** T3a, partido en núcleo (T3a.1) y conexión con el proxy (T3a.2). Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
 - Informes `eval-report` de la Fase 2 (8) y primera línea base guardados en `docs/phases/fase-2/informes/`, con manifiesto.
 - OpenRouter: recarga hecha (2026-12-18, dato del usuario); falta que confirme el saldo antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
@@ -60,6 +60,8 @@
 - Pre-release: `eval-full.yml` y su dataset (D2-b).
 
 ## Datos técnicos no evidentes
+- Alias de clave: `<proyecto>` o `<proyecto>--<procedencia>`; otro formato es `unassigned`. Aviso de presupuesto al 80 % (usuario, 2026-12-20).
+- Los roles de `llmgate` se crean solo en el primer arranque del volumen de PostgreSQL. El smoke usa puertos propios y convive con el entorno local.
 - LiteLLM: el cliente elige `litellm_call_id` y `trace_id`; cada petición tiene un solo aviso final (`success` o `post_call_failure`); con PostgreSQL parado da 503 a los pocos segundos, también sin presupuesto.
 - `mako` y `greenlet` van alineados con la imagen solo en `uv.lock`; al regenerarlo, usar `uv lock -P mako==1.4.2 -P greenlet==3.5.0`.
 - LiteLLM 1.114.0 no limpia las claves `litellm_*` del cliente en `metadata`; sin `model_info` con precios se salta la reserva de presupuesto; `BudgetExceededError` es HTTP 422.
