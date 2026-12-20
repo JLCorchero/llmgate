@@ -27,7 +27,7 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 
 ### Rutas protegidas (solo Orquestador + usuario)
 - `SPEC.md`, `AGENTS.md`, `MEMORY.md`
-- contratos públicos y reglas pre-registradas: `prompts/` (prompts versionados), `policies/` (umbrales del gate y política PII), `src/llmgate/api/schemas.py`
+- contratos públicos y reglas pre-registradas: `prompts/` (prompts versionados), `policies/` (umbrales del gate y política PII), `src/llmgate/api/schemas.py`, `src/llmgate/readmodels/domain/views.py`, `contracts/`, `web/src/contract.ts` (generado)
 - evaluación: `evals/` (datasets y splits; los genera un script determinista en `scripts/` que puede escribir un worker, pero el Orquestador revisa la salida y hace el commit)
 - ADR: `docs/adr/`
 - dependencias: `pyproject.toml`, `uv.lock`, `web/package.json`, `web/package-lock.json`
@@ -85,4 +85,5 @@ Se crean en Fase 0 y se actualizan al cerrar cada fase (Etapa 5).
 ## Módulos activos (§2b, calibrados con Prompt A el 2026-12-17)
 - **ML / LLM / Evaluación (desde Fase 1):** umbrales pre-registrados en `policies/` antes de medir; split fijo `calibration`/`test` estratificado, prohibido ajustar contra `test`; desempate determinista de *spans* `(-score, -(end-start), start, end, entity)`; en CI, veredicto `PASS`/`FAIL`/`INCONCLUSIVE` con códigos de salida `0`/`1`/`2` y tope duro por ejecución. Ejecuciones largas o con cuota, fuera del ciclo del ticket.
 - **Fuentes externas sin versionar (desde Fase 1, T4):** imagen de LiteLLM fijada por digest; `make smoke` verifica contra el proxy real con proveedor falso local (0 €) las claves y tipos esperados, el paso intacto de `response_format`/`tools`/`tool_choice`, `default_on` del guardrail y la no-fuga de PII en logs y errores.
-- **Podados:** API pública ↔ Frontend (bastan `schemas.py` protegido y un test de contrato JSON). **UI / Frontend** se re-evalúa con Prompt A al abrir la Fase 3 (nueva capa).
+- **API pública ↔ Frontend (desde Fase 3, Bloque B / T7):** `schemas.py`, `readmodels/domain/views.py`, `contracts/openapi.json` y `contracts/panel-export.schema.json` son el contrato congelado; `make check` falla sin red si los ficheros generados, los tipos TypeScript de `web/` o el export divergen del contrato.
+- **Podados:** **UI / Frontend** (una sola página de lectura en T11): bastan `web-check` (lint, tipos y build) y la revisión en navegador al cerrar el Bloque B. Sin tests de componentes, extremo a extremo, Storybook ni regresión visual.

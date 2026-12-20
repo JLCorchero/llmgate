@@ -1,6 +1,6 @@
 # SPEC — LLMGate (índice vivo)
 
-> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fases 0, 1 y 2 cerradas**; Fase 3 abierta (Bloque A hecho, pendiente de fusión).
+> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fases 0, 1 y 2 cerradas**; Fase 3 abierta (Bloque A cerrado, Bloque B en curso).
 
 ## 1. Objetivo
 Capa fina de LLMOps **sobre LiteLLM Proxy** (sin reimplementar el enrutado) para operar en producción FinRAG y CampaignPilot con **3 piezas medibles** + un cierre MCP acotado.
