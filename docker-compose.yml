@@ -7,13 +7,32 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: postgres
+      LLMGATE_WRITER_PASSWORD: ${LLMGATE_WRITER_PASSWORD:-}
+      LLMGATE_READER_PASSWORD: ${LLMGATE_READER_PASSWORD:-}
     volumes:
+      - postgres_data:/var/lib/postgresql/data
       - ./docker/postgres-init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d litellm"]
       interval: 3s
       timeout: 3s
       retries: 15
+
+  migrate:
+    profiles: ["migrate"]
+    build:
+      context: .
+      dockerfile: docker/litellm.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - ./migrations:/app/migrations:ro
+      - ./alembic.ini:/app/alembic.ini:ro
+    entrypoint: ["/app/.venv/bin/alembic"]
+    command: ["upgrade", "head"]
+    environment:
+      LLMGATE_DATABASE_URL: ${LLMGATE_DATABASE_URL}
 
   mock-llm:
     build:
@@ -46,6 +65,9 @@ services:
       LITELLM_SALT_KEY: ${LITELLM_SALT_KEY}
       LITELLM_DATABASE_URL: ${LITELLM_DATABASE_URL}
       PII_HASH_SALT: ${PII_HASH_SALT}
+      LLMGATE_WRITER_PASSWORD: ${LLMGATE_WRITER_PASSWORD:-}
+      PHOENIX_COLLECTOR_ENDPOINT: ${PHOENIX_COLLECTOR_ENDPOINT:-}
+      PHOENIX_ADMIN_SECRET: ${PHOENIX_ADMIN_SECRET:-}
     healthcheck:
       test: ["CMD", "/app/.venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
       interval: 5s
@@ -75,9 +97,39 @@ services:
       LITELLM_DATABASE_URL: ${LITELLM_DATABASE_URL}
       PII_HASH_SALT: ${PII_HASH_SALT}
       LLMGATE_PII_POLICY: /app/policies/pii-block.yaml
+      LLMGATE_WRITER_PASSWORD: ${LLMGATE_WRITER_PASSWORD:-}
+      PHOENIX_COLLECTOR_ENDPOINT: ${PHOENIX_COLLECTOR_ENDPOINT:-}
+      PHOENIX_ADMIN_SECRET: ${PHOENIX_ADMIN_SECRET:-}
     healthcheck:
       test: ["CMD", "/app/.venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness')"]
       interval: 5s
       timeout: 5s
       retries: 20
       start_period: 15s
+
+  phoenix:
+    profiles: ["phoenix", "smoke"]
+    image: arizephoenix/phoenix@sha256:1da28a01ffc354d504210ba015c8feed2830691ba3b7d7142c55fd803e13aa21
+    ports:
+      - "127.0.0.1:${PHOENIX_PORT:-6006}:6006"
+    mem_limit: 768m
+    volumes:
+      - phoenix_data:/data
+    environment:
+      PHOENIX_WORKING_DIR: /data
+      PHOENIX_ENABLE_AUTH: "true"
+      PHOENIX_SECRET: ${PHOENIX_SECRET:-}
+      PHOENIX_ADMIN_SECRET: ${PHOENIX_ADMIN_SECRET:-}
+      PHOENIX_ALLOW_EXTERNAL_RESOURCES: "false"
+      PHOENIX_TELEMETRY_ENABLED: "false"
+      PHOENIX_DISABLE_AGENT_ASSISTANT: "true"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:6006/healthz')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 45s
+
+volumes:
+  postgres_data:
+  phoenix_data:

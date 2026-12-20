@@ -3,6 +3,8 @@
 import ast
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 GATE = ROOT / "src" / "llmgate" / "gate"
 
@@ -16,21 +18,44 @@ DOMAIN_PREFIXES = ("llmgate.gate.domain",)
 APPLICATION_ROOTS = DOMAIN_ROOTS
 APPLICATION_PREFIXES = (*DOMAIN_PREFIXES, "llmgate.gate.ports")
 
+GATE_PACKAGE = ("llmgate", "gate", "domain")
+FINOPS = ROOT / "src" / "llmgate" / "finops"
+FINOPS_PACKAGE = ("llmgate", "finops", "domain")
+# Dominio finops (T2): biblioteca estándar pura; `datetime` y `uuid` solo como tipos.
+FINOPS_DOMAIN_ROOTS = STDLIB_PURE | {"datetime", "uuid"}
+FINOPS_DOMAIN_PREFIXES = ("llmgate.finops.domain",)
+# `threading` solo se admite en `finops/application` para la cola acotada (T3a.1).
+FINOPS_APPLICATION_ROOTS = FINOPS_DOMAIN_ROOTS | {"threading"}
+FINOPS_APPLICATION_PREFIXES = (*FINOPS_DOMAIN_PREFIXES, "llmgate.finops.ports")
+# Relojes y generadores de identificadores aleatorios: fecha e id llegan como datos.
+CLOCK_OR_RANDOM_NAMES = frozenset({"now", "utcnow", "today", "uuid1", "uuid4"})
+
 
 def check_imports(
-    source: str, allowed_roots: set[str], allowed_prefixes: tuple[str, ...]
+    source: str,
+    allowed_roots: set[str],
+    allowed_prefixes: tuple[str, ...],
+    package: tuple[str, ...] = GATE_PACKAGE,
 ) -> list[str]:
     """Devuelve una violación por cada import, `__import__` o uso de `importlib` no permitido.
 
     Recorre todo el AST (también imports dentro de funciones). Los imports relativos se
-    resuelven contra `llmgate.gate.domain`, que es el paquete de cualquier módulo de la capa.
+    resuelven contra `package`, el paquete del módulo analizado.
     """
-    base = ["llmgate", "gate", "domain"]
 
     def allowed(module: str) -> bool:
         if module.split(".")[0] in allowed_roots:
             return True
         return any(module == p or module.startswith(p + ".") for p in allowed_prefixes)
+
+    def resolve(node: ast.ImportFrom) -> str:
+        if not node.level:
+            return node.module or ""
+        depth = len(package) - (node.level - 1)
+        if depth <= 0:  # sube por encima del paquete raíz: nunca es permitido
+            return "." * node.level + (node.module or "")
+        parts = list(package[:depth]) + ([node.module] if node.module else [])
+        return ".".join(parts)
 
     violations: list[str] = []
     for node in ast.walk(ast.parse(source)):
@@ -39,13 +64,14 @@ def check_imports(
                 if not allowed(alias.name):
                     violations.append(f"L{node.lineno}: import {alias.name}")
         elif isinstance(node, ast.ImportFrom):
-            if node.level:
-                parts = base[: len(base) - (node.level - 1)]
-                module = ".".join(parts + ([node.module] if node.module else []))
-            else:
-                module = node.module or ""
+            module = resolve(node)
             if not allowed(module):
                 violations.append(f"L{node.lineno}: from {module} import ...")
+            for alias in node.names:
+                if alias.name in CLOCK_OR_RANDOM_NAMES:
+                    violations.append(f"L{node.lineno}: import {alias.name}")
+        elif isinstance(node, ast.Attribute) and node.attr in CLOCK_OR_RANDOM_NAMES:
+            violations.append(f"L{node.lineno}: uso de .{node.attr}")
         elif isinstance(node, ast.Name) and node.id in {"__import__", "importlib"}:
             violations.append(f"L{node.lineno}: uso de {node.id}")
     return violations
@@ -132,6 +158,11 @@ def test_valid_application_module_has_no_violations() -> None:
     assert check_imports(source, APPLICATION_ROOTS, APPLICATION_PREFIXES) == []
 
 
+def _package_of(path: Path) -> tuple[str, ...]:
+    """Paquete que contiene el fichero, para resolver sus imports relativos."""
+    return path.relative_to(ROOT / "src").parent.parts
+
+
 def _python_files(directory: Path) -> list[Path]:
     if not directory.is_dir():
         return []
@@ -142,7 +173,7 @@ def test_real_domain_layer_has_no_violations() -> None:
     violations: list[str] = []
     for path in _python_files(GATE / "domain"):
         source = path.read_text(encoding="utf-8")
-        found = check_imports(source, DOMAIN_ROOTS, DOMAIN_PREFIXES)
+        found = check_imports(source, DOMAIN_ROOTS, DOMAIN_PREFIXES, _package_of(path))
         violations.extend(f"{path.relative_to(ROOT)}: {item}" for item in found)
     assert violations == []
 
@@ -151,6 +182,138 @@ def test_real_application_layer_has_no_violations() -> None:
     violations: list[str] = []
     for path in _python_files(GATE / "application"):
         source = path.read_text(encoding="utf-8")
-        found = check_imports(source, APPLICATION_ROOTS, APPLICATION_PREFIXES)
+        found = check_imports(source, APPLICATION_ROOTS, APPLICATION_PREFIXES, _package_of(path))
         violations.extend(f"{path.relative_to(ROOT)}: {item}" for item in found)
+    assert violations == []
+
+
+def test_gate_domain_still_forbids_datetime() -> None:
+    violations = check_imports("from datetime import datetime\n", DOMAIN_ROOTS, DOMAIN_PREFIXES)
+    assert len(violations) == 1
+
+
+def test_finops_domain_allows_datetime_and_uuid_as_types() -> None:
+    source = (
+        "from datetime import datetime\n"
+        "from uuid import UUID\n"
+        "STAMP: datetime | None = None\n"
+        "def to_utc(value, zone):\n    return value.astimezone(zone)\n"
+        "KEY: UUID | None = None\n"
+    )
+    violations = check_imports(
+        source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, package=FINOPS_PACKAGE
+    )
+    assert violations == []
+
+
+def test_finops_domain_forbids_pydantic_and_gate_imports() -> None:
+    for source in ("import pydantic\n", "from llmgate.gate.domain.cost import CostConfig\n"):
+        violations = check_imports(
+            source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, package=FINOPS_PACKAGE
+        )
+        assert len(violations) == 1
+
+
+def test_relative_import_inside_finops_domain_is_allowed() -> None:
+    violations = check_imports(
+        "from .event import LlmEvent\n",
+        FINOPS_DOMAIN_ROOTS,
+        FINOPS_DOMAIN_PREFIXES,
+        package=FINOPS_PACKAGE,
+    )
+    assert violations == []
+
+
+def test_relative_import_of_finops_adapters_from_domain_is_violation() -> None:
+    violations = check_imports(
+        "from ..adapters.tables import llm_events\n",
+        FINOPS_DOMAIN_ROOTS,
+        FINOPS_DOMAIN_PREFIXES,
+        package=FINOPS_PACKAGE,
+    )
+    assert len(violations) == 1
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from datetime import datetime\nNOW = datetime.now()\n",
+        "from datetime import datetime\nNOW = datetime.utcnow()\n",
+        "from datetime import datetime\nTODAY = datetime.today()\n",
+        "from datetime import date\nTODAY = date.today()\n",
+        "import uuid\nIDENT = uuid.uuid1()\n",
+        "import uuid\nIDENT = uuid.uuid4()\n",
+        "from uuid import uuid4\nIDENT = uuid4()\n",
+        "from uuid import uuid1 as make_id\n",
+        "from datetime import datetime as dt\nNOW = dt.now()\n",
+        "import datetime\nNOW = datetime.datetime.now()\n",
+        "from datetime import datetime\nCLOCK = datetime.now\n",
+    ],
+)
+def test_finops_domain_forbids_clock_and_random_identifiers(source: str) -> None:
+    violations = check_imports(
+        source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, package=FINOPS_PACKAGE
+    )
+    assert len(violations) >= 1
+
+
+def test_package_of_follows_each_file() -> None:
+    assert _package_of(FINOPS / "domain" / "event.py") == FINOPS_PACKAGE
+    assert _package_of(FINOPS / "domain" / "sub" / "x.py") == (*FINOPS_PACKAGE, "sub")
+    assert _package_of(GATE / "domain" / "__init__.py") == GATE_PACKAGE
+
+
+def test_relative_import_from_nested_package_uses_its_own_package() -> None:
+    nested = (*FINOPS_PACKAGE, "sub")
+    allowed = check_imports(
+        "from ..event import LlmEvent\n", FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, nested
+    )
+    assert allowed == []
+    escaped = check_imports(
+        "from ...adapters import tables\n", FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, nested
+    )
+    assert escaped == ["L1: from llmgate.finops.adapters import ..."]
+
+
+def test_threading_is_only_allowed_in_finops_application() -> None:
+    source = "import threading\n"
+    assert (
+        check_imports(
+            source,
+            FINOPS_APPLICATION_ROOTS,
+            FINOPS_APPLICATION_PREFIXES,
+            package=("llmgate", "finops", "application"),
+        )
+        == []
+    )
+    assert (
+        len(check_imports(source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, FINOPS_PACKAGE)) == 1
+    )
+    assert (
+        len(
+            check_imports(
+                source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, ("llmgate", "finops")
+            )
+        )
+        == 1
+    )
+
+
+def test_real_finops_layers_have_no_violations() -> None:
+    violations: list[str] = []
+    for layer, roots, prefixes in (
+        ("domain", FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES),
+        ("application", FINOPS_APPLICATION_ROOTS, FINOPS_APPLICATION_PREFIXES),
+    ):
+        for path in _python_files(FINOPS / layer):
+            source = path.read_text(encoding="utf-8")
+            found = check_imports(source, roots, prefixes, _package_of(path))
+            violations.extend(f"{path.relative_to(ROOT)}: {item}" for item in found)
+    ports_path = FINOPS / "ports.py"
+    if ports_path.is_file():
+        source = ports_path.read_text(encoding="utf-8")
+        found = check_imports(
+            source, FINOPS_DOMAIN_ROOTS, FINOPS_DOMAIN_PREFIXES, _package_of(ports_path)
+        )
+        violations.extend(f"{ports_path.relative_to(ROOT)}: {item}" for item in found)
     assert violations == []

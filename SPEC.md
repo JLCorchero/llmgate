@@ -1,6 +1,6 @@
 # SPEC — LLMGate (índice vivo)
 
-> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fases 0, 1 y 2 cerradas**; Fase 3 sin abrir.
+> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fases 0, 1 y 2 cerradas**; Fase 3 abierta (Bloque A hecho, pendiente de fusión).
 
 ## 1. Objetivo
 Capa fina de LLMOps **sobre LiteLLM Proxy** (sin reimplementar el enrutado) para operar en producción FinRAG y CampaignPilot con **3 piezas medibles** + un cierre MCP acotado.
@@ -63,7 +63,7 @@ Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, p
 - `make smoke`: smoke real determinista a 0 € (compose con Postgres + `mock-llm` + LiteLLM, env temporal aleatorio, limpieza garantizada).
 
 ## 7. Documentos
-- `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md` · `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`
+- `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md` · `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md` · `docs/adr/ADR-004-persistencia-telemetria.md`
 - `docs/phases/fase-0/` (encargos e informe del Auditor) · `docs/phases/fase-1/` (plan, entregable, auditoría, contrato del guardrail r3) · `docs/phases/fase-2/` (plan v3, pre-revisiones, entregable y auditoría)
 
 ## 8. Fuera de alcance

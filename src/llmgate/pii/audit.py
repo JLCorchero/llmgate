@@ -47,6 +47,19 @@ class AuditEvent:
 
 
 AuditSink = Callable[[AuditEvent], None]
+RequestAuditSink = Callable[[AuditEvent, str | None, str | None], None]
+_REQUEST_SINK: RequestAuditSink | None = None
+
+
+def register_request_sink(sink: RequestAuditSink | None) -> None:
+    """Registra o limpia el sink secundario que recibe `(event, request_id, key_alias)`."""
+    global _REQUEST_SINK
+    _REQUEST_SINK = sink
+
+
+def current_request_sink() -> RequestAuditSink | None:
+    """Devuelve el sink secundario activo, o `None` si no hay ninguno."""
+    return _REQUEST_SINK
 
 
 def json_logger_sink(logger: logging.Logger | None = None) -> AuditSink:

@@ -1,13 +1,14 @@
 # MEMORY — LLMGate (estado vivo; se sobrescribe, no se acumula · ≤ 150 líneas)
 
-## Foto actual (2026-12-18)
+## Foto actual (2026-12-20)
 - Fases 0, 1 y 2 cerradas y fusionadas en `main` (Fase 2: merge `fd61f61`). Repo privado `github.com/JLCorchero/llmgate`.
 - **Fase 2 (Eval Gate):** auditoría `APROBADO CON CONDICIONES`, condiciones resueltas. Detalle en `docs/phases/fase-2/`. Demo en el PR #2 (`FAIL` 7/12): **no fusionar**.
 - Canary: `openrouter/mistralai/ministral-14b-2512`. Primera línea base publicada desde `main` (12/12); el artefacto caduca a los 90 días (2027-03-18). Falta ver un PR comparado contra ella.
 - Cada push a un PR que toque el gate, y cada fusión que lo toque, lanza un canary de pago (~0,0025 $).
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
-- **Fase 3: plan v4 aprobado**, en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
-- **Siguiente:** v4 aprobada por el usuario (2026-12-20). T0b en la rama `fase-3-ci`, con PR propio; después, T0 en `fase-3a-finops` y ADR-004. Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
+- **Fase 3: plan v4 aprobado**, en `docs/phases/fase-3/plan.md`, ya en `main`. Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
+- T0b (`make check` en GitHub) fusionado en `main`. T0 hecho en la rama `fase-3a-finops`: observaciones en `docs/phases/fase-3/observaciones-t0.md`.
+- ADR-004 aprobado (2026-12-20). T1 (esquema, migraciones y roles), T2 (dominio `finops`), T3a (registro por petición), T3b (caídas de la base, `docs/guia-caidas-base.md`), T4 (presupuesto por proyecto, `make project-key`), T5 (fallback completo) y T6 (trazas en Phoenix, opcional, `docs/guia-phoenix.md`) hechos. **Bloque A auditado** (`APROBADO CON CONDICIONES`, condición resuelta; `entregable-bloque-a.md`, `auditoria-bloque-a.md`) y **parado a la espera del visto bueno** para fusionar y abrir el Bloque B. El panel debe avisar de que las pérdidas solo constan en logs y tolerar presupuestos sin actividad. Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
 - Informes `eval-report` de la Fase 2 (8) y primera línea base guardados en `docs/phases/fase-2/informes/`, con manifiesto.
 - OpenRouter: recarga hecha (2026-12-18, dato del usuario); falta que confirme el saldo antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
@@ -52,12 +53,17 @@
 
 ## Pendientes
 - Carril rápido: aviso de soporte 0 en `pii_eval`; NIE `X0000000`; `hard_negative_fp` mostrado como pp en el informe.
-- Decidir: `pyproject.toml`/`uv.lock` como disparadores del gate; workflow de `make check` a 0 € en GitHub.
+- Decidir: `pyproject.toml`/`uv.lock` como disparadores del gate.
+- Auditoría del Bloque A: el workflow de T0b y T0 los escribió el Orquestador; revisarlos con especial atención.
 - Vigilar la tasa de falsos rojos del canary (varía entre ejecuciones con `temperature: 0`).
 - Al hacer público el repo: activar `eval-gate` como check obligatorio (D6) y revisar el supuesto del secreto.
 - Pre-release: `eval-full.yml` y su dataset (D2-b).
 
 ## Datos técnicos no evidentes
+- Alias de clave: `<proyecto>` o `<proyecto>--<procedencia>`; otro formato es `unassigned`. Aviso de presupuesto al 80 % (usuario, 2026-12-20).
+- Los roles de `llmgate` se crean solo en el primer arranque del volumen de PostgreSQL. El smoke usa puertos propios y convive con el entorno local.
+- LiteLLM: el cliente elige `litellm_call_id` y `trace_id`; cada petición tiene un solo aviso final (`success` o `post_call_failure`); con PostgreSQL parado da 503 a los pocos segundos, también sin presupuesto.
+- `mako` y `greenlet` van alineados con la imagen solo en `uv.lock`; al regenerarlo, usar `uv lock -P mako==1.4.2 -P greenlet==3.5.0`.
 - LiteLLM 1.114.0 no limpia las claves `litellm_*` del cliente en `metadata`; sin `model_info` con precios se salta la reserva de presupuesto; `BudgetExceededError` es HTTP 422.
 - `gpt-4.1-nano` en OpenRouter solo lo sirve Azure, cuyo filtro bloquea los casos de inyección.
 - Deps de la imagen en `docker/requirements-pii.txt` (regenerar desde `uv.lock`); política en la imagen vía `LLMGATE_PII_POLICY`.

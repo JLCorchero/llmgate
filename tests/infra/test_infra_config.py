@@ -7,11 +7,22 @@ import os
 import re
 from pathlib import Path
 
+import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
 DIGEST_RE = re.compile(r"@sha256:[0-9a-f]{64}$")
 SECRET_KEY_TOKENS = ("KEY", "PASSWORD", "SALT")
+LOCAL_MAIN_API_BASE = "http://mock-llm:8080/v1"
+LOCAL_PRIMARY_API_BASE = "http://mock-llm:8081/v1"
+
+
+def _assert_local_model_api_base(model_name: str, api_base: object) -> None:
+    """Exige igualdad exacta: `mock-primary` en 8081 y el resto de modelos en 8080."""
+    expected = LOCAL_PRIMARY_API_BASE if model_name == "mock-primary" else LOCAL_MAIN_API_BASE
+    assert api_base == expected, (
+        f"{model_name} debe usar api_base={expected!r}, recibido {api_base!r}"
+    )
 
 
 def _extract_env_pairs(env_section: object) -> list[tuple[str, str]]:
@@ -57,7 +68,7 @@ def test_litellm_config_enforces_guardrail_privacy_and_zero_retries() -> None:
         model_params = model["litellm_params"]
         api_key = str(model_params["api_key"])
         assert api_key == "mock-not-a-secret" or api_key.startswith("os.environ/")
-        assert str(model_params["api_base"]).startswith("http://mock-llm:8080")
+        _assert_local_model_api_base(model["model_name"], model_params.get("api_base"))
 
 
 def test_litellm_dockerfile_pins_digest_and_policy_env() -> None:
@@ -215,7 +226,7 @@ def _assert_litellm_config_invariants(
             assert not str(m_params.get("model", "")).startswith("openrouter/"), (
                 "La config local no debe apuntar a openrouter/"
             )
-            assert str(m_params.get("api_base", "")).startswith("http://mock-llm:8080")
+            _assert_local_model_api_base(model["model_name"], m_params.get("api_base"))
             assert api_key == "mock-not-a-secret" or api_key.startswith("os.environ/")
 
     if is_ci:
@@ -331,3 +342,158 @@ def test_litellm_config_negative_cases_fail_invariants() -> None:
     bad["guardrails"][0]["litellm_params"]["default_on"] = False
     with pytest.raises(AssertionError):
         _assert_litellm_config_invariants(bad, is_ci=True, gate_pricing=gate_pricing)
+
+
+# --- Fallback mínimo (Fase 3 · T0-CA5) ---
+
+
+def _assert_local_fallback(config: dict) -> None:
+    """Un único fallback, con la pausa explícita y todo en `router_settings`."""
+    router = config["router_settings"]
+    assert router.get("fallbacks") == [{"mock-primary": ["mock-secondary"]}], "fallback único"
+    assert router.get("allowed_fails") == 2, "allowed_fails explícito"
+    assert router.get("cooldown_time") == 5, "cooldown_time explícito"
+
+    other_settings = {**config["litellm_settings"], **config["general_settings"]}
+    repeated = [
+        key
+        for key in other_settings
+        if "fallback" in key or key in ("allowed_fails", "cooldown_time")
+    ]
+    assert not repeated, f"fallback fuera de router_settings: {repeated}"
+
+    names = [model["model_name"] for model in config["model_list"]]
+    for name in ("mock-primary", "mock-secondary"):
+        assert names.count(name) == 1, f"{name} debe tener un solo despliegue"
+
+
+def _load_local_config() -> dict:
+    return yaml.safe_load((ROOT / "litellm" / "config.yaml").read_text(encoding="utf-8"))
+
+
+def test_local_config_declares_single_fallback() -> None:
+    _assert_local_fallback(_load_local_config())
+
+
+@pytest.mark.parametrize(
+    ("model_name", "api_base"),
+    [
+        ("mock-secondary", "http://mock-llm:8081/v1"),
+        ("mock-chat", "http://mock-llm:8081/v1"),
+        ("mock-primary", "http://mock-llm:8080/v1"),
+        ("mock-primary", "http://example.com:8081/v1"),
+        ("mock-chat", "https://api.openai.com/v1"),
+    ],
+    ids=[
+        "secondary_en_8081",
+        "chat_en_8081",
+        "primary_en_8080",
+        "primary_host_externo",
+        "chat_host_externo",
+    ],
+)
+def test_local_model_api_base_rejects_wrong_port_or_host(model_name: str, api_base: str) -> None:
+    with pytest.raises(AssertionError, match="api_base="):
+        _assert_local_model_api_base(model_name, api_base)
+
+
+def test_local_fallback_negative_cases_fail() -> None:
+    import copy
+
+    import pytest
+
+    base = _load_local_config()
+    _assert_local_fallback(base)
+
+    def mutated(section: str, key: str, value: object) -> dict:
+        bad = copy.deepcopy(base)
+        bad[section][key] = value
+        return bad
+
+    second = [{"mock-primary": ["mock-secondary"]}, {"canary-chat": ["mock-secondary"]}]
+    duplicated = copy.deepcopy(base)
+    duplicated["model_list"].append(
+        next(m for m in base["model_list"] if m["model_name"] == "mock-primary")
+    )
+    cases = [
+        (mutated("router_settings", "fallbacks", second), "fallback único"),
+        (mutated("router_settings", "allowed_fails", None), "allowed_fails explícito"),
+        (mutated("router_settings", "cooldown_time", None), "cooldown_time explícito"),
+        (mutated("litellm_settings", "default_fallbacks", ["x"]), "fuera de router_settings"),
+        (duplicated, "un solo despliegue"),
+    ]
+    for bad, reason in cases:
+        with pytest.raises(AssertionError, match=reason):
+            _assert_local_fallback(bad)
+
+
+def test_ci_config_has_no_fallback() -> None:
+    """El canary mide un modelo concreto: un fallback cambiaría el modelo sin avisar."""
+    config = yaml.safe_load((ROOT / "litellm" / "config.ci.yaml").read_text(encoding="utf-8"))
+    for section in ("litellm_settings", "router_settings", "general_settings"):
+        assert not [key for key in config[section] if "fallback" in key]
+
+
+# --- Precios obligatorios en ambas configuraciones (Fase 3 · T4-CA4) ---
+
+
+@pytest.mark.parametrize(
+    ("config_name", "is_ci"),
+    [("config.yaml", False), ("config.ci.yaml", True)],
+    ids=["local", "ci"],
+)
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        "no_model_info",
+        "missing_input",
+        "missing_output",
+        "zero_input",
+        "zero_output",
+        "negative_input",
+        "negative_output",
+        "string_input",
+        "string_output",
+        "bool_input",
+        "bool_output",
+    ],
+)
+def test_litellm_pricing_invariants_reject_invalid_model_prices(
+    config_name: str,
+    is_ci: bool,
+    mutation: str,
+) -> None:
+    import copy
+
+    base = yaml.safe_load((ROOT / "litellm" / config_name).read_text(encoding="utf-8"))
+    gate_pricing = _load_gate_model_pricing()
+    # La configuración base válida debe pasar antes de mutar.
+    _assert_litellm_config_invariants(base, is_ci=is_ci, gate_pricing=gate_pricing)
+
+    bad = copy.deepcopy(base)
+    model = bad["model_list"][0]
+    if mutation == "no_model_info":
+        model.pop("model_info", None)
+    elif mutation == "missing_input":
+        model["model_info"].pop("input_cost_per_token", None)
+    elif mutation == "missing_output":
+        model["model_info"].pop("output_cost_per_token", None)
+    elif mutation == "zero_input":
+        model["model_info"]["input_cost_per_token"] = 0
+    elif mutation == "zero_output":
+        model["model_info"]["output_cost_per_token"] = 0.0
+    elif mutation == "negative_input":
+        model["model_info"]["input_cost_per_token"] = -1e-6
+    elif mutation == "negative_output":
+        model["model_info"]["output_cost_per_token"] = -1e-6
+    elif mutation == "string_input":
+        model["model_info"]["input_cost_per_token"] = "0.000001"  # noqa: S105
+    elif mutation == "string_output":
+        model["model_info"]["output_cost_per_token"] = "0.000002"  # noqa: S105
+    elif mutation == "bool_input":
+        model["model_info"]["input_cost_per_token"] = True
+    elif mutation == "bool_output":
+        model["model_info"]["output_cost_per_token"] = True
+
+    with pytest.raises(AssertionError):
+        _assert_litellm_config_invariants(bad, is_ci=is_ci, gate_pricing=gate_pricing)

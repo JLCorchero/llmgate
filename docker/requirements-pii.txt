@@ -1,6 +1,8 @@
 # Dependencias exactas de Presidio y spaCy exportadas desde uv.lock (excluyendo
 # paquetes ya fijados en ghcr.io/berriai/litellm:v1.114.0 como pydantic, numpy,
-# pyyaml, click, requests, regex, typing-extensions y wrapt para evitar conflictos).
+# pyyaml, click, requests, regex, typing-extensions y wrapt para evitar conflictos;
+# tampoco sqlalchemy, alembic, psycopg, mako, greenlet ni opentelemetry, que la imagen ya trae en la
+# misma versión).
 # Regenerar con: uv export --frozen --no-dev --no-hashes --no-emit-project --no-annotate
 blis==1.3.4
 catalogue==2.0.10

@@ -94,13 +94,285 @@ def _get_mock_requests(mock_url: str) -> list[dict[str, Any]]:
     return body
 
 
+def _generate_virtual_key(
+    litellm_url: str,
+    master_key: str,
+    *,
+    key_alias: str,
+    models: list[str],
+    max_budget: float | None = None,
+) -> str:
+    payload: dict[str, Any] = {"key_alias": key_alias, "models": models}
+    if max_budget is not None:
+        payload["max_budget"] = max_budget
+    status, body, raw = _http_json(
+        f"{litellm_url}/key/generate",
+        method="POST",
+        payload=payload,
+        headers={"Authorization": f"Bearer {master_key}"},
+    )
+    if status != 200 or not isinstance(body, dict) or not isinstance(body.get("key"), str):
+        raise AssertionError(f"/key/generate ({key_alias}) devolvió {status}: {raw}")
+    return str(body["key"])
+
+
+def _delete_virtual_key(litellm_url: str, master_key: str, key: str) -> None:
+    _http_json(
+        f"{litellm_url}/key/delete",
+        method="POST",
+        payload={"keys": [key]},
+        headers={"Authorization": f"Bearer {master_key}"},
+    )
+
+
+def _run_finops_cases(
+    litellm_url: str,
+    litellm_block_url: str,
+    mock_url: str,
+    master_key: str,
+) -> None:
+    """Lanza los 9 casos FinOps con claves `finrag--smoke` y `campaignpilot--smoke`."""
+    finrag_key = _generate_virtual_key(
+        litellm_url,
+        master_key,
+        key_alias="finrag--smoke",
+        models=["mock-chat", "mock-embed", "mock-primary", "mock-secondary"],
+    )
+    campaign_key = _generate_virtual_key(
+        litellm_url,
+        master_key,
+        key_alias="campaignpilot--smoke",
+        models=["mock-chat"],
+        max_budget=0.0000001,
+    )
+    finrag_headers = {"Authorization": f"Bearer {finrag_key}"}
+    campaign_headers = {"Authorization": f"Bearer {campaign_key}"}
+
+    try:
+        # 1. Éxito (chat)
+        _reset_mock(mock_url)
+        status, _, raw = _http_json(
+            f"{litellm_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-chat",
+                "messages": [{"role": "user", "content": "Consulta finops ok"}],
+            },
+            headers=finrag_headers,
+        )
+        if status != 200:
+            raise AssertionError(f"FinOps 1 (éxito): esperado 200, recibido {status}: {raw}")
+
+        # 2. Embeddings
+        _reset_mock(mock_url)
+        status, _, raw = _http_json(
+            f"{litellm_url}/v1/embeddings",
+            method="POST",
+            payload={"model": "mock-embed", "input": "Embedding finops"},
+            headers=finrag_headers,
+        )
+        if status != 200:
+            raise AssertionError(f"FinOps 2 (embeddings): esperado 200, recibido {status}: {raw}")
+
+        # 3. Stream completo
+        _reset_mock(mock_url)
+        status, raw = _http_stream(
+            f"{litellm_url}/v1/chat/completions",
+            payload={
+                "model": "mock-chat",
+                "stream": True,
+                "messages": [{"role": "user", "content": "Stream completo"}],
+            },
+            headers=finrag_headers,
+        )
+        if status != 200:
+            raise AssertionError(f"FinOps 3 (stream): esperado 200, recibido {status}: {raw}")
+        events = _sse_data_events(raw, "FinOps 3")
+        if not events or events[-1] != "[DONE]":
+            raise AssertionError("FinOps 3 (stream): falta [DONE]")
+
+        # 4. Stream cortado por el proveedor
+        _reset_mock(mock_url)
+        mode_status, _, mode_raw = _http_json(
+            f"{mock_url}/_mode", method="POST", payload={"mock-primary": "cut"}
+        )
+        if mode_status != 200:
+            raise AssertionError(f"FinOps 4: /_mode cut devolvió {mode_status}: {mode_raw}")
+        status, raw = _http_stream(
+            f"{litellm_url}/v1/chat/completions",
+            payload={
+                "model": "mock-primary",
+                "stream": True,
+                "messages": [{"role": "user", "content": "Stream cortado"}],
+            },
+            headers=finrag_headers,
+        )
+        if status != 200:
+            raise AssertionError(
+                f"FinOps 4 (stream cortado): esperado 200, recibido {status}: {raw}"
+            )
+
+        # 5. Fallback (primario 503 con PII en el error -> secundario 200)
+        _reset_mock(mock_url)
+        mode_status, _, mode_raw = _http_json(
+            f"{mock_url}/_mode", method="POST", payload={"mock-primary": "503pii"}
+        )
+        if mode_status != 200:
+            raise AssertionError(f"FinOps 5: /_mode 503 devolvió {mode_status}: {mode_raw}")
+        status, body, raw = _http_json(
+            f"{litellm_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-primary",
+                "messages": [{"role": "user", "content": "Consulta fallback"}],
+            },
+            headers=finrag_headers,
+        )
+        if status != 200 or not isinstance(body, dict) or body.get("model") != "mock-secondary":
+            raise AssertionError(
+                f"FinOps 5 (fallback): esperado 200 mock-secondary, recibido {status}: {body}"
+            )
+
+        # 6. Error del proveedor con 503pii (ambos caen para producir 503 sin fallback exitoso)
+        _reset_mock(mock_url)
+        mode_status, _, mode_raw = _http_json(
+            f"{mock_url}/_mode",
+            method="POST",
+            payload={"mock-primary": "503pii", "mock-secondary": "503pii"},
+        )
+        if mode_status != 200:
+            raise AssertionError(f"FinOps 6: /_mode 503pii devolvió {mode_status}: {mode_raw}")
+        status, _, _ = _http_json(
+            f"{litellm_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-primary",
+                "messages": [{"role": "user", "content": "Error proveedor"}],
+            },
+            headers=finrag_headers,
+        )
+        if status != 503:
+            raise AssertionError(f"FinOps 6 (503pii): esperado 503, recibido {status}")
+
+        # 7. Presupuesto agotado (422)
+        _reset_mock(mock_url)
+        status, _, raw = _http_json(
+            f"{litellm_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-chat",
+                "max_tokens": 400,
+                "messages": [{"role": "user", "content": "Presupuesto agotado"}],
+            },
+            headers=campaign_headers,
+        )
+        if status != 422:
+            raise AssertionError(f"FinOps 7 (presupuesto): esperado 422, recibido {status}: {raw}")
+
+        # 8. PII bloqueada en litellm-block
+        _reset_mock(mock_url)
+        status, _, raw = _http_json(
+            f"{litellm_block_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-chat",
+                "messages": [{"role": "user", "content": f"IBAN {RAW_IBAN}"}],
+            },
+            headers=finrag_headers,
+        )
+        if status != 400 or "pii_blocked" not in raw:
+            raise AssertionError(
+                f"FinOps 8 (pii_blocked): esperado 400 pii_blocked, recibido {status}: {raw}"
+            )
+
+        # 9. PII enmascarada en mensaje, metadatos y user
+        _reset_mock(mock_url)
+        status, _, raw = _http_json(
+            f"{litellm_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-chat",
+                "user": f"usuario {RAW_DNI}",
+                "messages": [{"role": "user", "content": f"Mi DNI es {RAW_DNI}"}],
+                "metadata": {"nota": f"ref {RAW_DNI}"},
+            },
+            headers=finrag_headers,
+        )
+        if status != 200:
+            raise AssertionError(f"FinOps 9 (pii_mask): esperado 200, recibido {status}: {raw}")
+        recorded = _get_mock_requests(mock_url)
+        if len(recorded) != 1:
+            raise AssertionError(f"FinOps 9: mock-llm recibió {len(recorded)} peticiones")
+        sent_text = json.dumps(recorded[0], ensure_ascii=False)
+        if RAW_DNI in sent_text:
+            raise AssertionError("FinOps 9: DNI sin enmascarar enviado a mock-llm")
+
+        _reset_mock(mock_url)
+    finally:
+        _delete_virtual_key(litellm_url, master_key, finrag_key)
+        _delete_virtual_key(litellm_url, master_key, campaign_key)
+
+
+def _trigger_shutdown_request(litellm_url: str, master_key: str) -> None:
+    """Envía una única petición con `finrag--smoke` justo antes de parar `litellm`."""
+    shutdown_key = _generate_virtual_key(
+        litellm_url,
+        master_key,
+        key_alias="finrag--smoke",
+        models=["mock-chat"],
+    )
+    status, _, raw = _http_json(
+        f"{litellm_url}/v1/chat/completions",
+        method="POST",
+        payload={
+            "model": "mock-chat",
+            "messages": [{"role": "user", "content": "Cierre ordenado"}],
+        },
+        headers={"Authorization": f"Bearer {shutdown_key}"},
+    )
+    if status != 200:
+        raise AssertionError(f"Shutdown: esperado 200, recibido {status}: {raw}")
+
+
+def _check_fallback(litellm_url: str, mock_url: str, auth_headers: dict[str, str]) -> None:
+    """Paso 10b: con el primario en 503 responde el secundario; al recuperarse, el primario."""
+
+    def served_models() -> tuple[str, list[str]]:
+        status, body, raw = _http_json(
+            f"{litellm_url}/v1/chat/completions",
+            method="POST",
+            payload={
+                "model": "mock-primary",
+                "messages": [{"role": "user", "content": "Consulta de estado"}],
+            },
+            headers=auth_headers,
+        )
+        if status != 200 or not isinstance(body, dict):
+            raise AssertionError(f"Paso 10b: esperado 200, recibido {status}: {raw}")
+        called = [str(item.get("model")) for item in _get_mock_requests(mock_url)]
+        return str(body.get("model")), called
+
+    _reset_mock(mock_url)
+    status, _, raw = _http_json(f"{mock_url}/_mode", method="POST", payload={"mock-primary": "503"})
+    if status != 200:
+        raise AssertionError(f"Paso 10b: POST /_mode devolvió {status}: {raw}")
+    result = served_models()
+    if result != ("mock-secondary", ["mock-primary", "mock-secondary"]):
+        raise AssertionError(f"Paso 10b: fallback inesperado: {result}")
+
+    _reset_mock(mock_url)
+    result = served_models()
+    if result != ("mock-primary", ["mock-primary"]):
+        raise AssertionError(f"Paso 10b: el primario no vuelve a responder: {result}")
+
+
 def run_smoke(
     litellm_url: str,
     litellm_block_url: str,
     mock_url: str,
     master_key: str,
 ) -> None:
-    """Ejecuta las 8 comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
+    """Ejecuta las comprobaciones HTTP del smoke contra LiteLLM y mock-llm."""
     auth_headers = {"Authorization": f"Bearer {master_key}"}
 
     # 1. Chat sin parámetro `guardrails` con DNI -> 200 y enmascarado en mock-llm.
@@ -485,16 +757,27 @@ def run_smoke(
                 check=False,
             )
 
+    _check_fallback(litellm_url, mock_url, auth_headers)
+    _run_finops_cases(litellm_url, litellm_block_url, mock_url, master_key)
+
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Smoke test de LLMGate contra LiteLLM + mock-llm.")
     parser.add_argument("--litellm-url", required=True)
     parser.add_argument("--litellm-block-url", required=True)
     parser.add_argument("--mock-url", required=True)
-    parser.add_argument("--master-key", required=True)
+    parser.add_argument("--master-key", default="")
+    parser.add_argument("--shutdown-only", action="store_true")
     args = parser.parse_args()
+    master_key = args.master_key or os.environ.get("LITELLM_MASTER_KEY", "")
+    if not master_key:
+        print("SMOKE FAIL: falta LITELLM_MASTER_KEY", file=sys.stderr)
+        return 1
     try:
-        run_smoke(args.litellm_url, args.litellm_block_url, args.mock_url, args.master_key)
+        if args.shutdown_only:
+            _trigger_shutdown_request(args.litellm_url, master_key)
+        else:
+            run_smoke(args.litellm_url, args.litellm_block_url, args.mock_url, master_key)
     except AssertionError as exc:
         print(f"SMOKE FAIL: {exc}", file=sys.stderr)
         return 1

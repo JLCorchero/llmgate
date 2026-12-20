@@ -264,3 +264,52 @@ def test_mock_llm_without_stream_keeps_json_response(mock_server: tuple[str, Mod
         assert resp.headers.get("Content-Type", "").startswith("application/json")
         body = json.loads(resp.read().decode("utf-8"))
     assert body["object"] == "chat.completion"
+
+
+# --- Modo de fallo por modelo (Fase 3 · T0-CA5) ---
+
+
+def _chat(base_url: str, model: str, **extra: Any) -> tuple[int, Any]:
+    payload = {"model": model, "messages": [{"role": "user", "content": "hola"}], **extra}
+    return _request(base_url, "/v1/chat/completions", method="POST", payload=payload)
+
+
+@pytest.mark.parametrize("extra", [{}, {"stream": True}], ids=["json", "stream"])
+def test_mock_llm_failure_mode_only_affects_its_model(
+    mock_server: tuple[str, ModuleType], extra: dict[str, Any]
+) -> None:
+    base_url, _ = mock_server
+    _request(base_url, "/_reset", method="POST")
+
+    mode_status, _ = _request(base_url, "/_mode", method="POST", payload={"mock-primary": "503"})
+    assert mode_status == 200
+
+    status, body = _chat(base_url, "mock-primary", **extra)
+    assert status == 503
+    assert body == {"error": {"message": "mock_unavailable", "type": "server_error"}}
+    assert _chat(base_url, "mock-secondary")[0] == 200
+
+    _, recorded = _request(base_url, "/_requests")
+    assert [item["model"] for item in recorded] == ["mock-primary", "mock-secondary"]
+    _request(base_url, "/_reset", method="POST")
+
+
+def test_mock_llm_reset_clears_failure_mode(mock_server: tuple[str, ModuleType]) -> None:
+    base_url, _ = mock_server
+    _request(base_url, "/_mode", method="POST", payload={"mock-primary": "503"})
+    assert _chat(base_url, "mock-primary")[0] == 503
+
+    _request(base_url, "/_reset", method="POST")
+
+    assert _chat(base_url, "mock-primary")[0] == 200
+
+
+def test_mock_llm_rejects_unknown_failure_mode(mock_server: tuple[str, ModuleType]) -> None:
+    base_url, _ = mock_server
+    _request(base_url, "/_reset", method="POST")
+
+    status, body = _request(base_url, "/_mode", method="POST", payload={"mock-primary": "otro"})
+
+    assert status == 400
+    assert body == {"error": "invalid_mode"}
+    assert _chat(base_url, "mock-primary")[0] == 200
