@@ -461,7 +461,11 @@ class FinopsLogger(CustomLogger):
                 key_alias = _extract_alias(user_api_key_dict)
                 if "BudgetExceededError" in names:
                     status = "budget_exceeded"
-                elif key_alias is not None and code not in (401, 403):
+                elif (
+                    key_alias is not None
+                    and code not in (401, 403)
+                    and (code is None or code < 500)
+                ):
                     status = "invalid_request"
                 else:
                     return None

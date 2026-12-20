@@ -71,6 +71,13 @@ docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
   --entrypoint /app/.venv/bin/python3 \
   migrate /app/scripts/smoke_events.py
 
+# Caídas y recuperación de la base (T3b) con clave dedicada llmgate--smoke.
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+uv run python scripts/smoke_outage.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --litellm-url "http://127.0.0.1:${LITELLM_PORT}"
+
 # Cierre ordenado: lanza una petición y para los proxies al instante; la fila debe persistirse.
 # Con ellos parados se buscan PII, IP y cabeceras en todas las tablas de las dos bases.
 LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
