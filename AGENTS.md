@@ -2,13 +2,13 @@
 
 Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y CampaignPilot: filtrado de PII española (Presidio), Eval Gate continuo en CI y control de coste/presupuesto/fallback con observabilidad. Cierre acotado con un mini servidor MCP de solo lectura.
 
-- Repo: `llmgate` (privado hasta el cierre; cierre público híbrido de v2.3.6 + Prompt D).
+- Repo: `llmgate` (privado hasta el cierre; cierre público híbrido de v2.3.7 + Prompt D).
 - Paquete Python: `llmgate` (`src/llmgate/`).
 - Índice vivo: `SPEC.md` · Estado: `MEMORY.md` · Decisiones: `docs/adr/` · Planes y auditorías: `docs/phases/`.
 
 ## Invariantes del proyecto (no negociables)
 1. **Reproducibilidad local a 0 €:** `docker compose` completo en local (LiteLLM + PostgreSQL + Phoenix + API + panel); ningún test de `make check` hace red ni gasta.
-2. **Presupuesto global del portfolio:** `≤ 20 €/mes` compartido (excepcional `25–30 €/mes` justificado). Coste mensual marginal de LLMGate: **0 €**. Ningún proveedor de pago sin tope duro (prepago o `max_budget` que corte). Fuente de verdad de solo lectura: `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (no se edita sin confirmación del usuario).
+2. **Presupuesto global del portfolio:** `≤ 40 €/mes` compartido. Coste mensual marginal de LLMGate: **0 €**. Ningún proveedor de pago sin tope duro (prepago o `max_budget` que corte). Fuente de verdad de solo lectura: `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (no se edita sin confirmación del usuario).
 3. **Stack:** Python 3.12+ (`uv`, `ruff`, `pytest`), FastAPI + Pydantic v2, PostgreSQL + Alembic, LiteLLM Proxy (versión fijada), Microsoft Presidio, OpenTelemetry + Arize Phoenix local, SDK oficial `mcp`; UI en React (Vite) + TypeScript + Tailwind. `Makefile` con `make check` y `make smoke`.
 4. **Fuera de alcance (YAGNI):** caché semántica, Locust, Grafana, Kubernetes, Langfuse, Azure, **Streamlit (prohibido)**. No reimplementar el enrutado de LiteLLM.
 5. **Privacidad:** ningún texto con PII sin filtrar sale hacia un proveedor externo (guardrail con `default_on: true`); datasets solo sintéticos (checksums válidos, cero PII real); nunca se registra el texto original en logs, trazas, errores ni BD (`turn_off_message_logging: true`; solo tipo de entidad, recuento, acción y hash salado).
@@ -16,7 +16,7 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 7. **Sin punto único de fallo:** la integración con FinRAG y CampaignPilot (`LLM_BASE_URL`) es opcional; sus demos públicas no dependen de LLMGate. Sin proxy público desplegado.
 8. **Cero secretos** en Git y en Obsidian; nunca leer ni imprimir `.env` (solo comprobar que la variable existe).
 
-## Protocolo SDD + TDD (v2.3.6)
+## Protocolo SDD + TDD (v2.3.7)
 
 ### Parámetros
 - Esfuerzo: todos en `medium` (`high` solo por orden explícita del usuario), **salvo Gemini 4 Neon al pre-revisar planes/ADR de Opus (`high`)**; las auditorías de cierre van en `medium` y en un **worker diferente**.
@@ -33,7 +33,7 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 - dependencias: `pyproject.toml`, `uv.lock`, `web/package.json`, `web/package-lock.json`
 
 ### Rutas de infraestructura (worker solo si el ticket lo declara; revisión estricta del Orquestador)
-- `litellm/config.yaml`, `docker/` (Dockerfile de LiteLLM + Presidio), `docker-compose.yml`, `migrations/`, `.github/workflows/`
+- `litellm/` (todas las configuraciones), `docker/` (Dockerfile de LiteLLM + Presidio), `docker-compose*.yml`, `migrations/`, `.github/workflows/`
 - Todo cambio aquí exige en la revisión: `default_on: true` y `turn_off_message_logging: true` intactos, `num_retries: 0`, versiones fijadas y ningún secreto.
 
 ### Agentes
@@ -41,9 +41,9 @@ Capa fina de LLMOps sobre **LiteLLM Proxy** para operar en producción FinRAG y 
 |---|---|---|---|
 | Orquestador | Claude Opus 5.5 (`claude-opus-5-5`, medium) | Claude Code | SPEC, CA, revisión de tests, enrutamiento, YAGNI, smoke, commits, merges, MEMORY.md y notas de Obsidian |
 | Implementador A | Claude Haiku 5.5 (`claude-haiku-5-5`) | Subagente de Opus; worker de Orca (`--agent claude --model claude-haiku-5-5`) si es largo o visible | 1–3 ficheros de un módulo, lógica pura, fixtures, docs acotadas |
-| Implementador B | Gemini 4 Hydrogen (`gemini-4-hydrogen-medium`) | Antigravity CLI (`agy`), worker de Orca (`--agent antigravity --model gemini-4-hydrogen-medium --surface terminal --worktree path:<RUTA_REPO>`) | Multi-módulo, integraciones, esquemas complejos, contexto >200 KB. Comparte cuota de Antigravity con Neon: si se agota, el respaldo es Haiku 5.5 troceando el ticket y **nunca se pospone la auditoría de Neon** |
-| Documentador | Gemini 4 Hydrogen (`medium`, o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
-| Auditor | Gemini 4 Neon (`gemini-4-neon-high` en planes/ADR; `gemini-4-neon-medium` en auditorías) | Antigravity CLI (`agy`), **worker distinto** para auditoría frente al de pre-revisión | Pre-revisión de planes/ADR de Opus (`high`) + auditoría de cierre en sesión limpia (`medium`). **Nunca usa el mismo modelo que el Implementador del ticket auditado** (riesgo conocido aceptado: Neon y Hydrogen comparten familia Gemini, mitigado por modelo distinto y sesión limpia). Formato: Veredicto (`APROBADO` / `APROBADO CON CONDICIONES` / `BLOQUEADO`) + `P0/P1/P2` × `aplicable-directo`/`escalar` + 2–3 preguntas de desafío. Nunca un "todo bien" sin mejoras |
+| Implementador B | Gemini Helium (`gemini-helium-medium`) | Antigravity CLI (`agy`), worker de Orca (`--agent antigravity --model gemini-helium-medium --surface terminal --worktree path:<RUTA_REPO>`) | Multi-módulo, integraciones, esquemas complejos, contexto >200 KB. Pasar siempre `medium` explícito (Helium trae `high` por defecto). Comparte cuota de Antigravity con Neon: si se agota, el respaldo es Haiku 5.5 troceando el ticket y **nunca se pospone la auditoría de Neon** |
+| Documentador | Gemini Helium (`medium`, o Haiku 5.5 si es corto) | Igual que el implementador | Docstrings y guías si cambia la API o el CLI; el README principal lo redacta Opus |
+| Auditor | Gemini 4 Neon (`gemini-4-neon-high` en planes/ADR; `gemini-4-neon-medium` en auditorías) | Antigravity CLI (`agy`), **worker distinto** para auditoría frente al de pre-revisión | Pre-revisión de planes/ADR de Opus (`high`) + auditoría de cierre en sesión limpia (`medium`). **Nunca usa el mismo modelo que el Implementador del ticket auditado** (riesgo conocido aceptado: Neon y Helium comparten familia Gemini, mitigado por modelo distinto y sesión limpia; si se agota la cuota de Antigravity, la auditoría de Neon nunca se pospone). Formato: Veredicto (`APROBADO` / `APROBADO CON CONDICIONES` / `BLOQUEADO`) + `P0/P1/P2` × `aplicable-directo`/`escalar` + 2–3 preguntas de desafío. Nunca un "todo bien" sin mejoras |
 
 - Los workers no hacen commit ni merge, no tocan rutas protegidas y no escriben fuera del repo. Informan con `worker_done` (incluida la salida de tests) o `ask`.
 - **Aislamiento sin `opencode.json`:** al ejecutar B en Antigravity, la protección descansa en `--worktree path:<RUTA_REPO>`, la regla de aislamiento del repo y la revisión de `git status`/`git diff` del Orquestador antes de cada commit.
@@ -80,9 +80,7 @@ Se crean en Fase 0 y se actualizan al cerrar cada fase (Etapa 5).
 - **Al finalizar y hacer público el repo:** archivar `AGENTS.md` y `MEMORY.md` completos (con Prompt 1 de ajuste puntual y Prompt 2 de fase nueva, formato FinRAG/DemandCast) en `~/Documents/Obsidian/AGENTS proyectos terminados/LLMGate — Archivo operativo (AGENTS y MEMORY).md`; dejar en GitHub un `AGENTS.md` público minimalista (~20 líneas, agnóstico) y retirar `MEMORY.md`, `.agents/`, `.claude/`, `opencode.json` y `skills-lock.json` (`git rm` + `.gitignore`).
 
 ### Skills
-- Cada spec nombra las skills que el worker lee antes de la Entrega 1 (`.agents/skills/<x>/SKILL.md`).
-- `AGENTS.md` y `SPEC.md` prevalecen sobre la skill. Una skill nunca justifica dependencias sin ADR.
-- Excluir las skills que envían código o datos a servicios externos.
+- Una skill nunca justifica dependencias sin ADR, y se excluyen las que envían código o datos a servicios externos.
 
 ## Módulos activos (§2b, calibrados con Prompt A el 2026-12-17)
 - **ML / LLM / Evaluación (desde Fase 1):** umbrales pre-registrados en `policies/` antes de medir; split fijo `calibration`/`test` estratificado, prohibido ajustar contra `test`; desempate determinista de *spans* `(-score, -(end-start), start, end, entity)`; en CI, veredicto `PASS`/`FAIL`/`INCONCLUSIVE` con códigos de salida `0`/`1`/`2` y tope duro por ejecución. Ejecuciones largas o con cuota, fuera del ciclo del ticket.

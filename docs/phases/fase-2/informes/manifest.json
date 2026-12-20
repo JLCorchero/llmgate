@@ -1,0 +1,150 @@
+{
+  "descargado": "2026-12-18",
+  "nota": "Informes originales de GitHub Actions, sin modificar. model sale de litellm/config.ci.yaml en el commit del run. commit_actual es el commit equivalente (mismo árbol) tras limpiar el historial. report_created_at es la fecha del informe guardado: en runs repetidos corresponde al último intento.",
+  "runs": [
+    {
+      "run_id": 50246874047,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50246874047",
+      "run_created_at": "2026-12-18T07:17:22Z",
+      "event": "pull_request",
+      "branch": "fase-2-eval-gate",
+      "commit_run": "1aa99949ccde72b504bd1d64fed3c7a5a46fa926",
+      "commit_actual": "49c7c0be2999102d247f368d9d6a4fac4070a35e",
+      "model": [
+        "openrouter/openai/gpt-4.1-nano"
+      ],
+      "origin": "real",
+      "verdict": "INCONCLUSIVE",
+      "passed": 5,
+      "charged_usd": 0.0012465000000000002,
+      "sha256": "469f51745576d166f876988e08ad58614265680eaf344e6fcee0c622823e96c6",
+      "report_created_at": "2026-12-18T07:38:42Z"
+    },
+    {
+      "run_id": 50250313769,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50250313769",
+      "run_created_at": "2026-12-18T07:42:22Z",
+      "event": "pull_request",
+      "branch": "fase-2-eval-gate",
+      "commit_run": "d0d1d88e9d91168faba30af494c1da3dd53836f8",
+      "commit_actual": "86a34a21713100640d9b49be8e84ee91ba810103",
+      "model": [
+        "openrouter/openai/gpt-4.1-nano"
+      ],
+      "origin": "real",
+      "verdict": "INCONCLUSIVE",
+      "passed": 5,
+      "charged_usd": 0.0012465000000000002,
+      "sha256": "86a24d778fe09e2f1da00f97334dc49d587eca047048a005326b539770fd0983",
+      "report_created_at": "2026-12-18T07:45:18Z"
+    },
+    {
+      "run_id": 50256853982,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50256853982",
+      "run_created_at": "2026-12-18T08:26:50Z",
+      "event": "pull_request",
+      "branch": "fase-2-eval-gate",
+      "commit_run": "bca7def2c669273faa17d9642ac519e172568955",
+      "commit_actual": "c54301d3686cd2b2fbca43b3b915acf9ad877e52",
+      "model": [
+        "openrouter/mistralai/ministral-14b-2512"
+      ],
+      "origin": "real",
+      "verdict": "FAIL",
+      "passed": 10,
+      "charged_usd": 0.002267,
+      "sha256": "6c90a035ce61c43ff40f2fbf086238e7cecf018449cccae82c4ebd54772287b1",
+      "report_created_at": "2026-12-18T08:29:51Z"
+    },
+    {
+      "run_id": 50258021748,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50258021748",
+      "run_created_at": "2026-12-18T08:34:28Z",
+      "event": "pull_request",
+      "branch": "fase-2-eval-gate",
+      "commit_run": "f7c73fd3e05506fec578fb51f45d5efb48505fc2",
+      "commit_actual": "2b85038ff0e4c8bfa024de24d3f197fc432a4378",
+      "model": [
+        "openrouter/mistralai/ministral-14b-2512"
+      ],
+      "origin": "real",
+      "verdict": "PASS",
+      "passed": 12,
+      "charged_usd": 0.0024755,
+      "sha256": "90f00e0a8dddfafefc29b9f9fdfd2aec658ccb83a751268bbe79b37fe7f5eca6",
+      "report_created_at": "2026-12-18T08:40:53Z"
+    },
+    {
+      "run_id": 50259727998,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50259727998",
+      "run_created_at": "2026-12-18T08:45:49Z",
+      "event": "pull_request",
+      "branch": "demo/eval-gate-rojo",
+      "commit_run": "9b13db8094ad2d0b3341981e61eee4861c87fff4",
+      "commit_actual": "e3bb2f1d298ee1f4a50c920334ca339deb320da6",
+      "model": [
+        "openrouter/mistralai/ministral-14b-2512"
+      ],
+      "origin": "real",
+      "verdict": "FAIL",
+      "passed": 7,
+      "charged_usd": 0.002405,
+      "sha256": "c47d5452794e485e1e0feaec1107f3f99a25277e72e03208fab2debaa036dea2",
+      "report_created_at": "2026-12-18T08:49:02Z"
+    },
+    {
+      "run_id": 50264169970,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50264169970",
+      "run_created_at": "2026-12-18T09:14:04Z",
+      "event": "pull_request",
+      "branch": "demo/eval-gate-rojo",
+      "commit_run": "e3bb2f1d298ee1f4a50c920334ca339deb320da6",
+      "commit_actual": "e3bb2f1d298ee1f4a50c920334ca339deb320da6",
+      "model": [
+        "openrouter/mistralai/ministral-14b-2512"
+      ],
+      "origin": "real",
+      "verdict": "FAIL",
+      "passed": 7,
+      "charged_usd": 0.002405,
+      "sha256": "c88b7b5fb77dd9e9cc9ff365ba4dbef1afc612df524e0156c0c0d1bbd4dcd242",
+      "report_created_at": "2026-12-18T09:17:18Z"
+    },
+    {
+      "run_id": 50264172003,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50264172003",
+      "run_created_at": "2026-12-18T09:14:05Z",
+      "event": "pull_request",
+      "branch": "fase-2-eval-gate",
+      "commit_run": "a12117a09d699ce7262ef8228fafd4f045e40f0e",
+      "commit_actual": "a12117a09d699ce7262ef8228fafd4f045e40f0e",
+      "model": [
+        "openrouter/mistralai/ministral-14b-2512"
+      ],
+      "origin": "real",
+      "verdict": "PASS",
+      "passed": 12,
+      "charged_usd": 0.0024755,
+      "sha256": "90f00e0a8dddfafefc29b9f9fdfd2aec658ccb83a751268bbe79b37fe7f5eca6",
+      "report_created_at": "2026-12-18T09:16:50Z"
+    },
+    {
+      "run_id": 50264875113,
+      "run_url": "https://github.com/JLCorchero/llmgate/actions/runs/50264875113",
+      "run_created_at": "2026-12-18T09:18:22Z",
+      "event": "push",
+      "branch": "main",
+      "commit_run": "fd61f619cf4aa50d799ad76e2ccc8a675965fa19",
+      "commit_actual": "fd61f619cf4aa50d799ad76e2ccc8a675965fa19",
+      "model": [
+        "openrouter/mistralai/ministral-14b-2512"
+      ],
+      "origin": "real",
+      "verdict": "PASS",
+      "passed": 12,
+      "charged_usd": 0.0024755,
+      "sha256": "90f00e0a8dddfafefc29b9f9fdfd2aec658ccb83a751268bbe79b37fe7f5eca6",
+      "report_created_at": "2026-12-18T09:21:20Z"
+    }
+  ]
+}

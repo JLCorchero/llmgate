@@ -6,17 +6,20 @@
 - Canary: `openrouter/mistralai/ministral-14b-2512`. Primera línea base publicada desde `main` (12/12); el artefacto caduca a los 90 días (2027-03-18). Falta ver un PR comparado contra ella.
 - Cada push a un PR que toque el gate, y cada fusión que lo toque, lanza un canary de pago (~0,0025 $).
 - Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
-- **Siguiente:** **preguntar al usuario antes de abrir la Fase 3**. Antes de empezarla, recarga de OpenRouter de 4–5 $ con su confirmación.
+- **Fase 3: plan v4 aprobado**, en `docs/phases/fase-3/plan.md` (rama `fase-3-plan`). Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
+- **Siguiente:** v4 aprobada por el usuario (2026-12-20). T0b en la rama `fase-3-ci`, con PR propio; después, T0 en `fase-3a-finops` y ADR-004. Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
+- Informes `eval-report` de la Fase 2 (8) y primera línea base guardados en `docs/phases/fase-2/informes/`, con manifiesto.
+- OpenRouter: recarga hecha (2026-12-18, dato del usuario); falta que confirme el saldo antes del experimento.
 - Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
-- SDD + TDD v2.3.6: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
+- SDD + TDD v2.3.7: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
 - Rutas protegidas (solo Orquestador): SPEC/AGENTS/MEMORY, `prompts/`, `policies/`, `evals/`, `src/llmgate/api/schemas.py`, `docs/adr/`, dependencias.
-- Rutas de infraestructura (worker solo si el ticket lo declara): `litellm/config.yaml`, `docker/`, `docker-compose.yml`, `migrations/`, `.github/workflows/`.
+- Rutas de infraestructura (worker solo si el ticket lo declara): `litellm/`, `docker/`, `docker-compose*.yml`, `migrations/`, `.github/workflows/`.
 - Solo el Orquestador escribe en Obsidian (2 notas de LLMGate). `Pagos infraestructuras.md` es de solo lectura.
 
 ## Invariantes
-- 0 € en local · coste mensual marginal 0 € · tope global del portfolio ≤ 20 €/mes.
+- 0 € en local · coste mensual marginal 0 € · tope global del portfolio ≤ 40 €/mes.
 - Sin Streamlit, Langfuse, Grafana, K8s, Azure, Locust ni caché semántica.
 - Nunca texto con PII hacia el proveedor ni en logs, trazas o BD.
 - Canary: máximo 12 casos en total, ≤ 0,10 $/ejecución (LiteLLM + cortacircuitos propio); dataset completo solo en manual/pre-release.
@@ -26,7 +29,7 @@
 - Nombre: **LLMGate** (repo `llmgate`, paquete `llmgate`). El directorio local sigue siendo `LLMOps liger`.
 - Panel: React + API de solo lectura en local; versión estática con datos reales exportados en Vercel Hobby para la demo pública.
 - Canary en CI: modelo pequeño estable de pago vía bolsa OpenRouter con tope duro por ejecución (≤ 0,10 $); `:free`/Groq solo en local y en tests de fallback. Fallo de red/cuota = `INCONCLUSIVE`, separado de regresión.
-- Repo privado hasta el cierre (cierre público híbrido v2.3.6 + Prompt D).
+- Repo privado hasta el cierre (cierre público híbrido v2.3.7 + Prompt D).
 - Rutas protegidas en modo mixto (ver Reglas clave).
 - Bolsa OpenRouter (~3,32 $): experimento de ahorro ≤ 2 $; **recarga de 4–5 $ antes de la Fase 3** con confirmación previa.
 - `ES_PHONE`: se exige `+34` o contexto (prioridad 0 FP).
