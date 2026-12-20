@@ -125,6 +125,26 @@ def test_offline_downgrade_0002_restores_previous_checks_without_deleting_data()
         ) in sql
 
 
+def test_offline_upgrade_0003_adds_experiment_column_and_check() -> None:
+    sql = _normalize(
+        _render_offline_sql("upgrade", "0002_call_type_other:0003_eval_runs_experiment")
+    )
+    assert "ALTER TABLE eval_runs ADD COLUMN experiment JSONB" in sql
+    assert "CONSTRAINT ck_eval_runs_experiment CHECK" in sql
+    assert "experiment IS NULL OR" in sql
+    assert "kind = 'experiment'" in sql
+    assert "jsonb_typeof(experiment) = 'object'" in sql
+
+
+def test_offline_downgrade_0003_drops_check_and_experiment_column() -> None:
+    sql = _normalize(
+        _render_offline_sql("downgrade", "0003_eval_runs_experiment:0002_call_type_other")
+    )
+    assert "ALTER TABLE eval_runs DROP CONSTRAINT ck_eval_runs_experiment" in sql
+    assert "ALTER TABLE eval_runs DROP COLUMN experiment" in sql
+    assert "DROP TABLE" not in sql.upper()
+
+
 def test_validate_database_url_accepts_and_normalizes_valid_urls() -> None:
     raw = "postgresql://owner:pw@postgres:5432/llmgate"
     expected = "postgresql+psycopg://owner:pw@postgres:5432/llmgate"

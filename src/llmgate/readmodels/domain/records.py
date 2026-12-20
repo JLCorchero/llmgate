@@ -9,6 +9,25 @@ from llmgate.readmodels.domain.views import ExperimentResult
 
 
 @dataclass(frozen=True)
+class LlmRecord:
+    """Fila de `llm_events` sin `request_id`. `LlmEvent` tiene estos mismos campos."""
+
+    origin: Origin
+    provenance: str | None
+    occurred_at: datetime
+    project: str
+    model_requested: str
+    model_served: str | None
+    status: str
+    input_tokens: int | None
+    output_tokens: int | None
+    cost_usd: Decimal | None
+    latency_ms: int | None
+    fallback_used: bool
+    error_category: str | None
+
+
+@dataclass(frozen=True)
 class BudgetRecord:
     """Fila de `budgets` sin `key_alias`."""
 

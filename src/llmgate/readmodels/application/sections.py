@@ -15,8 +15,7 @@ from decimal import Decimal
 from statistics import median
 
 from llmgate.finops.domain.budget import budget_status
-from llmgate.finops.domain.event import LlmEvent
-from llmgate.readmodels.domain.records import BudgetRecord, EvalRunRecord
+from llmgate.readmodels.domain.records import BudgetRecord, EvalRunRecord, LlmRecord
 from llmgate.readmodels.domain.views import (
     BudgetRow,
     BudgetsSection,
@@ -182,11 +181,11 @@ def pii(store: ReadStore, *, limit: int | None = None, offset: int = 0) -> PiiSe
     )
 
 
-def _model_of(event: LlmEvent) -> str:
+def _model_of(event: LlmRecord) -> str:
     return event.model_requested if event.model_served is None else event.model_served
 
 
-def _event_costs(group: Sequence[LlmEvent]) -> CostRow:
+def _event_costs(group: Sequence[LlmRecord]) -> CostRow:
     amounts = [event.cost_usd for event in group]
     latencies = [event.latency_ms for event in group if event.latency_ms is not None]
     return CostRow(
@@ -223,7 +222,7 @@ def _gate_costs(group: Sequence[EvalRunRecord]) -> CostRow:
     )
 
 
-def _budget_row(record: BudgetRecord, start: datetime, events: Sequence[LlmEvent]) -> BudgetRow:
+def _budget_row(record: BudgetRecord, start: datetime, events: Sequence[LlmRecord]) -> BudgetRow:
     amounts = [event.cost_usd for event in events]
     unknown = amounts.count(None)
     # Sin actividad el gasto es 0 de verdad; con actividad y ningún coste conocido, es nulo.

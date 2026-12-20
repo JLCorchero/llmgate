@@ -3,8 +3,7 @@
 from collections.abc import Sequence
 from typing import Protocol
 
-from llmgate.finops.domain.event import LlmEvent
-from llmgate.readmodels.domain.records import BudgetRecord, EvalRunRecord, PiiRecord
+from llmgate.readmodels.domain.records import BudgetRecord, EvalRunRecord, LlmRecord, PiiRecord
 
 
 class ReadStoreUnavailable(Exception):
@@ -14,7 +13,7 @@ class ReadStoreUnavailable(Exception):
 class ReadStore(Protocol):
     """Lectura completa de cada tabla: el volumen es el de un entorno local."""
 
-    def llm_events(self) -> Sequence[LlmEvent]: ...
+    def llm_events(self) -> Sequence[LlmRecord]: ...
 
     def budgets(self) -> Sequence[BudgetRecord]: ...
 
