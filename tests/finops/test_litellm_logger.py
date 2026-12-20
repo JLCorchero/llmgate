@@ -1391,3 +1391,61 @@ def test_unexpected_build_error_loses_only_that_event(
     assert len(_llm_events(store)) == 1
     assert len(_loss_warnings(caplog)) == 1
     assert DNI not in caplog.text
+
+
+# ---------------------------------------------------------------------------
+# Caídas de la base (T3b)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("status_code", [500, 503])
+def test_proxy_outage_before_pre_call_creates_no_row(status_code: int) -> None:
+    """El proxy no puede verificar el gasto: no es un error del cliente ni del proveedor."""
+    logger, store, _, _, _, _ = _make_harness()
+
+    async def _run() -> None:
+        await logger.async_post_call_failure_hook(
+            request_data={"model": "mock-chat", "call_type": "acompletion"},
+            original_exception=ServiceUnavailableError(status_code=status_code),
+            user_api_key_dict=_key("llmgate--smoke"),
+        )
+        await logger.async_close_proxy()
+
+    asyncio.run(_run())
+    assert _llm_events(store) == []
+
+
+def test_untracked_499_border_is_still_recorded() -> None:
+    logger, store, _, _, _, _ = _make_harness()
+
+    async def _run() -> None:
+        await logger.async_post_call_failure_hook(
+            request_data={"model": "mock-chat", "call_type": "acompletion"},
+            original_exception=BadRequestError(499),
+            user_api_key_dict=_key("llmgate--smoke"),
+        )
+        await logger.async_close_proxy()
+
+    asyncio.run(_run())
+    assert len(_llm_events(store)) == 1
+
+
+def test_events_wait_for_the_store_and_are_saved_once_on_recovery(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    store = InMemoryEventStore(failures=[StoreUnavailable("db down")] * 3)
+    logger, _, _, _, _, _ = _make_harness(store=store)
+
+    async def _run() -> None:
+        for _ in range(2):
+            await _succeed(logger, await _start_request(logger))
+        for _ in range(3):
+            await logger.flush_once()
+            assert store.events == []
+        await logger.flush_once()
+
+    with caplog.at_level(logging.WARNING, logger=LOGGER_NAME):
+        asyncio.run(_run())
+    assert len({event.request_id for event in _llm_events(store)}) == 2
+    assert len(store.events) == 2
+    assert _loss_warnings(caplog) == []
