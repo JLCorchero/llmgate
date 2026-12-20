@@ -27,7 +27,8 @@ from llmgate.finops.ports import EventTracer
 TOKEN = "tok-phoenix-test-local"  # noqa: S105
 SEEDED_ERROR_BODY = "PROVIDER_SECRET_ERR_BODY_991"
 T_END = datetime(2026, 12, 20, 12, 0, 5, 250_000, tzinfo=UTC)
-T_END_NS = int(T_END.timestamp() * 1_000_000_000)
+# Aritmética entera: en coma flotante se pierden 128 ns.
+T_END_NS = int(T_END.timestamp()) * 1_000_000_000 + T_END.microsecond * 1_000
 
 
 class _MonoClock:

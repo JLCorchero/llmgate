@@ -189,7 +189,7 @@ def test_close_closes_recorder_before_tracer_within_five_seconds() -> None:
     assert len(tracer.closed_timeouts) == 1
     timeout = tracer.closed_timeouts[0]
     assert 0.0 <= timeout <= 5.0
-    assert timeout <= pytest.approx(5.0 - 1.2)
+    assert timeout <= 5.0 - 1.2 + 1e-9
 
 
 def test_close_tracer_error_does_not_break_shutdown() -> None:
