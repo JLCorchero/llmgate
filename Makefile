@@ -17,6 +17,7 @@ check: structure lint format-check test web-check ## Lint + formato + tests + es
 
 structure: ## Comprobaciones de esqueleto e higiene de secretos
 	@scripts/check_skeleton.sh
+	@uv run --frozen python scripts/check_public_docs.py
 
 lint: ## ruff check (desde Fase 1)
 ifneq ($(HAS_PY),)

@@ -6,14 +6,14 @@ cd "$(dirname "$0")/.."
 fail=0
 err() { echo "ERROR: $*" >&2; fail=1; }
 
-for f in AGENTS.md MEMORY.md SPEC.md README.md .gitignore .env.example Makefile \
+for f in AGENTS.md SPEC.md README.md LICENSE .gitignore .env.example Makefile \
          docs/adr/ADR-001-stack-coste-litellm.md docs/adr/ADR-002-pii-espana-eval-gate.md; do
   [[ -f "$f" ]] || err "falta $f"
 done
 
 max_lines() { local n; n=$(wc -l < "$1" | tr -d ' '); (( n <= $2 )) || err "$1 tiene $n líneas (máx. $2)"; }
 max_lines SPEC.md 120
-max_lines MEMORY.md 150
+max_lines AGENTS.md 30
 
 grep -qxF '.env' .gitignore || err ".gitignore no ignora .env"
 
