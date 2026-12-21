@@ -10,7 +10,7 @@ import type {
 } from "../contract";
 import { formatCount, formatDateTime, formatPercent } from "../lib/format";
 import { PII_ACTION_LABELS } from "../lib/labels";
-import { VerdictBadge } from "./Badges";
+import { OriginBadge, VerdictBadge } from "./Badges";
 import { BudgetStatusIcon } from "./Icons";
 
 interface SliceState<T> {
@@ -116,39 +116,115 @@ function ExperimentTile({ state }: { state: SliceState<CostsSection> }) {
   );
 }
 
-function BudgetsTile({ state }: { state: SliceState<BudgetsSection> }) {
+const ORIGIN_ORDER: Array<BudgetRow["origin"]> = ["real", "simulated"];
+
+/** Orígenes presentes, en orden fijo: lo real y lo simulado nunca se cuentan juntos. */
+function originsIn(rows: Array<{ origin: BudgetRow["origin"] }>): Array<BudgetRow["origin"]> {
+  return ORIGIN_ORDER.filter((origin) => rows.some((row) => row.origin === origin));
+}
+
+function BudgetStatusList({ rows }: { rows: BudgetRow[] }) {
   const counts = new Map<BudgetRow["status"], number>();
-  if (state.data) {
-    for (const row of state.data.items) {
-      counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
-    }
+  for (const row of rows) {
+    counts.set(row.status, (counts.get(row.status) ?? 0) + 1);
   }
   const activeStatuses = BUDGET_STATUS_ORDER.filter((status) => (counts.get(status) ?? 0) > 0);
+  return (
+    <ul className="space-y-1">
+      {activeStatuses.map((status) => {
+        const key = status === null ? "null" : status;
+        return (
+          <li
+            key={key}
+            className={`tabular flex items-center gap-1.5 text-note font-medium ${BUDGET_TEXT_CLASSES[key]}`}
+          >
+            <BudgetStatusIcon status={status} />
+            <span>
+              {formatCount(counts.get(status) ?? 0)} {BUDGET_SHORT_PHRASES[key]}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function BudgetsTile({ state }: { state: SliceState<BudgetsSection> }) {
+  const rows = state.data?.items ?? [];
+  const origins = originsIn(rows);
 
   return (
     <div className="kpi-card glass-panel flex min-w-0 flex-col justify-start gap-2 rounded-lg px-4 py-3.5">
       <p className="text-note font-medium text-muted">Presupuesto</p>
       {state.loading || state.error !== null ? (
         <TileStateMessage loading={state.loading} error={state.error} />
-      ) : activeStatuses.length === 0 ? (
+      ) : origins.length === 0 ? (
         <p className="text-body text-muted">Sin presupuestos</p>
       ) : (
-        <ul className="space-y-1">
-          {activeStatuses.map((status) => {
-            const count = counts.get(status) ?? 0;
-            const key = status === null ? "null" : status;
-            return (
-              <li
-                key={key}
-                className={`tabular flex items-center gap-1.5 text-note font-medium ${BUDGET_TEXT_CLASSES[key]}`}
-              >
-                <BudgetStatusIcon status={status} />
-                <span>
-                  {formatCount(count)} {BUDGET_SHORT_PHRASES[key]}
-                </span>
-              </li>
-            );
-          })}
+        <div className="space-y-2">
+          {origins.map((origin) => (
+            <div key={origin} className="flex flex-wrap items-start gap-2">
+              <OriginBadge origin={origin} />
+              <BudgetStatusList rows={rows.filter((row) => row.origin === origin)} />
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface PiiStats {
+  events: number;
+  entities: number;
+}
+
+/** Cuenta eventos y entidades por acción dentro de un único origen. */
+function piiStatsByAction(rows: PiiRow[]): Array<[PiiRow["action"], PiiStats]> {
+  const byAction = new Map<PiiRow["action"], PiiStats>();
+  for (const row of rows) {
+    const current = byAction.get(row.action) ?? { events: 0, entities: 0 };
+    const entityTotal = row.entities.reduce((acc, entry) => acc + entry.count, 0);
+    byAction.set(row.action, {
+      events: current.events + row.events,
+      entities: current.entities + entityTotal,
+    });
+  }
+  return PII_ACTION_ORDER.filter((action) => byAction.has(action))
+    .map((action): [PiiRow["action"], PiiStats] => [action, byAction.get(action) as PiiStats])
+    .sort((a, b) => b[1].events - a[1].events);
+}
+
+function PiiOriginBlock({ rows, origin }: { rows: PiiRow[]; origin: PiiRow["origin"] }) {
+  const [primary, ...secondary] = piiStatsByAction(rows);
+  if (primary === undefined) {
+    return null;
+  }
+  const [primaryAction, primaryStats] = primary;
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="tabular text-xl font-semibold tracking-tight text-ink">
+          {formatCount(primaryStats.events)}
+        </span>
+        <OriginBadge origin={origin} />
+      </div>
+      <p className="tabular text-note text-muted">
+        {primaryStats.events === 1
+          ? PII_ACTION_PHRASES[primaryAction].singular
+          : PII_ACTION_PHRASES[primaryAction].plural}{" "}
+        · {formatCount(primaryStats.entities)}{" "}
+        {primaryStats.entities === 1 ? "entidad" : "entidades"}
+      </p>
+      {secondary.length > 0 && (
+        <ul className="space-y-0.5 pt-0.5">
+          {secondary.map(([action, stats]) => (
+            <li key={action} className="tabular text-note text-muted">
+              {PII_ACTION_LABELS[action]}: {formatCount(stats.events)}{" "}
+              {stats.events === 1 ? "evento" : "eventos"} · {formatCount(stats.entities)}{" "}
+              {stats.entities === 1 ? "entidad" : "entidades"}
+            </li>
+          ))}
         </ul>
       )}
     </div>
@@ -156,58 +232,25 @@ function BudgetsTile({ state }: { state: SliceState<BudgetsSection> }) {
 }
 
 function PiiTile({ state }: { state: SliceState<PiiSection> }) {
-  const byAction = new Map<PiiRow["action"], { events: number; entities: number }>();
-  if (state.data) {
-    for (const row of state.data.items) {
-      const current = byAction.get(row.action) ?? { events: 0, entities: 0 };
-      const entityTotal = row.entities.reduce((acc, entry) => acc + entry.count, 0);
-      byAction.set(row.action, {
-        events: current.events + row.events,
-        entities: current.entities + entityTotal,
-      });
-    }
-  }
-  const activeActions = PII_ACTION_ORDER.filter((action) => byAction.has(action));
-  const sortedActions = [...activeActions].sort(
-    (a, b) => (byAction.get(b)?.events ?? 0) - (byAction.get(a)?.events ?? 0),
-  );
-  const primaryAction = sortedActions[0] ?? null;
-  const primaryStats = primaryAction ? (byAction.get(primaryAction) ?? null) : null;
-  const secondaryActions = sortedActions.slice(1);
+  const rows = state.data?.items ?? [];
+  const origins = originsIn(rows);
 
   return (
     <div className="kpi-card glass-panel flex min-w-0 flex-col justify-start gap-2 rounded-lg px-4 py-3.5">
       <p className="text-note font-medium text-muted">Datos personales</p>
       {state.loading || state.error !== null ? (
         <TileStateMessage loading={state.loading} error={state.error} />
-      ) : primaryAction === null || primaryStats === null ? (
+      ) : origins.length === 0 ? (
         <p className="text-body text-muted">Sin detecciones</p>
       ) : (
-        <div className="space-y-1.5">
-          <div className="tabular text-xl font-semibold tracking-tight text-ink">
-            {formatCount(primaryStats.events)}
-          </div>
-          <p className="tabular text-note text-muted">
-            {primaryStats.events === 1
-              ? PII_ACTION_PHRASES[primaryAction].singular
-              : PII_ACTION_PHRASES[primaryAction].plural}{" "}
-            · {formatCount(primaryStats.entities)}{" "}
-            {primaryStats.entities === 1 ? "entidad" : "entidades"}
-          </p>
-          {secondaryActions.length > 0 && (
-            <ul className="space-y-0.5 pt-0.5">
-              {secondaryActions.map((action) => {
-                const stats = byAction.get(action) ?? { events: 0, entities: 0 };
-                return (
-                  <li key={action} className="tabular text-note text-muted">
-                    {PII_ACTION_LABELS[action]}: {formatCount(stats.events)}{" "}
-                    {stats.events === 1 ? "evento" : "eventos"} · {formatCount(stats.entities)}{" "}
-                    {stats.entities === 1 ? "entidad" : "entidades"}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+        <div className="space-y-3">
+          {origins.map((origin) => (
+            <PiiOriginBlock
+              key={origin}
+              rows={rows.filter((row) => row.origin === origin)}
+              origin={origin}
+            />
+          ))}
         </div>
       )}
     </div>
