@@ -8,8 +8,12 @@ LLMGate es **opcional**: FinRAG y CampaignPilot funcionan igual sin él, y sus d
 - **Panel:** el coste, los presupuestos y la PII de cada proyecto aparecen ahí.
 
 ## Conectar (en local)
-1. **Arranca LLMGate:** `docker compose up -d --wait`. El proxy queda en `http://127.0.0.1:4000`.
-2. **Configura modelos reales.** La configuración normal solo trae modelos simulados (`mock-*`). Para usar modelos de pago hace falta la de `docker-compose.experiment.yml` o una equivalente, con un proveedor de prepago con tope. El usuario debe confirmar ese gasto.
+1. **Arranca LLMGate:** `docker compose up -d --wait`. El proxy queda en `http://127.0.0.1:4000` y el panel en `http://127.0.0.1:8088`.
+2. **Configura modelos reales.** La configuración normal solo trae modelos simulados (`mock-*`). Para usar modelos de pago, y solo con el gasto confirmado por el usuario, hace falta un proveedor de prepago con tope y su clave en `.env` (`OPENROUTER_API_KEY`). Con eso, arranca el proxy con la configuración de modelos reales:
+   ```bash
+   docker compose -f docker-compose.yml -f docker-compose.experiment.yml up -d --wait litellm
+   ```
+   Al terminar, vuelve a la configuración normal con `docker compose up -d --wait --force-recreate litellm`.
 3. **Crea la clave del proyecto**, con su tope:
    ```bash
    make project-key PROJECT=finrag BUDGET=1.00 PERIOD=30d MODELS="ministral-14b-2512"
@@ -24,7 +28,7 @@ LLMGate es **opcional**: FinRAG y CampaignPilot funcionan igual sin él, y sus d
    LLM_MODEL=ministral-14b-2512
    ```
    Si el proyecto usa otros nombres para estas variables, usa los suyos. Basta con la URL base, la clave y un nombre de modelo que exista en el proxy.
-5. **Comprueba** que una petición responde y que aparece en el panel (`docker compose up -d --wait api panel` → `http://127.0.0.1:8088`).
+5. **Comprueba** que una petición responde y que aparece en el panel, en `http://127.0.0.1:8088`.
 
 ## Volver atrás
 1. En el proyecto cliente, **quita `LLM_BASE_URL`** y vuelve a su clave y modelo de siempre. A partir de ahí llama directamente al proveedor, como antes.

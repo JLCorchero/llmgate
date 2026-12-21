@@ -56,6 +56,7 @@ def test_panel_nginx_headers_and_get_only_proxy() -> None:
     assert "frame-ancestors 'none'" in text
     assert "unsafe-inline" not in text
     assert "X-Content-Type-Options" in text
+    assert 'add_header X-Frame-Options "DENY" always;' in text
     assert "nosniff" in text
     assert "Referrer-Policy" in text
     assert "no-referrer" in text
@@ -87,5 +88,7 @@ def test_vercel_headers_match_the_local_panel() -> None:
     assert rule["source"] == "/(.*)"
     assert headers["Content-Security-Policy"] == csp.group(1)
     assert headers["X-Content-Type-Options"] == "nosniff"
+    assert headers["X-Frame-Options"] == "DENY"
+    assert re.search(r'add_header X-Frame-Options "DENY"', nginx)
     assert headers["Referrer-Policy"] == "no-referrer"
     assert "rewrites" not in config and "redirects" not in config

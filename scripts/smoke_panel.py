@@ -47,6 +47,8 @@ def _check_security_headers(resp: httpx.Response, label: str) -> None:
         raise AssertionError(f"{label}: CSP contiene unsafe-inline")
     if headers.get("x-content-type-options", "").lower() != "nosniff":
         raise AssertionError(f"{label}: falta X-Content-Type-Options: nosniff")
+    if headers.get("x-frame-options", "").upper() != "DENY":
+        raise AssertionError(f"{label}: falta X-Frame-Options: DENY")
     if headers.get("referrer-policy", "").lower() != "no-referrer":
         raise AssertionError(f"{label}: falta Referrer-Policy: no-referrer")
     server = headers.get("server", "")

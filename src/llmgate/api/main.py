@@ -1,6 +1,8 @@
 """Arranque de la API de solo lectura sobre PostgreSQL (Fase 3 · T10)."""
 
 import os
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 
 from fastapi import FastAPI
@@ -25,4 +27,13 @@ def build_app() -> FastAPI:
         pool_size=_API_POOL_SIZE,
     )
     store = PostgresReadStore(engine)
-    return create_app(store, clock=lambda: datetime.now(UTC))
+    app = create_app(store, clock=lambda: datetime.now(UTC))
+
+    @asynccontextmanager
+    async def _lifespan(_: FastAPI) -> AsyncIterator[None]:
+        yield
+        # Cierra las conexiones del pool al parar uvicorn.
+        engine.dispose()
+
+    app.router.lifespan_context = _lifespan
+    return app

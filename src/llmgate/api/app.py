@@ -103,6 +103,8 @@ def create_app(store: ReadStore, *, clock: Callable[[], datetime]) -> FastAPI:
         version=SCHEMA_VERSION,
         docs_url=None,
         redoc_url=None,
+        # El contrato se publica en `contracts/openapi.json`; la API no sirve su esquema.
+        openapi_url=None,
         redirect_slashes=False,
     )
     app.add_middleware(_InternalErrorMiddleware)
