@@ -1,6 +1,6 @@
-# Fase 2 · Encargo de auditoría de cierre — `gemini-4-neon-medium`
+# Fase 2 · Encargo de auditoría de cierre — revisor independiente (`medium`)
 
-Eres el auditor de cierre de la Fase 2 de LLMGate. Sesión limpia, worker distinto del de las pre-revisiones. Repo `/Users/wesk/orca/projects/LLMOps liger`, rama `fase-2-eval-gate`; compárala con `main` (`git log --oneline main..HEAD`, `git diff main...HEAD`).
+Eres el auditor de cierre de la Fase 2 de LLMGate. Sesión limpia, distinta de la de las pre-revisiones. Repo `<repo>`, rama `fase-2-eval-gate`; compárala con `main` (`git log --oneline main..HEAD`, `git diff main...HEAD`).
 
 ## Lee
 `AGENTS.md`, `SPEC.md`, ADR-002 y ADR-003 (con anexos y enmienda), `docs/phases/fase-2/plan.md` y `docs/phases/fase-2/entregable.md`. Después, el código: `src/llmgate/gate/`, `src/llmgate/pii/`, `scripts/`, `litellm/`, `docker*`, `.github/workflows/eval-gate.yml`, `policies/`, `prompts/`, `evals/canary/` y `tests/`.

@@ -1,4 +1,6 @@
-# Fase 4 · Pre-revisión del plan (Neon `high`)
+# Fase 4 · Pre-revisión del plan (revisor independiente `high`)
+
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
 
 Sesión nueva y de solo lectura (2026-12-21), sobre el borrador v1 (`0541f99`). Informe original.
 
@@ -20,7 +22,7 @@ La arquitectura base del plan (transporte stdio sin puertos, 4 tools de solo lec
 
 ### P1
 1. [escalar] «Las 4 tools» (alcance y contrato) — failed_eval_runs mezcla FAIL con INCONCLUSIVE bajo «regresiones detectadas», faltan especificaciones en la tabla y project? excluye unassigned.
-   - Comprobado: ADR-003 y MEMORY.md separan expresamente INCONCLUSIVE («fallo de red/cuota, separado de regresion») de FAIL. En dist/release/panel-export.json hay 2 INCONCLUSIVE (filtro Azure en gpt-4.1-nano), 1 FAIL de kind="experiment" (hipotesis de ahorro, no regresion de prompt) y 3 FAIL de kind="eval_gate". Ademas, en la tabla del plan, failed_eval_runs omite el valor por defecto de limit y el filtro kind?, pii_summary omite el enum de project?, y views.py:21 incluye "unassigned" (que ademas scripts/smoke_api.py:114 siembra en make smoke): excluir unassigned de project? hace que los totales sin filtro no cuadren con la suma de los 3 proyectos filtrados e impide consultar gasto/PII sin asignar.
+   - Comprobado: ADR-003 y notas de estado separan expresamente INCONCLUSIVE («fallo de red/cuota, separado de regresion») de FAIL. En dist/release/panel-export.json hay 2 INCONCLUSIVE (filtro Azure en gpt-4.1-nano), 1 FAIL de kind="experiment" (hipotesis de ahorro, no regresion de prompt) y 3 FAIL de kind="eval_gate". Ademas, en la tabla del plan, failed_eval_runs omite el valor por defecto de limit y el filtro kind?, pii_summary omite el enum de project?, y views.py:21 incluye "unassigned" (que ademas scripts/smoke_api.py:114 siembra en make smoke): excluir unassigned de project? hace que los totales sin filtro no cuadren con la suma de los 3 proyectos filtrados e impide consultar gasto/PII sin asignar.
    - Cambio minimo: (a) en failed_eval_runs, aclarar en la descripcion que devuelve ejecuciones no aprobadas distinguiendo verdict (FAIL vs INCONCLUSIVE) y kind (eval_gate vs experiment) sin llamar regresion a INCONCLUSIVE —o filtrar solo verdict == "FAIL"— y fijar limit por defecto 5 y kind? opcional; (b) explicitar el enum cerrado de project? en pii_summary; (c) incluir "unassigned" en project? o documentar explicitamente que los totales sin filtro lo incluyen. (Nota: en pii_summary, devolver eventos y entidades por accion mask/block/reject en vez de solo block es acertado y honesto frente a SPEC §P4, pues en los datos reales actuales todos los eventos son mask).
 
 2. [aplicable-directo] Decisiones #2, T1 CA1 y T2 CA1-CA2 (Arquitectura) — Un fichero --export (PanelExport) no puede implementar ReadStore; los casos de uso de resumen deben operar sobre las secciones ya proyectadas sin alterar las vistas congeladas, y el test AST debe ser lista blanca.
@@ -49,10 +51,10 @@ La arquitectura base del plan (transporte stdio sin puertos, 4 tools de solo lec
    - Cambio minimo: especificar en T3 CA2 que el smoke consulta la API con ?limit=100, compara aplicando la misma agregacion por origen/accion (ignorando window_start en presupuestos) y valida tambien la presencia de filas unassigned sembradas por smoke_api.py.
 
 3. [escalar] Reglas comunes y Decisiones #2 (YAGNI) — Retirar la reutilizacion prometida para el panel (UI congelada) y clarificar el alcance de --export.
-   - Comprobado: MEMORY.md declara la UI congelada, el P1 de KpiStrip.tsx ya esta corregido en main y el propio plan deja Vercel fuera de alcance.
+   - Comprobado: notas de estado declara la UI congelada, el P1 de KpiStrip.tsx ya esta corregido en main y el propio plan deja Vercel fuera de alcance.
    - Cambio minimo: eliminar la referencia a reutilizar los resumenes MCP desde el panel para evitar cambios innecesarios en openapi.json/web/, y aclarar en T3 CA3 como se ejecuta --export (local con uv run o montaje :ro explicito, sin modificar docker-compose.yml por defecto).
 
 ## 3. Preguntas de desafio
 1. Alineacion con la imagen de LiteLLM vs cryptography en macOS Intel: si ghcr.io/berriai/litellm:v1.114.0 trae mcp 2.3.x en vez de 2.4.0, preferimos fijar pyproject.toml a esa version exacta de la imagen (como hicimos en Fase 3 con sqlalchemy, opentelemetry y fastapi) para no tocar docker/requirements-pii.txt, o forzar 2.4.0 en la imagen derivada con el riesgo de afectar al proxy?
-2. Definicion honesta de «regresiones detectadas» (failed_eval_runs): dado que ADR-003 y MEMORY.md separan INCONCLUSIVE (red/cuota/filtro) de regresion real y eval_runs mezcla eval_gate con experiment, conviene que failed_eval_runs devuelva solo verdict == "FAIL" (o acepte kind? e include_inconclusive=False) en vez de agrupar FAIL + INCONCLUSIVE + experiment como regresiones?
+2. Definicion honesta de «regresiones detectadas» (failed_eval_runs): dado que ADR-003 y notas de estado separan INCONCLUSIVE (red/cuota/filtro) de regresion real y eval_runs mezcla eval_gate con experiment, conviene que failed_eval_runs devuelva solo verdict == "FAIL" (o acepte kind? e include_inconclusive=False) en vez de agrupar FAIL + INCONCLUSIVE + experiment como regresiones?
 3. Modo --export frente a PostgreSQL (YAGNI y coherencia temporal): operar sobre secciones proyectadas hace que --export cueste ~15 lineas y permite probar el MCP sin Docker, pero en presupuestos con ventana movil (1d/7d/30d) un export antiguo refleja generated_at mientras PostgreSQL evalua contra now. Compensa mantener --export por esa facilidad de demo local, o preferimos una unica fuente (PostgreSQL con llmgate_reader) sin divergencia temporal?

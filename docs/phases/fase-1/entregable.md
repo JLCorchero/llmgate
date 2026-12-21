@@ -33,14 +33,14 @@
 - `calibration` reveló un fallo real (recall de email 0,667) que se corrigió con un carril rápido antes de medir `test`.
 
 ## Verificación
-- **TDD:** cada ticket con commit `test(TN)` en rojo antes de `feat(TN)`; refuerzos del Orquestador en commits separados.
+- **TDD:** cada ticket con commit `test(TN)` en rojo antes de `feat(TN)`; refuerzos de coordinación en commits separados.
 - **Mutaciones manuales** (todas atrapadas): T1 (4), T3 (8), T4 (7), T5 (7), smoke (`default_on: false` → falla el paso 1).
 - **Smoke real (0 €):** DNI enmascarado sin parámetro `guardrails`; `response_format`/`tools`/`tool_choice` intactos; rechazo 4xx sin llegar al proveedor; embeddings enmascarados; logs sin el DNI y con evento de auditoría.
 
 ## Decisiones durante la fase (usuario)
 - Email: reconocedor propio sin red (frente a la lista offline de Presidio + cambiar el dataset).
 - Partes de `content` no analizables: rechazo.
-- Auditoría: guardrail en lista blanca → opción C híbrida (tras revisión de diseño con Neon `high`); `image_url` rechazado; PII en identificadores enmascarada; desvío del split documentado (conjunto adversarial en Fase 2).
+- Auditoría: guardrail en lista blanca → opción C híbrida (tras revisión de diseño con un revisor independiente `high`); `image_url` rechazado; PII en identificadores enmascarada; desvío del split documentado (conjunto adversarial en Fase 2).
 
 ## Riesgos y pendientes conocidos
 - `requires-python` ampliado a `<3.14` porque la imagen de LiteLLM trae Python 3.13; los tests locales corren en 3.12.

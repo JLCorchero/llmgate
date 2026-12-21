@@ -1,12 +1,14 @@
 # Fase 0 · Resultado de la puerta del Auditor (2026-12-17)
 
-## Encargo 1 · Prompt A (Calibración) — `gemini-4-neon-medium`
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
+## Encargo 1 · Calibración de módulos — revisor independiente (`medium`)
 Protocolo sobrio y proporcionado; 3 ajustes:
-1. **Simplificar/Podar:** rutas protegidas en dos niveles; podar módulos UI y API↔Frontend → **aplicado en forma mixta** (decisión del usuario): `policies/`, `prompts/` y `evals/` siguen solo para el Orquestador; las rutas de infraestructura las puede tocar un worker si el ticket lo declara. Módulo UI: se re-evalúa al abrir la Fase 3.
+1. **Simplificar/Podar:** rutas protegidas en dos niveles; podar módulos UI y API↔Frontend → **aplicado en forma mixta** (decisión del usuario): `policies/`, `prompts/` y `evals/` siguen solo para la coordinación; las rutas de infraestructura las puede tocar un worker si el ticket lo declara. Módulo UI: se re-evalúa al abrir la Fase 3.
 2. **Activar ML / LLM / Evaluación** desde Fase 1 → aplicado.
 3. **Activar Fuentes externas sin versionar** desde T4 de Fase 1 (T6 en el plan v2) → aplicado.
 
-## Encargo 2 · Pre-revisión ADR-001, ADR-002 y plan de Fase 1 — `gemini-4-neon-high`
+## Encargo 2 · Pre-revisión ADR-001, ADR-002 y plan de Fase 1 — revisor independiente (`high`)
 **Veredicto:** `APROBADO CON CONDICIONES` (4 P0, 5 P1, 3 P2, 7 contradicciones).
 
 | Hallazgo | Resolución |

@@ -1,12 +1,19 @@
 # SPEC — LLMGate (índice vivo)
 
-> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **Fases 0, 1 y 2 cerradas**; Fase 3 abierta (Bloque A cerrado, Bloque B en curso).
+> Índice ≤ 120 líneas. Apunta a ADR, planes y contratos; no los duplica. Estado: **proyecto cerrado** (2026-12-21): fases 0–4 terminadas y fusionadas en `main`.
 
 ## 1. Objetivo
 Capa fina de LLMOps **sobre LiteLLM Proxy** (sin reimplementar el enrutado) para operar en producción FinRAG y CampaignPilot con **3 piezas medibles** + un cierre MCP acotado.
 
 ## 2. Invariantes
-Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, privacidad, gate acotado, sin punto único de fallo, cero secretos).
+1. **Reproducible en local a 0 €:** `docker compose` completo; ningún test de `make check` hace red ni gasta.
+2. **Coste marginal 0 €/mes;** ningún proveedor de pago sin tope duro (prepago o `max_budget` que corte).
+3. **Stack fijado:** Python 3.12+ (`uv`, `ruff`, `pytest`), FastAPI + Pydantic v2, PostgreSQL + Alembic, LiteLLM Proxy por digest, Presidio, OpenTelemetry + Phoenix, SDK `mcp`; panel en React + Vite + TypeScript + Tailwind.
+4. **YAGNI:** fuera de alcance lo listado en §8; no se reimplementa el enrutado de LiteLLM.
+5. **Privacidad:** ningún texto con PII sin filtrar sale hacia un proveedor (guardrail `default_on: true`); datasets solo sintéticos; el texto original nunca se registra (`turn_off_message_logging: true`; solo tipo, recuento, acción y hash salado).
+6. **Gate acotado:** en cada PR, gate determinista + canary de ≤ 12 casos con tope duro de 0,10 $ por ejecución.
+7. **Sin punto único de fallo:** la integración con FinRAG y CampaignPilot es opcional; no hay proxy público desplegado.
+8. **Cero secretos** en Git; `.env` nunca se versiona.
 
 ## 3. Piezas y contrato público
 
@@ -36,9 +43,9 @@ Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, p
 - Panel: React + Vite + TS + Tailwind sobre API FastAPI de solo lectura (local); versión estática exportada desde datos reales en Vercel Hobby (demo pública).
 - Integración opcional: FinRAG y CampaignPilot vía `LLM_BASE_URL`.
 
-### P4 · Mini servidor MCP (Fase 4, acotado)
-- SDK oficial `mcp`, 3–4 tools tipadas **de solo lectura**: gasto y presupuesto por proyecto, últimas ejecuciones de evaluación, regresiones detectadas, resumen de bloqueos PII.
-- Tests deterministas; coste 0 €.
+### P4 · Mini servidor MCP (Fase 4, acotado) — ADR-005
+- SDK oficial `mcp` (`stdio`), 4 tools tipadas **de solo lectura**: `spend_and_budgets`, `recent_eval_runs`, `failed_eval_runs` y `pii_summary`; contrato congelado en `contracts/mcp-tools.json`.
+- Fuentes: PostgreSQL con rol de solo lectura o el export estático del panel. Tests deterministas; coste 0 €.
 
 ## 4. Objetivos medibles (pre-registrados, borrador en ADR-002)
 | Métrica | Objetivo |
@@ -63,8 +70,10 @@ Ver `AGENTS.md` § Invariantes (0 € local, presupuesto global, stack, YAGNI, p
 - `make smoke`: smoke real determinista a 0 € (compose con Postgres + `mock-llm` + LiteLLM, env temporal aleatorio, limpieza garantizada).
 
 ## 7. Documentos
-- `docs/adr/ADR-001-stack-coste-litellm.md` · `docs/adr/ADR-002-pii-espana-eval-gate.md` · `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md` · `docs/adr/ADR-004-persistencia-telemetria.md`
-- `docs/phases/fase-0/` (encargos e informe del Auditor) · `docs/phases/fase-1/` (plan, entregable, auditoría, contrato del guardrail r3) · `docs/phases/fase-2/` (plan v3, pre-revisiones, entregable y auditoría)
+- Decisiones: `docs/adr/` (ADR-001 stack y coste, ADR-002 PII y gate, ADR-003 arquitectura, ADR-004 persistencia y telemetría, ADR-005 servidor MCP).
+- Guías: `docs/guia-conexion-proyectos.md`, `docs/guia-phoenix.md`, `docs/guia-caidas-base.md`, `docs/guia-mcp.md`.
+- Historial por fase: `docs/phases/fase-0/` a `fase-4/` (planes, pre-revisiones, entregables y auditorías) y `docs/phases/cierre/` (publicación).
+- Resultados reales: `docs/phases/fase-3/resultado-experimento.md` y `resultado-sesion-prueba.md`.
 
 ## 8. Fuera de alcance
 Caché semántica, Locust, Grafana, Kubernetes, Langfuse, Azure, Streamlit, NER de nombres propios en v1, proxy público desplegado.

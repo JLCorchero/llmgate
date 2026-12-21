@@ -55,7 +55,7 @@ contract: ## Regenera el contrato y los tipos del panel (cambio deliberado; ruta
 	uv run python scripts/contract.py contracts
 	scripts/check_types.sh --write
 
-smoke: structure ## Smoke real determinista (lo ejecuta el Orquestador)
+smoke: structure ## Smoke real determinista (local, 0 €)
 ifneq ($(HAS_COMPOSE),)
 	@scripts/smoke.sh
 else

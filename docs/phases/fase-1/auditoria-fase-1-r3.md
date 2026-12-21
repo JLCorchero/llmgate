@@ -1,8 +1,10 @@
 # Auditoría de cierre · Fase 1 (Ronda 3, scope lock)
 
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
 **Veredicto:** `APROBADO`
 
-- **Rama y rango auditado:** `fase-1-pii`, `9af2e94..90d311f` (`guardrail.py`, `test_guardrail.py`, `contrato-guardrail-r3.md`, anexo `ADR-002`, `MEMORY.md`).
+- **Rama y rango auditado:** `fase-1-pii`, `9af2e94..90d311f` (`guardrail.py`, `test_guardrail.py`, `contrato-guardrail-r3.md`, anexo `ADR-002`, las notas de estado).
 - **Verificación de regresiones:** `make check` en verde (higiene, `ruff check`, `ruff format --check`, 465 tests en `pytest`); `make smoke` en verde (`SMOKE OK`, 1m11s, 0 €, contenedores limpiados).
 - **Verificación de fugas (motor real `PiiEngine(load_policy("policies/pii.yaml"))` + `redact_request`):** 0 fugas en 46 casos sobre `completion` y `embedding` con `12345678Z`. Confirmada la no mutación del `data` original, la preservación de identidad (`is`) en claves internas del proxy no copiables (`threading.Lock`, `MappingProxyType`) en nivel superior y `metadata`, y ausencia de doble conteo entre `metadata` y `requester_metadata` (`counts={'ES_DNI': 1}`, `hashes=1`).
 

@@ -1,4 +1,4 @@
-"""Ningún contenedor propio se ejecuta como root (Prompt D de T12, P2)."""
+"""Ningún contenedor propio se ejecuta como root (auditoría de seguridad de T12, P2)."""
 
 import re
 from pathlib import Path

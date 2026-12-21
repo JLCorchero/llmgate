@@ -1,6 +1,6 @@
 # Fase 1 · Contrato del guardrail (ronda 3 de auditoría)
 
-> Diseño propuesto por la revisión de Neon `high` (opción C, híbrido) y **aprobado por el usuario el 2026-12-17**, con dos decisiones suyas: **`image_url` se rechaza** en v1 y la **PII en identificadores se enmascara** igual que en el resto. Sustituye al contrato de cobertura de T5 en lo que lo contradiga.
+> Diseño propuesto por la revisión independiente `high` (opción C, híbrido) y **aprobado por el usuario el 2026-12-17**, con dos decisiones suyas: **`image_url` se rechaza** en v1 y la **PII en identificadores se enmascara** igual que en el resto. Sustituye al contrato de cobertura de T5 en lo que lo contradiga.
 
 ## 0 · Principios
 - Fail-closed: lo que no está en el contrato se rechaza con `PiiBlockedError(UNSUPPORTED_ERROR_CODE)`.

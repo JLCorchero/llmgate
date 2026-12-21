@@ -1,4 +1,4 @@
-# Política PII en ejecución (guardrail). Ruta protegida: solo Orquestador + usuario.
+# Política PII en ejecución (guardrail). Contrato revisado: cambios solo con revisión explícita.
 # Pre-registrada en T0 (2026-12-17) según ADR-002. Cambiarla exige revisar el ADR.
 version: 1
 language: es

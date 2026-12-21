@@ -554,7 +554,7 @@ def test_gate_report_rejects_non_normalized_reasons(bad_reason: str) -> None:
 
 
 def test_price_drift_on_last_case_is_still_inconclusive() -> None:
-    """Revisión del Orquestador: si la deriva de precio ocurre en el último caso no queda ninguna
+    """Revisión: si la deriva de precio ocurre en el último caso no queda ninguna
     reserva posterior que la detecte; el disparo del breaker debe registrarse igualmente y el
     canary nunca puede aprobar con el precio disparado."""
     responses = [_ok_response() for _ in range(11)] + [_ok_response(cost=0.05)]

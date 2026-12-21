@@ -1,4 +1,6 @@
-Pre-revisión completada sobre `docs/phases/fase-2/plan.md` (borrador v1) y `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`, contrastando supuestos contra `AGENTS.md`, `SPEC.md`, `MEMORY.md`, `ADR-001/002`, el código de Fase 1 y LiteLLM 1.114.0 instalado en `.venv`. Se han identificado 3 hallazgos P0 bloqueantes en diseño (tope duro/CI con `services:` y `litellm/config.yaml`, clasificación tri-estado frente al HTTP 422 de `BudgetExceededError` y casos frontera, y bloqueo de PRs + línea base en GitHub Actions), 6 P1 (incluidas 2 decisiones que escalar al usuario) y 2 P2. No se han modificado archivos ni ejecutado commits; corregir los 3 P0 y cerrar las 2 escalaciones antes de abrir T0–T8.
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
+Pre-revisión completada sobre `docs/phases/fase-2/plan.md` (borrador v1) y `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`, contrastando supuestos contra `AGENTS.md`, `SPEC.md`, las notas de estado, `ADR-001/002`, el código de Fase 1 y LiteLLM 1.114.0 instalado en `.venv`. Se han identificado 3 hallazgos P0 bloqueantes en diseño (tope duro/CI con `services:` y `litellm/config.yaml`, clasificación tri-estado frente al HTTP 422 de `BudgetExceededError` y casos frontera, y bloqueo de PRs + línea base en GitHub Actions), 6 P1 (incluidas 2 decisiones que escalar al usuario) y 2 P2. No se han modificado archivos ni ejecutado commits; corregir los 3 P0 y cerrar las 2 escalaciones antes de abrir T0–T8.
 
 # Veredicto: APROBADO CON CONDICIONES
 
@@ -101,9 +103,9 @@ La dirección general (ADR-003 hexagonal ligera sin refactorizar Fase 1, `CostBr
 - **Evidencia:** `plan.md` § T0 (l. 15, 18) declara `model` en `prompts/<id>.yaml` y también *"modelo y precio por token del canary en CI"* en `policies/gate.yaml`, sin especificar cómo se enlazan ni qué ocurre si un prompt cambia `model` a un alias no presente en la tabla de tarifas.
 - **Cambio mínimo propuesto:** Usar `prompts/<id>.yaml` como fuente del **modelo lógico** (p. ej. `canary-chat`), `policies/gate.yaml` como tabla `model_pricing: {<modelo-logico>: {input_per_token, output_per_token, max_cost_usd}}` (fallo fail-closed del gate determinista si el modelo de un prompt no tiene tarifa declarada) y `litellm/config.ci.yaml` como mapeo de ese modelo lógico al backend OpenRouter.
 
-### 11. `P2` · `aplicable-directo` · Estado desactualizado en `SPEC.md` y `MEMORY.md`
-- **Evidencia:** `SPEC.md` l. 3 todavía marca `Estado: Fase 0 (diseño)` y l. 67 apunta solo al borrador de Fase 1; `MEMORY.md` l. 44–45 sigue marcando `Fase 0 — en curso` y `Fase 1 — tickets hechos, falta cierre` en contradicción con l. 7–9.
-- **Cambio mínimo propuesto:** Actualizar `SPEC.md` (estado Fase 2 y enlace a `ADR-003` + `docs/phases/fase-2/plan.md`) y podar `MEMORY.md` § Fases en T0.
+### 11. `P2` · `aplicable-directo` · Estado desactualizado en `SPEC.md` y las notas de estado
+- **Evidencia:** `SPEC.md` l. 3 todavía marca `Estado: Fase 0 (diseño)` y l. 67 apunta solo al borrador de Fase 1; las notas de estado l. 44–45 siguen marcando `Fase 0 — en curso` y `Fase 1 — tickets hechos, falta cierre` en contradicción con l. 7–9.
+- **Cambio mínimo propuesto:** Actualizar `SPEC.md` (estado Fase 2 y enlace a `ADR-003` + `docs/phases/fase-2/plan.md`) y podar las notas de estado § Fases en T0.
 
 ---
 

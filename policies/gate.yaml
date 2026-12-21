@@ -1,4 +1,4 @@
-# Umbrales de evaluación y topes del Eval Gate. Ruta protegida: solo Orquestador + usuario.
+# Umbrales de evaluación y topes del Eval Gate. Contrato revisado: cambios solo con revisión explícita.
 # Pre-registrados en T0 (2026-12-17), ANTES de ver ningún número, según ADR-002.
 version: 1
 pii:

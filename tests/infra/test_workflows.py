@@ -387,7 +387,7 @@ def test_negative_compose_ci_rejects_literal_secret() -> None:
         validate_compose_ci(bad)
 
 
-# --- Añadidos en la revisión del Orquestador -------------------------------------------------
+# --- Añadidos en la revisión de los tests ----------------------------------------------------
 
 _WF_PATH = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "eval-gate.yml"
 

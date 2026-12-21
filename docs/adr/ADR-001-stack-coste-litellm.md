@@ -2,7 +2,7 @@
 
 - **Estado:** **Aceptado** (2026-12-17) tras la pre-revisión del Auditor (`APROBADO CON CONDICIONES`, condiciones incorporadas)
 - **Fecha:** 2026-12-17
-- **Contexto de coste:** `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md` (lectura 2026-12-17)
+- **Contexto de coste:** el registro privado de pagos del autor (lectura 2026-12-17)
 
 ## Contexto
 LLMGate es una capa de LLMOps para FinRAG y CampaignPilot. Debe ser reproducible en local a 0 €, cubrir el estándar relacional de producción del portfolio (PostgreSQL + migraciones) y no sumar coste recurrente al tope global compartido (`≤ 20 €/mes`; hoy **`~9–10 €/mes`** activos, solo HF PRO).

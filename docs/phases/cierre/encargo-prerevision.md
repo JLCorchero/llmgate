@@ -9,7 +9,7 @@ Repo: directorio actual, rama `cierre-publico`. Revisa `docs/phases/cierre/plan.
 - **Coste y lengua.** Coste 0 €. Responde en español.
 
 ## Lee
-- `AGENTS.md` (sobre todo el cierre público y las rutas protegidas), `SPEC.md`, `MEMORY.md` y `README.md`;
+- `AGENTS.md` (sobre todo el cierre público y las rutas protegidas), `SPEC.md`, las notas de estado y `README.md`;
 - `docs/phases/cierre/plan.md`;
 - `.github/workflows/`, `scripts/check_skeleton.sh`, `deploy/vercel.json`, `docker/panel/` y `scripts/smoke.sh` (paso 11);
 - un muestreo de `docs/phases/` y `docs/adr/`.

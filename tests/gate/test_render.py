@@ -363,7 +363,7 @@ def test_content_filter_partial_content_never_reaches_the_report() -> None:
 
 
 def test_marker_literal_is_fixed() -> None:
-    """Revisión del Orquestador: el workflow de CI busca este literal para actualizar el comentario
+    """Revisión: el workflow de CI busca este literal para actualizar el comentario
     único del PR; si cambia (o queda vacío), se duplicarían comentarios."""
     from llmgate.gate.adapters.render import MARKER
 

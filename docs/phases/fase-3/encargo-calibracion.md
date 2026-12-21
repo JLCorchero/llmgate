@@ -1,4 +1,4 @@
-# Fase 3 · Encargo del Prompt A (calibración) — `gemini-4-neon-medium`
+# Fase 3 · Encargo de calibración de módulos — revisor independiente (`medium`)
 
 > Worker nuevo y sesión limpia, distinto del que pre-revisó el plan. Solo lectura sobre la rama `fase-3-plan`.
 
@@ -19,7 +19,7 @@ Revisa el árbol de directorios de este repositorio y lee `AGENTS.md`. Si existe
 Mantén un enfoque pragmático y anti-sobreingeniería (YAGNI). No modifiques ningún archivo; entrega solo el informe de recomendaciones.
 
 Contexto de esta calibración:
-- Se abre la Fase 3, que añade persistencia, trazas, una API de solo lectura y un panel React de una página. Lee `docs/phases/fase-3/plan.md`, en especial «Prompt A · Módulo UI/Frontend (evaluación provisional)», y cuestiónala: no es una decisión cerrada.
+- Se abre la Fase 3, que añade persistencia, trazas, una API de solo lectura y un panel React de una página. Lee `docs/phases/fase-3/plan.md`, en especial «Calibración · Módulo UI/Frontend (evaluación provisional)», y cuestiónala: no es una decisión cerrada.
 - Para los módulos **UI / Frontend** y **API pública ↔ Frontend**, indica **Activar** (y desde qué bloque) o **Podar**. Para los ya activos (ML/LLM/Evaluación y Fuentes externas), di si siguen encajando.
 - Cada activación cuenta dentro del máximo de 3 ajustes. Propón el texto exacto, breve, que iría en `AGENTS.md`.
 - No repitas la pre-revisión del plan. Si ves una contradicción grave con `AGENTS.md`, señálala aparte.

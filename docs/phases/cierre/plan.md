@@ -5,16 +5,16 @@
   - publicar el repo en GitHub con una portada limpia y verificable, sin secretos ni datos personales;
   - sin romper nada de lo fusionado;
   - a 0 €, salvo el canary de ~0,0025 $ de los PR que tocan el gate.
-- **Base:** la plantilla «Prompt de cierre público y limpieza» (cierre público híbrido) y los pendientes de `MEMORY.md`.
+- **Base:** la plantilla «Prompt de cierre público y limpieza» (cierre público híbrido) y los pendientes de las notas de estado.
 
 ## Inventario de partida (comprobado)
 - **Repo:** privado, con 212 commits en `main`. Correos del historial: solo `noreply`. Sin tags. `origin/demo/eval-gate-rojo` solo añade 1 commit (`prompts/campaignpilot.copy.yaml`).
 - **Ficheros internos:**
-  - versionados: `AGENTS.md` (operativo, largo) y `MEMORY.md`;
+  - versionados: `AGENTS.md` (operativo, largo) y las notas de estado;
   - `.claude/` existe en local, sin versionar ni ignorar;
   - no existen `.agents/`, `opencode.json` ni `skills-lock.json`;
-  - `scripts/check_skeleton.sh` exige `AGENTS.md` y `MEMORY.md`.
-- **Nombres internos:** la palabra «Orquestador» y los nombres de modelos o agentes del flujo aparecen en:
+  - `scripts/check_skeleton.sh` exige `AGENTS.md` y las notas de estado.
+- **Nombres internos:** la palabra «coordinación» y los nombres de modelos o agentes del flujo aparecen en:
   - 26 documentos de `docs/phases/`;
   - ADR-001, 002, 003 y 005;
   - `.env.example`, `SPEC.md` y unos 10 comentarios de `tests/`, `Makefile`, `policies/` y `docker/smoke/`.
@@ -29,7 +29,7 @@
 - **Pendiente de publicación:** README desactualizado, `SPEC.md` en «Fase 3 abierta», el panel sin `Permissions-Policy` ni la corrección de la franja de cifras, y nunca se ha hecho un escaneo de secretos del historial completo.
 
 ## Tickets
-### C0 · Escaneo de secretos y datos personales (Orquestador)
+### C0 · Escaneo de secretos y datos personales (coordinación)
 - **Herramienta:** imagen oficial `ghcr.io/gitleaks/gitleaks` fijada por digest, en Docker, a 0 €, con el repo montado `:ro` y `--redact`.
 - **Historial:** `gitleaks git` con `--log-opts="--all"` (`main`, `demo/eval-gate-rojo` y los `refs/original/` locales).
 - **Árbol versionado:** `gitleaks dir` sobre un `git archive HEAD` en un directorio temporal, para no leer nunca `.env` ni `.keys/`.
@@ -64,7 +64,7 @@
 - Se regenera `dist/release/` con la corrección de la franja.
 - **CA:** `make check` y `make smoke` en verde, y `dist/release.sha256` nuevo. La revisión de seguridad del artefacto se hace dentro de C5.
 
-### C3 · Documentación pública (Orquestador)
+### C3 · Documentación pública (coordinación)
 - **README final:**
   - problema, solución y resultados con cifras reales (gate en rojo 7/12, experimento de ahorro, sesión real, smoke);
   - arquitectura y cómo ejecutarlo a 0 €;
@@ -74,26 +74,25 @@
 - **D1 en todo el repo:**
   - `docs/phases/`, ADR-001, 002, 003 y 005, `.env.example`, `tests/infra/test_containers_non_root.py` y el resto de comentarios;
   - incluidos los ficheros de `docs/phases/cierre/`.
-- **Renombrar los ficheros con jerga**, actualizando todas sus referencias:
-  - `prerevision-neon-high.md`;
-  - `prompt-d-panel*.md`;
-  - `calibracion-prompt-a.md` y `encargo-prompt-a.md`.
+- **Renombrar los ficheros con jerga en el nombre**, actualizando todas sus referencias:
+  - las pre-revisiones de las fases 2, 3 y 4 pasan a `prerevision.md`;
+  - las dos auditorías de seguridad del panel, a `auditoria-seguridad-panel.md` y `auditoria-seguridad-panel-2.md`;
+  - la calibración de la Fase 3 y su encargo, a `calibracion-modulos.md` y `encargo-calibracion.md`.
 - **Nota de publicación** de una línea en la cabecera de cada auditoría o pre-revisión editada: «se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones».
 - `docs/phases/fase-3/despliegue-panel.md` al día con el artefacto nuevo.
 - `LICENSE` MIT (D5), con el titular y el año.
 - **CA:**
   - `make check` en verde;
-  - un script, sin red, que compruebe que ningún enlace `.md` relativo está roto;
-  - `git grep` sin `Orquestador|Prompt [AD]|Neon|Helium|Haiku|Hydrogen|Antigravity|Orca|Obsidian|/Users/|LLMOps liger|wesk|MEMORY\.md`, salvo `claude-opus-4.6`.
+  - `scripts/check_public_docs.py`, sin red y dentro de `make structure`: ningún término interno (nombres de herramientas y agentes, rutas locales, notas privadas) ni enlace `.md` relativo roto en los ficheros versionados.
 
-### C4 · Contexto operativo fuera del repo (Orquestador)
-- Archivo en Obsidian `LLMGate — Archivo operativo (AGENTS y MEMORY).md`, con el formato de los otros proyectos: Prompt 1, Prompt 2 y copias íntegras.
+### C4 · Contexto operativo fuera del repo (coordinación)
+- Archivo privado `LLMGate — Archivo operativo (AGENTS y MEMORY).md`, con el formato de los otros proyectos: Prompt 1, Prompt 2 y copias íntegras.
 - `AGENTS.md` público de 20 a 25 líneas, agnóstico.
-- `git rm MEMORY.md`, con `MEMORY.md`, `.claude/`, `.agents/`, `opencode.json` y `skills-lock.json` en `.gitignore`.
-- `check_skeleton.sh` deja de exigir `MEMORY.md`.
+- `git rm notas de estado`, con las notas de estado, `.claude/`, `.agents/`, `opencode.json` y `skills-lock.json` en `.gitignore`.
+- `check_skeleton.sh` deja de exigir las notas de estado.
 - **CA:** `make check` en verde.
 
-### C5 · Auditoría de seguridad de publicación (Neon `medium`, worker nuevo; una sola)
+### C5 · Auditoría de seguridad de publicación (revisor independiente `medium`, worker nuevo; una sola)
 - **Qué revisa:**
   - el repo completo como lo verá un tercero;
   - el artefacto `dist/release/` de C2 frente al último auditado (`0aa0571`);
@@ -112,13 +111,13 @@
 4. **Visibilidad pública.** Irreversible en la práctica: forks, clones e índices.
 5. **Protección de `main`:** `check` y `eval-gate` como checks obligatorios. Un PR de fork que toque el gate termina en `INCONCLUSIVE` por falta de secreto: 0 € de gasto externo y fusión bloqueada hasta validarlo en una rama interna.
 6. **Comprobación final:** el PR #2 enlazado en el README se ve en rojo.
-7. **Cierre de las notas:** el diario y el stack de Obsidian se cierran, con la frase final.
+7. **Cierre de las notas:** el diario y el stack privadas se cierran, con la frase final.
 
 ## Decisiones del usuario (2026-12-21)
 - **D1 · `docs/phases/` se queda, con nombres neutros:**
   - «revisor» en lugar de los nombres de modelos;
-  - «coordinación» en lugar de «Orquestador»;
-  - «auditoría de seguridad» en lugar de «Prompt D»;
+  - «coordinación» en lugar de «coordinación»;
+  - «auditoría de seguridad» en lugar de «auditoría de seguridad»;
   - sin rutas locales.
 - **D2 · El historial no se reescribe.**
 - **D3 · La demo se republica** con `Permissions-Policy` y la corrección de la franja.

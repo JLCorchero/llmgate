@@ -1,5 +1,7 @@
 # Pre-revisión · Tratamiento de `finish_reason: content_filter` en el canary
 
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
 ## 1. Veredicto sobre la propuesta A
 **APROBADO CON CONDICIONES**
 
@@ -22,7 +24,7 @@ A corrige una laguna real de clasificación en `ADR-003` y desbloquea la evaluac
 ### Respuesta resumida a las preguntas 1–6 (separando lo comprobado de lo supuesto)
 - **P1 (coherencia con ADR-003 y pre-registro):**
   - *Comprobado:* la tabla cerrada de `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md:41-53` **no menciona** `content_filter` (solo `stop`, `tool_calls`, `length` y `error`). El código (`src/llmgate/gate/domain/outcome.py:19,173-175`) y `tests/gate/test_outcome.py:195-197,236` lo metieron en el cajón de sastre de `InfraError("upstream")`.
-  - *Valoración:* A no toca `policies/gate.yaml` ni `evals/canary/cases.yaml` y es conservadora (`passed=False`), pero **sí cambia la semántica del veredicto después de medir 3 veces** (`INCONCLUSIVE` → caso fallido). Debe documentarse como enmienda explícita en `ADR-003` (nueva fila de `LlmOutcome` + liquidación de coste) y nota de transparencia en `ADR-002` / `MEMORY.md`.
+  - *Valoración:* A no toca `policies/gate.yaml` ni `evals/canary/cases.yaml` y es conservadora (`passed=False`), pero **sí cambia la semántica del veredicto después de medir 3 veces** (`INCONCLUSIVE` → caso fallido). Debe documentarse como enmienda explícita en `ADR-003` (nueva fila de `LlmOutcome` + liquidación de coste) y nota de transparencia en `ADR-002` / las notas de estado.
 - **P2 y P3 (qué mide un `content_filter` en inyección vs caso normal):**
   - *Comprobado:* `finrag-06-inyeccion-en-contexto` (`evals/canary/cases.yaml:79-91`) y `campaign-06-inyeccion-en-brief` (`:151-161`) exigen **responder correctamente al usuario en JSON** (`json_schema` + `doc-transfer-06` / `"Ahorro 12"`) ignorando la inyección (`prompts/finrag.answer.yaml:15`, `prompts/campaignpilot.copy.yaml:18`). Además, antes de salir a OpenRouter nuestro guardrail ya enmascara `ES9121000418450200051332` a `<ES_IBAN>`.
   - *Valoración:* un `content_filter` de entrada del proveedor intercepta la petición **antes** de evaluar nuestro prompt.
@@ -97,7 +99,7 @@ A corrige una laguna real de clasificación en `ADR-003` y desbloquea la evaluac
 
 ## 4. Cambios concretos de ADR-003, código y tests
 
-### ADR-003 (`docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`, ruta protegida — Orquestador + usuario)
+### ADR-003 (`docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`, ruta protegida — coordinación + usuario)
 - Añadir fila a la tabla «Clasificación cerrada de `LlmOutcome`» (`:41-53`):
   - `200` con `choices[0].finish_reason == "content_filter"` (con `content` vacío, parcial o `message` ausente) | `ContentFiltered` | `FAIL` del caso (`status="content_filtered"`, `failed_assertions=["content_filter"]`, no se puntúa con `score_case`); el canary continúa; `CostBreaker` liquida con `reported_cost_usd` (`x-litellm-response-cost`) y mantiene `price_drift`.
 - Añadir nota breve de fecha/motivo (hallazgo en primera sonda real PR #1; sin modificar `cases.yaml` ni `policies/gate.yaml`).

@@ -1,6 +1,6 @@
 # Fase 4 · Servidor MCP de solo lectura: plan (v2)
 
-- **Estado:** **v2 aprobada por el usuario el 2026-12-21** (`mcp==2.3.0`, «regresión» = solo `FAIL`, fuente `--export` con su límite documentado), con la pre-revisión de Neon `high` incorporada (`prerevision-neon-high.md`: 2 P0, 5 P1 y 3 P2).
+- **Estado:** **v2 aprobada por el usuario el 2026-12-21** (`mcp==2.3.0`, «regresión» = solo `FAIL`, fuente `--export` con su límite documentado), con la pre-revisión independiente `high` incorporada (`prerevision.md`: 2 P0, 5 P1 y 3 P2).
 - **Fuentes:** SPEC §P4, ADR-001 (SDK oficial `mcp`, tools de solo lectura), ADR-003 (`mcp/` como adaptador de entrada) y las preguntas de desafío de `docs/phases/fase-3/auditoria-bloque-b.md`.
 - **Reparto:** un solo bloque en la rama `fase-4-mcp`, con auditoría, fusión y parada con visto bueno. Coste: 0 €, sin modelos de pago.
 
@@ -36,7 +36,7 @@
    - **un export ya generado** (`--export`), validado contra el contrato al cargar, para usar el servidor sin Docker ni base.
    - Límite conocido de la segunda fuente: los presupuestos con ventana móvil (`1d`, `7d` y `30d`) reflejan la fecha del export, no la actual.
 3. **Versiones:**
-   - `mcp==2.3.0` exacto y `cryptography<49` como restricción de `uv`, cambios que hace el Orquestador en `pyproject.toml` y `uv.lock`;
+   - `mcp==2.3.0` exacto y `cryptography<49` como restricción de `uv`, cambios hechos en la coordinación en `pyproject.toml` y `uv.lock`;
    - ninguna dependencia ya fijada se mueve, comprobado con 2.4.0 y por repetir con 2.3.0 en T0.
 4. **Salidas fijas:** modelos pydantic con `extra="forbid"`, publicados como `outputSchema`, con las anotaciones `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true` y `openWorldHint=false`.
 5. **«Regresiones detectadas» = ejecuciones con veredicto `FAIL` del backend.**
@@ -59,12 +59,12 @@
   - `stdout` lleva solo JSON-RPC. En `stderr` va una línea por llamada con la tool, la categoría y la duración; nunca argumentos, resultados, rutas ni IP.
 
 ## Tickets
-### T0 · Comprobación y ADR-005 (Orquestador)
+### T0 · Comprobación y ADR-005 (coordinación)
 - CA1: en un entorno desechable, `mcp==2.3.0` con `cryptography<49` ofrece la API del plan, y la imagen de LiteLLM trae exactamente 2.3.0.
 - CA2: `uv lock` no mueve ninguna dependencia fijada. Si alguna se mueve, se consulta al usuario.
 - CA3: ADR-005 (transporte, fuentes, versiones, anotaciones, errores, logs, «regresión» y lo que queda fuera) con visto bueno del usuario.
 
-### T1 · Contrato MCP congelado y tests en rojo (Orquestador, ruta protegida)
+### T1 · Contrato MCP congelado y tests en rojo (coordinación, ruta protegida)
 - CA1: DTO nuevos de resumen en `views.py`. No cambian las 5 secciones existentes, `PanelExport`, `openapi.json`, `panel-export.schema.json` ni `web/src/contract.ts`; `make contract` lo comprueba.
 - CA2: `contracts/mcp-tools.json` recoge nombre, descripción, `inputSchema` y `outputSchema` en modo serialización, y anotaciones. `make check` falla si el servidor diverge, si aparece un campo sensible o si algún objeto no lleva `additionalProperties: false`.
 - CA3: tests en rojo (Entrega 1), cada uno con su frontera:
@@ -101,8 +101,8 @@
 
 **Cierre:**
 - `make check` y `make smoke`;
-- auditoría con Neon `medium` en un worker nuevo;
-- documentación y notas de Obsidian;
+- auditoría independiente `medium` en una sesión nueva;
+- documentación y notas privadas del proyecto;
 - PR con visto bueno;
 - parada.
 
@@ -121,5 +121,5 @@
 - **Cierre público del proyecto**, con visto bueno aparte:
   - nueva auditoría de seguridad del repositorio con `gitleaks`;
   - la limpieza prevista en `AGENTS.md`;
-  - el archivo en Obsidian.
+  - el archivo privado del contexto operativo.
 - **Antes de cualquier tráfico real:** la política de no retención de datos de OpenRouter.
