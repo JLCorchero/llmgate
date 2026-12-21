@@ -1,6 +1,6 @@
 # Fase 4 · Servidor MCP de solo lectura: plan (v2)
 
-- **Estado:** v2 del Orquestador (2026-12-21), con la pre-revisión de Neon `high` incorporada (`prerevision-neon-high.md`: 2 P0, 5 P1 y 3 P2). Pendiente del visto bueno del usuario.
+- **Estado:** **v2 aprobada por el usuario el 2026-12-21** (`mcp==2.3.0`, «regresión» = solo `FAIL`, fuente `--export` con su límite documentado), con la pre-revisión de Neon `high` incorporada (`prerevision-neon-high.md`: 2 P0, 5 P1 y 3 P2).
 - **Fuentes:** SPEC §P4, ADR-001 (SDK oficial `mcp`, tools de solo lectura), ADR-003 (`mcp/` como adaptador de entrada) y las preguntas de desafío de `docs/phases/fase-3/auditoria-bloque-b.md`.
 - **Reparto:** un solo bloque en la rama `fase-4-mcp`, con auditoría, fusión y parada con visto bueno. Coste: 0 €, sin modelos de pago.
 
