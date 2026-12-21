@@ -1,77 +1,113 @@
-# Cierre público de LLMGate · Plan v1.1
+# Cierre público de LLMGate · Plan v2
 
-- **Estado:** v1.1 (2026-12-21) con las decisiones D1–D4 del usuario; pendiente de pre-revisión y aprobación.
-- **Objetivo:** publicar el repo en GitHub con una portada limpia y verificable, sin secretos ni datos personales, sin romper nada de lo fusionado y a 0 € (salvo el canary de ~0,0025 $ que lanzan los PR que tocan el gate).
+- **Estado:** v2 (2026-12-21). Incorpora la pre-revisión (`prerevision.md`: APROBADO CON CONDICIONES, 2 P0, 3 P1 y 2 P2) y las decisiones D1–D4 del usuario. Pendiente de las decisiones D5–D8 y de aprobación.
+- **Objetivo:**
+  - publicar el repo en GitHub con una portada limpia y verificable, sin secretos ni datos personales;
+  - sin romper nada de lo fusionado;
+  - a 0 €, salvo el canary de ~0,0025 $ de los PR que tocan el gate.
 - **Base:** la plantilla «Prompt de cierre público y limpieza» (cierre público híbrido) y los pendientes de `MEMORY.md`.
 
 ## Inventario de partida (comprobado)
-- Repo privado, 212 commits en `main`. Correos de autor del historial: solo `noreply`.
-- Versionados e internos: `AGENTS.md` (operativo, largo) y `MEMORY.md`. No existen `.agents/`, `opencode.json` ni `skills-lock.json`; `.claude/` existe en local, sin versionar ni ignorar.
-- `scripts/check_skeleton.sh` exige `AGENTS.md` y `MEMORY.md`: hay que actualizarlo al retirar `MEMORY.md`.
-- Nombres de modelos o agentes del flujo de trabajo y la palabra «Orquestador»:
+- **Repo:** privado, con 212 commits en `main`. Correos del historial: solo `noreply`. Sin tags. `origin/demo/eval-gate-rojo` solo añade 1 commit (`prompts/campaignpilot.copy.yaml`).
+- **Ficheros internos:**
+  - versionados: `AGENTS.md` (operativo, largo) y `MEMORY.md`;
+  - `.claude/` existe en local, sin versionar ni ignorar;
+  - no existen `.agents/`, `opencode.json` ni `skills-lock.json`;
+  - `scripts/check_skeleton.sh` exige `AGENTS.md` y `MEMORY.md`.
+- **Nombres internos:** la palabra «Orquestador» y los nombres de modelos o agentes del flujo aparecen en:
   - 26 documentos de `docs/phases/`;
-  - 3 ADR;
-  - unos 10 comentarios o docstrings en `tests/`, `Makefile`, `policies/` y `docker/smoke/`.
-- `claude-opus-4.6` en el experimento es el modelo de referencia medido: es contenido técnico y se queda.
-- 3 encargos de `docs/phases/` llevan la ruta local del repo.
-- 5 mensajes de commit en `main` con jerga interna (`ab82d04`, `1486461`, `8db5b29`, `6e4a6d2` y `7f46a31`).
-- `gitleaks` no está instalado. Nunca se ha hecho un escaneo de secretos del historial completo.
-- README desactualizado («Fase 3 en curso»). `SPEC.md` §7 no lista ADR-005 ni las fases 3 y 4.
-- Panel publicado sin `Permissions-Policy` y sin la corrección de la franja de cifras.
-- Smoke con un fallo intermitente previo en el paso 11 (logs de `litellm`).
+  - ADR-001, 002, 003 y 005;
+  - `.env.example`, `SPEC.md` y unos 10 comentarios de `tests/`, `Makefile`, `policies/` y `docker/smoke/`.
+  - `claude-opus-4.6` en el experimento es el modelo de referencia medido: se queda.
+- **Rutas locales:** 3 encargos de `docs/phases/` y ADR-001 llevan rutas locales.
+- **Mensajes de commit:** unos 7 en `main` con jerga interna. No se reescriben (D2).
+- **Sin `LICENSE`:** publicado así, quedaría con todos los derechos reservados.
+- **Smoke, paso 11, fail-open (comprobado):** `set -euo pipefail` con `echo "$LOGS" | grep -q` falla en cuanto el log supera unos 64 KB, porque `grep -q` cierra el pipe y `echo` recibe SIGPIPE.
+  - La comprobación de «cero PII en logs» **nunca puede fallar**: oculta una fuga.
+  - La búsqueda de `"ES_DNI"` da **falsos rojos intermitentes**.
+  - Además, la lista de PII buscada no incluye el DNI sintético de la sesión (`71460352L`).
+- **Pendiente de publicación:** README desactualizado, `SPEC.md` en «Fase 3 abierta», el panel sin `Permissions-Policy` ni la corrección de la franja de cifras, y nunca se ha hecho un escaneo de secretos del historial completo.
 
 ## Tickets
 ### C0 · Escaneo de secretos y datos personales (Orquestador)
-- `gitleaks` del historial completo y del árbol, con la imagen oficial fijada por digest, en Docker y a 0 €. Cualquier hallazgo real bloquea el cierre y se consulta.
-- `.env` ignorado y `.env.example` sin valores reales.
-- Datos de prueba sintéticos.
-- Sin rutas locales ni correos en lo versionado.
-- CA: informe en `docs/phases/cierre/escaneo.md` con la orden exacta, la versión y el resultado.
+- **Herramienta:** imagen oficial `ghcr.io/gitleaks/gitleaks` fijada por digest, en Docker, a 0 €, con el repo montado `:ro` y `--redact`.
+- **Historial:** `gitleaks git` con `--log-opts="--all"` (`main`, `demo/eval-gate-rojo` y los `refs/original/` locales).
+- **Árbol versionado:** `gitleaks dir` sobre un `git archive HEAD` en un directorio temporal, para no leer nunca `.env` ni `.keys/`.
+- **Además:**
+  - `git ls-files -ci --exclude-standard` vacío;
+  - `.env.example` sin valores reales;
+  - datos de prueba sintéticos;
+  - sin correos ni rutas locales.
+- Cualquier hallazgo real bloquea el cierre y se consulta.
+- **CA:** `docs/phases/cierre/escaneo.md` con las órdenes exactas, versiones y digest, y el resultado.
 
-### C1 · Smoke determinista en el paso 11 (carril rápido)
-- Capturar los logs de `litellm` y `litellm-block` justo después de los pasos que los generan, en lugar de al final.
-- CA: test de regresión y 3 ejecuciones seguidas de `make smoke` en verde.
+### C1 · Paso 11 del smoke sin SIGPIPE ni fail-open (primero; carril rápido, ruta de infraestructura)
+- **Arreglo:**
+  - volcar los logs a ficheros en un `mktemp -d` que se borra en `cleanup()`;
+  - buscar con `grep` directamente sobre el fichero, sin pipe;
+  - añadir `71460352L` a la lista de PII;
+  - mantener la comprobación al final, sobre todos los servicios.
+- **Test de regresión** en `tests/infra/`: la lógica del paso 11 con más de 100 KB de log y `set -euo pipefail`. Debe detectar PII al principio y `"ES_DNI"` al principio, y fallar con el código actual.
+- Captura temprana solo si se demuestra rotación real de logs.
+- **CA:** test rojo sin el arreglo y verde con él, y 3 ejecuciones seguidas de `make smoke` en verde.
 
-### C2 · Panel: `Permissions-Policy` y republicación (requiere confirmación para desplegar)
-- Cabecera `Permissions-Policy` restrictiva en `deploy/vercel.json` y en nginx, con su test de paridad. Se republica la demo con la corrección de la franja de cifras.
-- CA:
-  - revisión de seguridad del artefacto con Neon `medium` (worker nuevo), con veredicto `APTO PARA PUBLICAR`;
-  - el despliegue en Vercel solo con confirmación expresa;
-  - lo servido idéntico a `dist/release.sha256`.
+### C2 · Panel: `Permissions-Policy` y artefacto nuevo (sin desplegar todavía)
+- **Valor de la cabecera**, idéntico en `deploy/vercel.json` y en nginx (con `always`): `camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()`.
+- **Comprobaciones:**
+  - igualdad exacta en `tests/infra/test_panel_compose.py`;
+  - presencia en `scripts/smoke_panel.py::_check_security_headers`.
+- Se regenera `dist/release/` con la corrección de la franja.
+- **CA:** `make check` y `make smoke` en verde, y `dist/release.sha256` nuevo. La revisión de seguridad del artefacto se hace dentro de C5.
 
 ### C3 · Documentación pública (Orquestador)
-- README final:
+- **README final:**
   - problema, solución y resultados con cifras reales (gate en rojo 7/12, experimento de ahorro, sesión real, smoke);
   - arquitectura y cómo ejecutarlo a 0 €;
   - enlaces a la demo, al PR #2, a las guías y a los ADR;
-  - limitaciones.
-- `SPEC.md` §7 al día.
-- Comentarios y docstrings sin «Orquestador» (se cambia por un término neutro, sin tocar lógica).
-- `docs/phases/` según la decisión D1, y sin rutas locales.
-- CA: `make check` en verde; `git grep` sin rutas locales y, en código, tests y configuración, sin nombres internos.
+  - limitaciones y siguientes pasos.
+- **`SPEC.md` autosuficiente:** cabecera de estado al día, §2 con las invariantes propias (sin remitir a `AGENTS.md`) y §7 al día.
+- **D1 en todo el repo:**
+  - `docs/phases/`, ADR-001, 002, 003 y 005, `.env.example`, `tests/infra/test_containers_non_root.py` y el resto de comentarios;
+  - incluidos los ficheros de `docs/phases/cierre/`.
+- **Renombrar los ficheros con jerga**, actualizando todas sus referencias:
+  - `prerevision-neon-high.md`;
+  - `prompt-d-panel*.md`;
+  - `calibracion-prompt-a.md` y `encargo-prompt-a.md`.
+- **Nota de publicación** de una línea en la cabecera de cada auditoría o pre-revisión editada: «se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones».
+- `docs/phases/fase-3/despliegue-panel.md` al día con el artefacto nuevo.
+- `LICENSE` según D5.
+- **CA:**
+  - `make check` en verde;
+  - un script, sin red, que compruebe que ningún enlace `.md` relativo está roto;
+  - `git grep` sin `Orquestador|Prompt [AD]|Neon|Helium|Haiku|Hydrogen|Antigravity|Orca|Obsidian|/Users/|LLMOps liger|wesk|MEMORY\.md`, salvo `claude-opus-4.6`.
 
 ### C4 · Contexto operativo fuera del repo (Orquestador)
 - Archivo en Obsidian `LLMGate — Archivo operativo (AGENTS y MEMORY).md`, con el formato de los otros proyectos: Prompt 1, Prompt 2 y copias íntegras.
 - `AGENTS.md` público de 20 a 25 líneas, agnóstico.
 - `git rm MEMORY.md`, con `MEMORY.md`, `.claude/`, `.agents/`, `opencode.json` y `skills-lock.json` en `.gitignore`.
 - `check_skeleton.sh` deja de exigir `MEMORY.md`.
-- CA: `make check` y `make smoke` en verde; nada del repo depende de `MEMORY.md`.
+- **CA:** `make check` en verde.
 
-### C5 · Auditoría de seguridad de publicación (Neon `medium`, worker nuevo)
-- Repaso del repo completo como lo verá un tercero:
-  - secretos;
-  - datos personales;
-  - superficie de los workflows ante PR de forks (ya usa `pull_request`, no `pull_request_target`);
-  - instrucciones seguras en las guías;
-  - nada interno en la portada.
-- CA: veredicto `APTO PARA PUBLICAR` o hallazgos resueltos.
+### C5 · Auditoría de seguridad de publicación (Neon `medium`, worker nuevo; una sola)
+- **Qué revisa:**
+  - el repo completo como lo verá un tercero;
+  - el artefacto `dist/release/` de C2 frente al último auditado (`0aa0571`);
+  - los workflows ante PR de forks;
+  - las guías;
+  - que no quede nada interno.
+- **CA:** `APTO PARA PUBLICAR`, o hallazgos resueltos.
 
 ### C6 · Publicación (cada paso con visto bueno expreso)
-1. PR de la rama `cierre-publico` y fusión.
-2. Cambio de visibilidad a público. **Irreversible en la práctica: forks, clones e índices.**
-3. Protección de `main` con `eval-gate` como check obligatorio (D6), que el plan de GitHub solo permite en repos públicos.
-4. Comprobar que el PR #2 enlazado en el README se ve en rojo.
-5. Diario y stack de Obsidian cerrados, con la frase final y los siguientes pasos.
+1. **Demo:** despliegue en Vercel del artefacto auditado y comprobación de que lo servido coincide con `dist/release.sha256` y lleva las cabeceras.
+2. **Fusión:** PR de `cierre-publico` y fusión en `main`.
+3. **Puerta remota, bloqueante:**
+   - `git ls-remote origin`: solo `main` y `demo/eval-gate-rojo`, sin tags ni Releases;
+   - muestreo de los logs y artefactos de Actions, y de los textos de los PR #1–#10;
+   - *Settings → Actions*: aprobación obligatoria de los workflows de todos los colaboradores externos (D6).
+4. **Visibilidad pública.** Irreversible en la práctica: forks, clones e índices.
+5. **Protección de `main`:** `check` y `eval-gate` como checks obligatorios. Un PR de fork que toque el gate termina en `INCONCLUSIVE` por falta de secreto: 0 € de gasto externo y fusión bloqueada hasta validarlo en una rama interna.
+6. **Comprobación final:** el PR #2 enlazado en el README se ve en rojo.
+7. **Cierre de las notas:** el diario y el stack de Obsidian se cierran, con la frase final.
 
 ## Decisiones del usuario (2026-12-21)
 - **D1 · `docs/phases/` se queda, con nombres neutros:**
@@ -79,12 +115,18 @@
   - «coordinación» en lugar de «Orquestador»;
   - «auditoría de seguridad» en lugar de «Prompt D»;
   - sin rutas locales.
-  - Los nombres de fichero que llevan jerga (`prerevision-neon-high.md`, `prompt-d-panel*.md`) se renombran y se actualizan sus referencias.
-- **D2 · El historial no se reescribe:** se aceptan los 5 mensajes con jerga suave.
-- **D3 · La demo se republica** con `Permissions-Policy` y la corrección de la franja (C2), tras la revisión de seguridad y con confirmación del despliegue.
-- **D4 · Solo el escaneo único** y bloqueante de C0; sin job nuevo en CI.
+- **D2 · El historial no se reescribe.**
+- **D3 · La demo se republica** con `Permissions-Policy` y la corrección de la franja.
+- **D4 · Solo el escaneo único** de C0, sin job nuevo en CI.
+
+## Decisiones pendientes
+- **D5 · Licencia.**
+- **D6 · Workflows de forks:** aprobación obligatoria para todos los colaboradores externos.
+- **D7 · Historial de Actions:** purgar o solo muestrear.
+- **D8 · `persist-credentials: false` en `eval-gate.yml`:** cuesta un canary de ~0,0025 $ al fusionar.
 
 ## Fuera de alcance
-- Los pendientes de carril rápido de PII: aviso de soporte 0, NIE `X0000000` y `hard_negative_fp`. Van al README como limitaciones o siguientes pasos.
-- `eval-full.yml` (pre-release).
-- La no retención de datos en OpenRouter: es un ajuste de la cuenta del usuario, no del repo.
+- Los pendientes de carril rápido de PII (aviso de soporte 0, NIE `X0000000`, `hard_negative_fp`): van al README como siguientes pasos.
+- `eval-full.yml`.
+- La no retención de datos en OpenRouter: es un ajuste de la cuenta del usuario.
+- La copia espejo de prueba: no cubre el PR #2 ni los runs reales.
