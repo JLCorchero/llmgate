@@ -12,7 +12,7 @@ Repo: directorio actual, rama `fase-4-mcp`. Alcance: `git diff main...HEAD` (T0 
 
 ## Lee
 - `AGENTS.md` y `SPEC.md`;
-- `docs/phases/fase-4/plan.md`, `prerevision-neon-high.md` y `entregable.md`;
+- `docs/phases/fase-4/plan.md`, `prerevision.md` y `entregable.md`;
 - `docs/adr/ADR-005-servidor-mcp.md` y `ADR-003`;
 - `docs/guia-mcp.md`;
 - el diff completo.

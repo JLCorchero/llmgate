@@ -13,7 +13,7 @@ Repo: directorio actual, rama `fase-3b-panel`. Alcance: `git diff main...HEAD` (
 - `docs/phases/fase-3/plan.md`: reglas comunes y Bloque B;
 - `docs/phases/fase-3/entregable-bloque-b.md`;
 - `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md` y `docs/adr/ADR-004-persistencia-telemetria.md`;
-- `resultado-experimento.md`, `resultado-sesion-prueba.md`, `prompt-d-panel.md`, `prompt-d-panel-2.md`, `despliegue-panel.md` y `t13-contrastes.md`;
+- `resultado-experimento.md`, `resultado-sesion-prueba.md`, `auditoria-seguridad-panel.md`, `auditoria-seguridad-panel-2.md`, `despliegue-panel.md` y `t13-contrastes.md`;
 - las guías de `docs/`, incluida la nueva `guia-conexion-proyectos.md`;
 - el diff completo.
 
@@ -47,7 +47,7 @@ Esto lo escribió o corrigió quien coordina, sin otra revisión:
 - el panel publicado es una foto estática;
 - fallback y bloqueo de PII solo simulados;
 - `docker pause`;
-- los P2 abiertos del Prompt D;
+- los P2 abiertos de la auditoría de seguridad;
 - no se ha ejecutado `gitleaks`.
 
 ## Formato de la respuesta (en `worker_done`)

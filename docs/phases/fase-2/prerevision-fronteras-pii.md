@@ -1,3 +1,5 @@
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
 Pre-revisión completada en solo lectura sobre `fase-2-eval-gate` con pruebas empíricas en `PiiEngine(load_policy("policies/pii.yaml"))` y simulación Monte Carlo (50.000 muestras/clase) sin medir `test` ni ejecutar el gate sobre `adversarial.jsonl`. Se recomienda la variante acotada **B1** (tratar únicamente `_` como separador con fronteras Unicode en `recognizers.py`) en un ticket propio de carril completo (`T1c`, tras T1b y antes de T5), rechazando relajar letras (B2/B3) y rechazando la opción C. Queda pendiente la decisión del usuario, el anexo a ADR-002 y la apertura del ticket T1c antes de ejecutar el gate sobre `adversarial.jsonl` en T5.
 
 # Veredicto
@@ -80,7 +82,7 @@ Pre-revisión completada en solo lectura sobre `fase-2-eval-gate` con pruebas em
 - **Ubicación y carril:**
   - **Ticket propio en carril completo (`T1c`)**, tras T1b y **antes de T5** (antes de la primera medición del adversarial y antes de la línea base en T7).
   - **No** carril rápido (`src/llmgate/pii/recognizers.py` es ruta crítica y requiere anexo ADR-002 en `docs/adr/`). **No** mezclar en T1a (seguridad de `guardrail.py`/`audit.py` en curso) ni en T1b (infraestructura `mock-llm` SSE + `smoke.py`).
-  - Asignable a **Implementador A (Haiku 5.5)** en carril completo: toca **1 solo fichero de producción** (`src/llmgate/pii/recognizers.py`; no toca `guardrail.py`, `engine.py`, `validators.py` ni `policies/*.yaml`), más `tests/pii/test_recognizers.py`, `tests/pii/test_engine.py`, `tests/pii/test_guardrail.py`, y el anexo en `docs/adr/ADR-002-pii-espana-eval-gate.md` por el Orquestador.
+  - Asignable a **Implementador A** en carril completo: toca **1 solo fichero de producción** (`src/llmgate/pii/recognizers.py`; no toca `guardrail.py`, `engine.py`, `validators.py` ni `policies/*.yaml`), más `tests/pii/test_recognizers.py`, `tests/pii/test_engine.py`, `tests/pii/test_guardrail.py`, y el anexo en `docs/adr/ADR-002-pii-espana-eval-gate.md` en la coordinación.
 - **Tests de mutación que deben cubrir `T1c`:**
   1. Revertir izquierda `(?<![^\W_])` → `(?<!\w)`: fallan `nota_12345678Z`, `nie_X1234567L`, `cliente_ES9121000418450200051332`, `cif_B12345674`, `tel_+34612345678`, `tel_0034612345678`, `tel_(+34)612345678`, `mi movil es id_612345678`, `_12345678Z_`.
   2. Revertir derecha `(?![^\W_])` → `(?!\w)` y email `(?![^\W_]|-)` → `(?![\w-])`: fallan `12345678Z_cliente`, `ES9121000418450200051332_ok`, `B12345674_2026`, `+34612345678_ext`, `ana@example.com_extra`, `_ana@example.com_`.

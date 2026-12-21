@@ -1,8 +1,8 @@
 # ADR-003 · Arquitectura hexagonal ligera para las Fases 2–4
 
-- **Estado:** **Aceptado** (2026-12-17, aprobado por el usuario junto con el plan v3 de la Fase 2; incorpora la pre-revisión de Neon `high`, `docs/phases/fase-2/prerevision-neon-high.md`)
+- **Estado:** **Aceptado** (2026-12-17, aprobado por el usuario junto con el plan v3 de la Fase 2; incorpora la pre-revisión independiente `high`, `docs/phases/fase-2/prerevision.md`)
 - **Fecha:** 2026-12-17
-- **Origen:** decisión del usuario al cerrar la Fase 1 (registrada en `MEMORY.md`).
+- **Origen:** decisión del usuario al cerrar la Fase 1 (registrada en las notas de estado).
 
 ## Contexto
 La Fase 2 (Eval Gate), la Fase 3 (FinOps, PostgreSQL, Phoenix y panel) y la Fase 4 (MCP de solo lectura) añaden lógica de negocio con dependencias externas: un LLM de pago en CI, PostgreSQL y tres adaptadores de entrada (API FastAPI, export estático para Vercel y servidor MCP). Sin una frontera clara, las reglas que deben ser deterministas (veredicto, topes de coste, presupuestos) acabarían mezcladas con red y BD, y los tests de `make check` dejarían de ser a 0 € y sin red (invariante 1).

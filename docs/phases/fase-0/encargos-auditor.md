@@ -1,11 +1,10 @@
-# Fase 0 · Encargos para el Auditor (Gemini 4 Neon)
+# Fase 0 · Encargos para el Auditor (revisor independiente)
 
-> Dos encargos independientes, cada uno en **su propio worker de Orca y sesión limpia**, en modo **solo lectura** sobre la rama `fase-0-arquitectura`. Ninguno modifica archivos; ambos devuelven solo el informe (`worker_done`).
-> Lanzamiento orientativo: `--agent antigravity --surface terminal --worktree path:<RUTA_REPO>` con el modelo indicado en cada encargo.
-
+> Dos encargos independientes, cada uno en **su propia sesión limpia**, en modo **solo lectura** sobre la rama `fase-0-arquitectura`. Ninguno modifica archivos; ambos devuelven solo el informe.
+> 
 ---
 
-## Encargo 1 · Prompt A (Calibración) — `gemini-4-neon-medium`
+## Encargo 1 · Calibración de módulos — revisor independiente (`medium`)
 
 ```markdown
 Actúa como auditor de arquitectura de software y flujos de trabajo multi-agente.
@@ -32,12 +31,12 @@ Contexto de LLMGate: `AGENTS.md` lista al final 4 módulos opcionales §2b como 
 
 ---
 
-## Encargo 2 · Pre-revisión de ADR y plan de Fase 1 — `gemini-4-neon-high`
+## Encargo 2 · Pre-revisión de ADR y plan de Fase 1 — revisor independiente (`high`)
 
 ```markdown
 Actúa como Auditor estricto del protocolo SDD + TDD v2.3.6 de este repositorio, en modo ESTRICTAMENTE SOLO LECTURA.
 
-Lee `AGENTS.md`, `SPEC.md`, `MEMORY.md`, `docs/adr/ADR-001-stack-coste-litellm.md`, `docs/adr/ADR-002-pii-espana-eval-gate.md` y `docs/phases/fase-1/plan.md`. Lee también, solo para contrastar costes, `~/Documents/Obsidian/Stacks Proyectos/Pagos infraestructuras.md`.
+Lee `AGENTS.md`, `SPEC.md`, las notas de estado, `docs/adr/ADR-001-stack-coste-litellm.md`, `docs/adr/ADR-002-pii-espana-eval-gate.md` y `docs/phases/fase-1/plan.md`. Lee también, solo para contrastar costes, el registro privado de pagos del autor.
 
 Pre-revisa el diseño antes de que se abra ningún ticket:
 1. **ADR-001:** ¿el stack y la separación de bases (`litellm` vs `llmgate`) son coherentes? ¿Los límites de LiteLLM asumidos (presupuestos que exigen BD, `num_retries: 0`, `fail_closed_budget_enforcement`, contratos de Structured Outputs / tool calling) están bien planteados y son verificables? ¿El cálculo de coste respeta el tope global compartido (`≤ 20 €/mes`) y separa recurrente de puntual?
@@ -48,7 +47,7 @@ Pre-revisa el diseño antes de que se abra ningún ticket:
 Formato obligatorio:
 - **Veredicto:** `APROBADO` | `APROBADO CON CONDICIONES` | `BLOQUEADO`
 - Hallazgos `P0/P1/P2` × `aplicable-directo` / `escalar`, cada uno con fichero y sección.
-- 2–3 preguntas de desafío al Orquestador.
+- 2–3 preguntas de desafío.
 - Nunca un "todo bien" sin mejoras.
 
 No modifiques ningún archivo; entrega solo el informe.
@@ -56,7 +55,7 @@ No modifiques ningún archivo; entrega solo el informe.
 
 ---
 
-## Tras los informes (Orquestador)
+## Tras los informes (coordinación)
 1. Filtro YAGNI sobre cada hallazgo (checklist de `Auditoría de workflow.md`).
 2. Resumen al usuario en 2–5 líneas + propuesta de cambios en `AGENTS.md`, ADR y plan.
 3. Con visto bueno: aplicar cambios, marcar ADR como **Aceptados** y abrir la rama `fase-1-pii`.

@@ -5,7 +5,7 @@
   - T0–T3 hechos;
   - `make check` en verde y `make smoke` en verde (346 s, 0 contenedores) tras el último commit de código (`656af6e`);
   - ADR-005 aceptado por el usuario.
-  - Pendientes: la auditoría de cierre, las notas de Obsidian y el PR a `main`, que se fusiona con visto bueno.
+  - Pendientes: la auditoría de cierre, las notas privadas del proyecto y el PR a `main`, que se fusiona con visto bueno.
 - **Gasto:** 0 €. Sin llamadas a modelos.
 
 ## Qué se entrega

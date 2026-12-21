@@ -1,9 +1,9 @@
-# Fase 1 · Encargo de auditoría de cierre — `gemini-4-neon-medium`
+# Fase 1 · Encargo de auditoría de cierre — revisor independiente (`medium`)
 
-> Worker nuevo de Orca, sesión limpia, **solo lectura** sobre la rama `fase-1-pii`. Distinto del worker de implementación (Gemini 4 Hydrogen). No modifica archivos; devuelve solo el informe con `worker_done`.
+> Sesión nueva y limpia, **solo lectura** sobre la rama `fase-1-pii`. Distinta de la sesión de implementación (implementador B). No modifica archivos; devuelve solo el informe.
 
 ```markdown
-Actúa como auditor de cierre de fase de un proyecto Python de LLMOps (LLMGate). Repo: /Users/wesk/orca/projects/LLMOps liger, rama `fase-1-pii` (compárala con `main`: `git log --oneline main..fase-1-pii` y `git diff main..fase-1-pii`).
+Actúa como auditor de cierre de fase de un proyecto Python de LLMOps (LLMGate). Repo: <repo>, rama `fase-1-pii` (compárala con `main`: `git log --oneline main..fase-1-pii` y `git diff main..fase-1-pii`).
 
 Lee: `AGENTS.md` (invariantes y protocolo SDD + TDD), `SPEC.md`, `docs/adr/ADR-001-stack-coste-litellm.md`, `docs/adr/ADR-002-pii-espana-eval-gate.md`, `docs/phases/fase-1/plan.md` y `docs/phases/fase-1/entregable.md`. Después revisa el código (`src/llmgate/pii/`, `scripts/`, `tests/`, `docker/`, `docker-compose.yml`, `litellm/config.yaml`, `Makefile`).
 
@@ -19,6 +19,6 @@ Verifica:
 Formato del informe (español):
 - **Veredicto:** `APROBADO` / `APROBADO CON CONDICIONES` / `BLOQUEADO`.
 - Hallazgos `P0/P1/P2`, cada uno con: evidencia (fichero:línea o commit), impacto y clasificación `aplicable-directo` (solo código no protegido, nunca relaja tests) o `escalar` (rutas protegidas, SPEC, ADR o mejora opcional).
-- 2–3 **preguntas de desafío** al Orquestador.
+- 2–3 **preguntas de desafío** a la coordinación.
 - Nunca un «todo bien» sin mejoras concretas.
 ```

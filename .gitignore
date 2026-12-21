@@ -29,3 +29,10 @@ reports/
 .DS_Store
 .idea/
 .vscode/
+
+# Contexto operativo local (no se publica)
+MEMORY.md
+.claude/
+.agents/
+opencode.json
+skills-lock.json

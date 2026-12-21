@@ -1,9 +1,11 @@
-# Fase 3 · T12 · Prompt D, segunda pasada (panel congelado tras T13 y T14)
+# Fase 3 · T12 · Auditoría de seguridad, segunda pasada (panel congelado tras T13 y T14)
 
-Auditor: Neon `medium`, sesión nueva y de solo lectura (2026-12-21), sobre el artefacto `dist/release/` del commit `0aa0571`. Informe original; las rutas locales se han sustituido por `<repo>`.
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
+Auditor: revisor independiente `medium`, sesión nueva y de solo lectura (2026-12-21), sobre el artefacto `dist/release/` del commit `0aa0571`. Informe original; las rutas locales se han sustituido por `<repo>`.
 
 
-Ámbito evaluado: segunda pasada de Prompt D en modo estrictamente solo lectura sobre rama fase-3b-panel, commit 0aa0571b9062bc750e6ebbace0d7b248ee5832fd (delta 8035011..HEAD tras T13, T14, fix no-root de mock-llm y eslint-plugin-jsx-a11y-x). Publicación acotada a dist/release/ en Vercel Hobby; repo sigue privado.
+Ámbito evaluado: segunda pasada de la auditoría de seguridad en modo estrictamente solo lectura sobre rama fase-3b-panel, commit 0aa0571b9062bc750e6ebbace0d7b248ee5832fd (delta 8035011..HEAD tras T13, T14, fix no-root de mock-llm y eslint-plugin-jsx-a11y-x). Publicación acotada a dist/release/ en Vercel Hobby; repo sigue privado.
 
 ## Verificaciones específicas de esta pasada
 - Artefacto y huellas (dist/release.sha256): los 5 ficheros de dist/release/ (assets/index-6qNa27tE.css, assets/index-vN3py5sk.js, index.html, panel-export.json, vercel.json) coinciden (OK con shasum -a 256 -c; la línea 6 referencia exactamente commit 0aa0571b9062bc750e6ebbace0d7b248ee5832fd). dist/release/vercel.json es idéntico byte a byte a deploy/vercel.json.
@@ -25,7 +27,7 @@ Ninguno.
 
 ## P2 (Endurecimiento opcional, máx. 3 puntos YAGNI)
 1. [escalar — sigue abierto de la pasada 1] litellm/config.ci.yaml:4-6 y litellm/config.experiment.yaml:6-17: política ZDR / no-entrenamiento en OpenRouter (data_collection: "deny") no forzada explícitamente en la petición. Riesgo nulo hoy (datos sintéticos y enmascarados por Presidio); confirmar en cuenta o añadir por modelo antes de enrutar tráfico real de FinRAG o CampaignPilot.
-2. [escalar — sigue abierto de la pasada 1] Bloque 1 previo a hacer público el repositorio (no bloquea Vercel): siguen versionados MEMORY.md, AGENTS.md operativo y rutas locales en docs/phases/fase-1/encargo-auditoria.md y docs/phases/fase-2/encargo-*.md, y .claude/ existe en disco sin entrada en .gitignore. Resolver en el cierre híbrido antes de abrir el repo.
+2. [escalar — sigue abierto de la pasada 1] Bloque 1 previo a hacer público el repositorio (no bloquea Vercel): siguen versionados notas de estado, AGENTS.md operativo y rutas locales en docs/phases/fase-1/encargo-auditoria.md y docs/phases/fase-2/encargo-*.md, y .claude/ existe en disco sin entrada en .gitignore. Resolver en el cierre híbrido antes de abrir el repo.
 3. [aplicable-directo — nuevo, opcional] deploy/vercel.json:7-12 (y dist/release/vercel.json:7-12): añadir cabecera Permissions-Policy: camera=(), microphone=(), geolocation=() junto a las cabeceras existentes para restringir APIs de navegador innecesarias en un panel estático de solo lectura.
 
 Estado de P2 de la primera pasada:

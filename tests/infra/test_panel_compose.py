@@ -4,6 +4,10 @@ from pathlib import Path
 
 import yaml
 
+# Cierre público (C2): el panel no usa cámara, micrófono, ubicación, pagos, USB ni captura.
+PERMISSIONS_POLICY = (
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()"
+)
 ROOT = Path(__file__).resolve().parents[2]
 COMPOSE_PATH = ROOT / "docker-compose.yml"
 DOCKERFILE_PATH = ROOT / "docker" / "panel" / "Dockerfile"
@@ -57,6 +61,7 @@ def test_panel_nginx_headers_and_get_only_proxy() -> None:
     assert "unsafe-inline" not in text
     assert "X-Content-Type-Options" in text
     assert 'add_header X-Frame-Options "DENY" always;' in text
+    assert f'add_header Permissions-Policy "{PERMISSIONS_POLICY}" always;' in text
     assert "nosniff" in text
     assert "Referrer-Policy" in text
     assert "no-referrer" in text
@@ -91,4 +96,5 @@ def test_vercel_headers_match_the_local_panel() -> None:
     assert headers["X-Frame-Options"] == "DENY"
     assert re.search(r'add_header X-Frame-Options "DENY"', nginx)
     assert headers["Referrer-Policy"] == "no-referrer"
+    assert headers["Permissions-Policy"] == PERMISSIONS_POLICY
     assert "rewrites" not in config and "redirects" not in config

@@ -5,7 +5,7 @@
   - T7–T14 hechos (T13 y T14 son tickets visuales pedidos por el usuario);
   - `make check` y `make smoke` en verde tras el último commit;
   - panel publicado en https://llmgate-panel.vercel.app.
-  - Pendientes: la auditoría, las notas de Obsidian y el PR a `main`, que se fusiona con visto bueno.
+  - Pendientes: la auditoría, las notas privadas del proyecto y el PR a `main`, que se fusiona con visto bueno.
 - **Gasto real en modelos:** T8c, 0,51 $; T8d, 0,0021 $. Ambos con autorización expresa y de una sola vez. El resto se hizo a 0 €.
 
 ## Qué se entrega
@@ -18,7 +18,7 @@
 | T9 | Migración 0003, importación idempotente, export con lista blanca | `readmodels/application/`, `make import-runs`, `make export-panel` |
 | T10 | API de solo lectura con errores cerrados | `src/llmgate/api/`, servicio `api` |
 | T11 | Panel de una página (API local o export estático) y servicio `panel` | `web/`, `docker/panel/` |
-| T12 | Prompt D (2 pasadas, `APTO PARA PUBLICAR`), despliegue en Vercel y guía de conexión | `prompt-d-panel*.md`, `despliegue-panel.md`, `deploy/vercel.json`, `docs/guia-conexion-proyectos.md` |
+| T12 | Auditoría de seguridad (2 pasadas, `APTO PARA PUBLICAR`), despliegue en Vercel y guía de conexión | `auditoria-seguridad-panel*.md`, `despliegue-panel.md`, `deploy/vercel.json`, `docs/guia-conexion-proyectos.md` |
 | T13–T14 | Capa visual «Telemetry Glass», pestañas, filtro por proyecto y tablas sin recortes | `web/src/`, `t13-contrastes.md` |
 | — | `mock-llm` sin root; lint `jsx-a11y-x` | `docker/mock-llm/Dockerfile`, `web/eslint.config.js` |
 
@@ -37,7 +37,7 @@
 - **Datos de demostración:** el panel publicado es una foto estática del export del 2026-12-20; no se actualiza solo.
 - **Lo simulado y lo real:** la caída de proveedor con fallback y el bloqueo de PII solo están simulados (`mock-llm`). FinRAG y CampaignPilot no se han conectado de verdad.
 - **API con `docker pause`:** si se congela PostgreSQL con `docker pause`, la API tarda hasta el tiempo de espera del pool (`guia-caidas-base.md`).
-- **P2 abiertos del Prompt D:**
+- **P2 abiertos de la auditoría de seguridad:**
   - política de no retención de datos en OpenRouter antes de pasar tráfico real;
   - limpieza previa a hacer público el repositorio;
   - cabecera `Permissions-Policy`.

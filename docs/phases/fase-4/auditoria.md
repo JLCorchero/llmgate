@@ -1,5 +1,7 @@
 # Auditoría de cierre · Fase 4 (servidor MCP de solo lectura)
 
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
 ## 1. Veredicto
 **APROBADO CON CONDICIONES**
 
@@ -111,7 +113,7 @@ Ninguno.
 
 ---
 
-## Resolución (Orquestador, 2026-12-21)
+## Resolución (coordinación, 2026-12-21)
 
 Decisión del usuario: aplicar los 7 arreglos y validar los nombres de modelo al cargar el export. Una sola ronda: no hubo `P0`. Commit `9e9b202`; `make check` en verde y `make smoke` en verde (338 s, 0 contenedores). Los tests nuevos de código fallan sin el arreglo (comprobado con `git stash` de los ficheros de producción y del contrato).
 

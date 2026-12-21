@@ -1,10 +1,12 @@
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
 > Informe recibido el 2026-12-20 sobre el plan v3.2, sin editar. La respuesta a cada hallazgo se decide con el usuario.
 
 # Informe de pre-revisión — Plan Fase 3 (borrador v3.2)
 
 - **Veredicto:** `APROBADO CON CONDICIONES`
 - **Rama revisada:** `fase-3-plan` (árbol limpio, modo estrictamente solo lectura, sin tocar `.env` ni ejecutar llamadas de red/modelos)
-- **Documentos y código contrastados:** `AGENTS.md`, `SPEC.md`, `MEMORY.md`, `docs/adr/ADR-001-stack-coste-litellm.md` (y enmienda), `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`, `docs/phases/fase-3/plan.md`, `litellm/config.yaml`, `litellm/config.ci.yaml`, `docker-compose.yml`, `docker-compose.ci.yml`, `docker/litellm.Dockerfile`, `docker/requirements-pii.txt`, `docker/postgres-init/01-dbs.sql`, `docker/mock-llm/server.py`, `.github/workflows/eval-gate.yml`, `Makefile`, `pyproject.toml`, `policies/gate.yaml`, `scripts/smoke.sh`, `scripts/smoke.py`, `scripts/canary_key.py`, `scripts/check_skeleton.sh`, `src/llmgate/pii/guardrail.py`, `src/llmgate/pii/audit.py`, `src/llmgate/gate/domain/cost.py`, `src/llmgate/gate/domain/outcome.py`, `src/llmgate/gate/adapters/litellm_client.py`, `tests/test_architecture.py`, `tests/infra/test_infra_config.py`, `tests/infra/test_workflows.py`, `docs/phases/fase-2/informes/manifest.json` y el código instalado de **LiteLLM 1.114.0** en `.venv/lib/python3.12/site-packages/litellm/`.
+- **Documentos y código contrastados:** `AGENTS.md`, `SPEC.md`, las notas de estado, `docs/adr/ADR-001-stack-coste-litellm.md` (y enmienda), `docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md`, `docs/phases/fase-3/plan.md`, `litellm/config.yaml`, `litellm/config.ci.yaml`, `docker-compose.yml`, `docker-compose.ci.yml`, `docker/litellm.Dockerfile`, `docker/requirements-pii.txt`, `docker/postgres-init/01-dbs.sql`, `docker/mock-llm/server.py`, `.github/workflows/eval-gate.yml`, `Makefile`, `pyproject.toml`, `policies/gate.yaml`, `scripts/smoke.sh`, `scripts/smoke.py`, `scripts/canary_key.py`, `scripts/check_skeleton.sh`, `src/llmgate/pii/guardrail.py`, `src/llmgate/pii/audit.py`, `src/llmgate/gate/domain/cost.py`, `src/llmgate/gate/domain/outcome.py`, `src/llmgate/gate/adapters/litellm_client.py`, `tests/test_architecture.py`, `tests/infra/test_infra_config.py`, `tests/infra/test_workflows.py`, `docs/phases/fase-2/informes/manifest.json` y el código instalado de **LiteLLM 1.114.0** en `.venv/lib/python3.12/site-packages/litellm/`.
 
 ## Distinción entre lo comprobado en código y lo supuesto
 
@@ -82,11 +84,11 @@
    - **Impacto:** Criterios ambiguos para la revisión de Entrega 1 (rojo) y pruebas de fallback rotas por cooldown en T5.
    - **Arreglo mínimo:** Añadir explícitamente esos bordes y negativos en el plan antes de abrir los tickets, y fijar `allowed_fails`/`cooldown_time` en T0-CA5 (en un único bloque `router_settings`, según ADR-001 §3).
 
-8. **[P1 · aplicable-directo] T3 y T8 exceden el tamaño manejable de un ticket SDD+TDD y mezclan responsabilidades Orquestador/Worker**
+8. **[P1 · aplicable-directo] T3 y T8 exceden el tamaño manejable de un ticket SDD+TDD y mezclan responsabilidades coordinación/implementación**
    - **Fichero y sección:** `docs/phases/fase-3/plan.md` §T3 y §T8; `AGENTS.md` §Rutas protegidas y §Flujo.
-   - **Evidencia:** T3 agrupa callback + cola acotada + persistencia idempotente + streaming + embeddings + 2 pruebas de caída de BD en smoke + guía. T8 agrupa rutas protegidas (`evals/`, `policies/`, `litellm/config.experiment.yaml`, responsabilidad del Orquestador), desarrollo TDD del dominio/runner a 0 € (Worker) y ejecución real de pago ≤2 $ tras permiso del usuario (Orquestador).
-   - **Impacto:** Alto riesgo de exceder las 2 rondas del cortafuegos o de que un worker toque rutas protegidas.
-   - **Arreglo mínimo:** Dividir **T3** en **T3a** (callback + cola acotada + persistencia idempotente + chat/stream/embeddings) y **T3b** (pruebas de caída aislada de `llmgate` y de PostgreSQL completo en smoke + guía). Dividir **T8** en **T8a** (Orquestador: 40/60 casos en `evals/`, política y `litellm/config.experiment.yaml`), **T8b** (Worker: dominio + runner + relanzamientos + pruebas a 0 € con `mock-llm`) y **T8c** (Orquestador tras confirmar saldo/permiso: ejecución real ≤2 $ y publicación).
+   - **Evidencia:** T3 agrupa callback + cola acotada + persistencia idempotente + streaming + embeddings + 2 pruebas de caída de BD en smoke + guía. T8 agrupa rutas protegidas (`evals/`, `policies/`, `litellm/config.experiment.yaml`, responsabilidad de coordinación), desarrollo TDD del dominio/runner a 0 € (Worker) y ejecución real de pago ≤2 $ tras permiso del usuario (coordinación).
+   - **Impacto:** Alto riesgo de exceder las 2 rondas del cortafuegos o de que una sesión de implementación toque rutas protegidas.
+   - **Arreglo mínimo:** Dividir **T3** en **T3a** (callback + cola acotada + persistencia idempotente + chat/stream/embeddings) y **T3b** (pruebas de caída aislada de `llmgate` y de PostgreSQL completo en smoke + guía). Dividir **T8** en **T8a** (coordinación: 40/60 casos en `evals/`, política y `litellm/config.experiment.yaml`), **T8b** (Worker: dominio + runner + relanzamientos + pruebas a 0 € con `mock-llm`) y **T8c** (coordinación tras confirmar saldo/permiso: ejecución real ≤2 $ y publicación).
 
 ### P2 · Mejoras de calidad, orden y mantenimiento
 
@@ -106,7 +108,7 @@
     - **Arreglo mínimo:** Fijar en T1/T9 la clave natural única `(run_kind, external_run_id)` (p. ej. `run_id` de GitHub Actions para Eval Gate y un identificador único para cada experimento).
 
 12. **[P2 · escalar] Dependencias OTel y peso de Phoenix en macOS Intel**
-    - **Fichero y sección:** `docs/phases/fase-3/plan.md` §T0-CA1/CA4, §T6-CA1; `docker/requirements-pii.txt`; `MEMORY.md`.
+    - **Fichero y sección:** `docs/phases/fase-3/plan.md` §T0-CA1/CA4, §T6-CA1; `docker/requirements-pii.txt`; las notas de estado.
     - **Evidencia:** En macOS Intel ya hubo restricciones de wheels; aún es **supuesto** qué versión de `opentelemetry-*` incluye `ghcr.io/berriai/litellm:v1.114.0` y cuánta RAM consume Phoenix junto al resto del stack en `make smoke`.
     - **Arreglo mínimo:** Verificar en T0-CA1/CA4 si la imagen ya incluye `opentelemetry-sdk`/OTLP o usar un emisor OTLP/HTTP JSON ligero sin añadir nuevas deps a `requirements-pii.txt`; limitar memoria/perfil de Phoenix en Compose si ralentiza el smoke local.
 
@@ -117,7 +119,7 @@
 
 ---
 
-## Respuestas a «Preguntas para la pre-revisión de Neon»
+## Respuestas a «Preguntas para la pre-revisión independiente»
 
 1. **¿Hay un camino por el que una petición gaste sin quedar registrada o se cuente dos veces?**
    - **Sí, gasto sin registro:** (a) cola acotada llena o BD `llmgate` caída mientras la petición real sale al proveedor (T3-CA3a); (b) timeout del cliente HTTP menor que el del proveedor en LiteLLM (OpenRouter cobra la respuesta tardía en el proxy); (c) streaming abortado por el cliente o sin `stream_options.include_usage` (verificar en T0-CA2); (d) `PiiBlockedError` no dispara `async_log_failure_event` (no gasta, pero se pierde el evento si no se captura `async_post_call_failure_hook`); (e) parada abrupta del contenedor `litellm` con cola en memoria sin vaciar.
@@ -127,7 +129,7 @@
    - **Sí, por 5 vectores comprobados:** (1) `ArizePhoenixLogger` graba `span.record_exception(exception)`, `error_message` y `traceback` sin filtro de `turn_off_message_logging`; (2) `arize/_utils.py:582,629,645` vuelca `metadata` completo y `user`; (3) errores previos al guardrail (422, 400 cuerpo inválido) llevan `request_data["messages"]` sin enmascarar hacia `async_post_call_failure_hook`; (4) `auth_exception_handler.py:267` loguea `requester_ip` y `LiteLLM_SpendLogs` en la BD `litellm` puede almacenar metadatos/errores; (5) en export/API, la lista blanca de T9-CA2 es sólida pero debe aplicarse en `readmodels/` (T7) cubriendo también `value_hashes`, `key_alias`, IP y `eval_runs.metrics`.
 
 3. **¿Qué tickets sobran, son demasiado grandes o dependen de algo posterior?**
-   - **No sobra ningún ticket** (todos cubren SPEC §P3 / ADR-001 / ADR-003 / deuda de `MEMORY.md`).
+   - **No sobra ningún ticket** (todos cubren SPEC §P3 / ADR-001 / ADR-003 / deuda de las notas de estado).
    - **Demasiado grandes:** T3 (partir en T3a y T3b) y T8 (partir en T8a, T8b y T8c).
    - **Orden/dependencias:** (a) T0b aporta más valor si se fusiona antes del Bloque A en un mini-PR a 0 €; (b) la regla de no doble conteo `eval_runs`/`llm_events` de T9-CA5 pertenece a `readmodels/` en **T7**; (c) T8 necesita `litellm/config.experiment.yaml` definido antes de implementar el runner para no chocar con `test_infra_config.py`.
 
@@ -180,7 +182,7 @@
 
 ---
 
-## Preguntas de desafío al Orquestador
+## Preguntas de desafío
 
 1. **Trazas a Phoenix (T0-CA4 / T6):** Comprobado en el código de LiteLLM 1.114.0 que `ArizePhoenixLogger` vuelca `span.record_exception(exception)` y `metadata` sin filtrar por `turn_off_message_logging`, ¿para qué invertir tiempo en probar la integración nativa de LiteLLM en T0-CA4 en lugar de adoptar directamente un exportador OTLP propio de lista blanca reutilizando el evento normalizado de T2/T3?
 2. **Propósito real del experimento T8 (D4):** Con el mismo techo de 2 $, ¿prefieres maximizar rigor estadístico ampliando a 60 casos × 1 pasada + submuestra de estabilidad de 10 × 3 (Opción A), o mantener 40 × 3 asumiendo explícitamente un IC95 % de ~±9 pp y añadiendo las guardas de referencia del grande y ≥85 % de repeticiones?

@@ -1,6 +1,8 @@
 # Fase 3 · Auditoría de cierre del Bloque B
 
-Auditor: Neon `medium`, sesión nueva y de solo lectura (2026-12-21), sobre `1a6d50d`. Informe original; al final, cómo se resolvió cada hallazgo.
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
+Auditor: revisor independiente `medium`, sesión nueva y de solo lectura (2026-12-21), sobre `1a6d50d`. Informe original; al final, cómo se resolvió cada hallazgo.
 
 
 ## 1. Veredicto
@@ -28,7 +30,7 @@ Ninguno.
    - **Arreglo mínimo:** añadir `add_header X-Frame-Options "DENY" always;` en `docker/panel/nginx.conf` y comprobarlo en `test_vercel_headers_match_the_local_panel` y `scripts/smoke_panel.py`.
 
 2. **`aplicable-directo` — `src/llmgate/api/app.py:100-107` y `src/llmgate/api/main.py:14-28`: `/openapi.json` activo en local y `Engine` sin `dispose()` al cierre**
-   - **Fallo concreto:** `create_app` desactiva `docs_url=None` y `redoc_url=None` pero deja `openapi_url="/openapi.json"` activo por defecto (ya señalado en Prompt D pasada 1); y `build_app()` crea el `Engine` sin `lifespan` que haga `engine.dispose()` al parar `uvicorn`. Riesgo bajo porque la API escucha solo en `127.0.0.1` y `nginx` solo reenvía `/api/v1/`.
+   - **Fallo concreto:** `create_app` desactiva `docs_url=None` y `redoc_url=None` pero deja `openapi_url="/openapi.json"` activo por defecto (ya señalado en la primera pasada de la auditoría de seguridad); y `build_app()` crea el `Engine` sin `lifespan` que haga `engine.dispose()` al parar `uvicorn`. Riesgo bajo porque la API escucha solo en `127.0.0.1` y `nginx` solo reenvía `/api/v1/`.
    - **Comprobado:** lectura de `src/llmgate/api/app.py:98-108` y `src/llmgate/api/main.py:14-28`.
    - **Arreglo mínimo:** fijar `openapi_url=None` en `create_app` (verificando con `pytest` que `scripts/contract.py` sigue generando `app.openapi()`) y registrar un `lifespan` en `build_app` que llame a `engine.dispose()`.
 
@@ -38,7 +40,7 @@ Ninguno.
    - **Arreglo mínimo:** indicar el comando explícito con `-f docker-compose.yml -f docker-compose.experiment.yml` en el paso 2 y simplificar el paso 5 a abrir `http://127.0.0.1:8088`.
 
 ### Evaluación de limitaciones ya conocidas
-Todas las limitaciones documentadas en `entregable-bloque-b.md` son aceptables en el estado actual (repo privado, demo estática, previo a Fase 4): foto estática en Vercel, fallback/bloqueo PII simulados (una vez resuelto el P1 de `KpiStrip.tsx`), límite con `docker pause`, P2 abiertos del Prompt D (ZDR obligatorio antes de tráfico real; limpieza y `gitleaks` obligatorios antes de abrir el repo).
+Todas las limitaciones documentadas en `entregable-bloque-b.md` son aceptables en el estado actual (repo privado, demo estática, previo a Fase 4): foto estática en Vercel, fallback/bloqueo PII simulados (una vez resuelto el P1 de `KpiStrip.tsx`), límite con `docker pause`, P2 abiertos de la auditoría de seguridad (ZDR obligatorio antes de tráfico real; limpieza y `gitleaks` obligatorios antes de abrir el repo).
 
 ---
 
@@ -71,7 +73,7 @@ Todas las limitaciones documentadas en `entregable-bloque-b.md` son aceptables e
 | **T10-CA3** (vacío `[]`, desconocido `null`, paginación 50/100, errores cerrados sin fuga) | `tests/api/test_routes.py::test_page_bounds`, `test_default_page_has_fifty_rows_and_the_clock_is_used`, `tests/api/test_api.py` (422/404/503/500), `scripts/smoke_api.py` (stop/start PG <5s + logs sin IP) | Sí. |
 | **T10-CA4** (nunca suma real + simulado) | `tests/api/http_checks.py::check_real_and_simulated_not_summed` | Sí en API y export; **hueco en UI (`KpiStrip.tsx`, ver P1)**. |
 | **T11-CA1..CA5** (5 secciones, origen/procedencia/fecha, estados, API o estático, `web-check` + `smoke_panel.py`) | `make web-check`, `tests/infra/test_panel_compose.py`, `scripts/smoke_panel.py` (CSP, 404, paridad API, `check_api_down` 502/504 + logs sin IP) | Carril UI sin tests de componentes según plan; hueco de P1 en `KpiStrip.tsx` y P2 `X-Frame-Options` en `nginx.conf`. |
-| **T12-CA1..CA3** (Prompt D sin P0/P1, despliegue estático Vercel) | `docs/phases/fase-3/prompt-d-panel*.md`, `despliegue-panel.md`, `tests/infra/test_panel_compose.py::test_vercel_headers_match_the_local_panel`, verificación `curl` contra `dist/release.sha256` | Sí. |
+| **T12-CA1..CA3** (auditoría de seguridad sin P0/P1, despliegue estático Vercel) | `docs/phases/fase-3/auditoria-seguridad-panel*.md`, `despliegue-panel.md`, `tests/infra/test_panel_compose.py::test_vercel_headers_match_the_local_panel`, verificación `curl` contra `dist/release.sha256` | Sí. |
 | **T12-CA4** (guía conexión `LLM_BASE_URL` y vuelta atrás) | `docs/guia-conexion-proyectos.md` | Revisada; ver P2 #3 (comando `-f` y paso 5). |
 | **T13–T14** (Telemetry Glass, contrastes WCAG, pestañas accesibles, filtro por proyecto, tablas sin recortes, `jsx-a11y-x`) | `docs/phases/fase-3/t13-contrastes.md`, `web/eslint.config.js` (`no-noninteractive-tabindex` con `region` y `tabpanel`), `web/src/components/TableFrame.tsx`, `App.tsx`, `web-check` | Verificado en código y lint; **hueco P1 en `KpiStrip.tsx`**. |
 
@@ -102,16 +104,16 @@ Comprobado con `git diff <test_commit> <feat_commit> -- tests/` y `git log <feat
 ## 5. Preguntas de desafío
 1. **Separación de origen en `KpiStrip.tsx` (y contrato de resúmenes para Fase 4):** ahora que el panel tiene una franja de resumen y en Fase 4 el servidor MCP expondrá resúmenes de presupuestos y PII, ¿conviene que `BudgetsSection` y `PiiSection` expongan sus totales ya agregados por `origin` desde `readmodels/` (igual que `CostsSection.totals`), en vez de que `KpiStrip.tsx` agregue filas en TypeScript?
 2. **`eval_runs.run_number` en experimentos (`import_runs.py:210`):** hoy el `run_number` de un experimento se deriva de `int(result.occurred_at.timestamp())`. Si en el futuro dos experimentos o pruebas se registraran con el mismo segundo UTC (o se reimportara con distinta precisión), colisionarían en `(kind, run_number)`: ¿es suficiente la resolución al segundo para el alcance del proyecto o conviene documentar explícitamente esa unicidad antes de Fase 4?
-3. **Objetivo único de verificación pre-despliegue (`make release-check`):** el Prompt D ya lo apuntó en sus dos pasadas y el flujo de `dist/release/` sigue siendo manual (`panel-static` + copia + `shasum`). Si hay que regenerar la demo tras corregir el P1 de `KpiStrip.tsx`, ¿añadimos un objetivo ligero que verifique el esquema de `dist/release/panel-export.json`, `vercel.json` y `dist/release.sha256` antes de publicar?
+3. **Objetivo único de verificación pre-despliegue (`make release-check`):** la auditoría de seguridad ya lo apuntó en sus dos pasadas y el flujo de `dist/release/` sigue siendo manual (`panel-static` + copia + `shasum`). Si hay que regenerar la demo tras corregir el P1 de `KpiStrip.tsx`, ¿añadimos un objetivo ligero que verifique el esquema de `dist/release/panel-export.json`, `vercel.json` y `dist/release.sha256` antes de publicar?
 
 
 ---
 
-## Resolución (Orquestador)
+## Resolución (coordinación)
 - **P1 · franja de cifras:** corregido en `fix(panel)`. Presupuestos y datos personales se cuentan por separado para cada origen, cada bloque con su etiqueta «Real» o «Simulado». Comprobado en el navegador con un export mezclado, preparado solo para la prueba. Contar eventos y entidades por acción es el recuento que el usuario autorizó; los importes no se suman.
 - **P2.1 · `X-Frame-Options`:** añadido en nginx y exigido en `test_panel_compose.py` y en `smoke_panel.py`.
 - **P2.2 · `/openapi.json` y cierre del pool:** `openapi_url=None`, y el contrato sigue generándose sin cambios. Un `lifespan` llama a `engine.dispose()`. Hay tests de regresión en `tests/api/test_app_lifecycle.py`, que fallaban antes del arreglo.
 - **P2.3 · guía:** ahora incluye el comando explícito con `docker-compose.experiment.yml`, la vuelta a la configuración normal y el paso 5 simplificado.
 - **Comprobaciones:** `make check` y `make smoke` en verde (329 s, 0 contenedores).
-- **Publicación:** el sitio de Vercel sigue sirviendo el artefacto anterior. Ahí el P1 no se ve, porque todos los datos publicados son reales. Republicarlo exige repetir el Prompt D sobre lo que ha cambiado y la confirmación del usuario.
+- **Publicación:** el sitio de Vercel sigue sirviendo el artefacto anterior. Ahí el P1 no se ve, porque todos los datos publicados son reales. Republicarlo exige repetir la auditoría de seguridad sobre lo que ha cambiado y la confirmación del usuario.
 - **Preguntas de desafío:** pasan a la Fase 4 para decidirlas (totales por origen desde `readmodels/` para el MCP, unicidad de `run_number` en experimentos y `make release-check`).

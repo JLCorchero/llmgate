@@ -1,7 +1,7 @@
 # Fase 2 · Plan — Eval Gate en CI (v3)
 
-- **Estado:** v2 tras la pre-revisión de Neon `high` (`prerevision-neon-high.md`: APROBADO CON CONDICIONES, 3 P0 · 6 P1 · 2 P2; todos los `aplicable-directo` incorporados). Decisiones D1 y D2 tomadas por el usuario (§ Decisiones). Pendiente: aprobación del plan. **Sin tickets abiertos.**
-- **Fuentes:** ADR-002 Decisión B, ADR-003 (v2), `docs/phases/fase-1/auditoria-fase-1.md`, `MEMORY.md`.
+- **Estado:** v2 tras la pre-revisión independiente `high` (`prerevision.md`: APROBADO CON CONDICIONES, 3 P0 · 6 P1 · 2 P2; todos los `aplicable-directo` incorporados). Decisiones D1 y D2 tomadas por el usuario (§ Decisiones). Pendiente: aprobación del plan. **Sin tickets abiertos.**
+- **Fuentes:** ADR-002 Decisión B, ADR-003 (v2), `docs/phases/fase-1/auditoria-fase-1.md`, las notas de estado.
 - **Rama:** `fase-2-eval-gate`.
 
 ## Objetivo
@@ -19,7 +19,7 @@ Un **único check obligatorio** (`eval-gate`) en todos los PR a `main`.
 - T1a (seguridad) va antes que todo el gate. T2a/T2b son dominio puro y pueden solaparse con T1b (ficheros disjuntos).
 - `ports.py` tiene un solo dueño por ticket: T3 lo crea (`PromptSource`, `BaselineStore`, `PiiScanner`) y T4 añade `LlmClient`; **T3 y T4 no van en paralelo**.
 
-## T0 · Contratos y datos pre-registrados (Orquestador, rutas protegidas)
+## T0 · Contratos y datos pre-registrados (coordinación, rutas protegidas)
 - ADR-003 aceptado; anexo de ADR-002 con los cambios de Fase 2 (tabla de `LlmOutcome`, check agregador, línea base).
 - `prompts/`: **2 prompts reales**, `finrag.answer` (respuesta con citas, `output_schema` JSON) y `campaignpilot.copy`. `model` = **modelo lógico** (p. ej. `canary-chat`).
 - `evals/canary/cases.yaml`: **12 casos en total** (6 + 6), sintéticos, con `max_tokens` y aserciones deterministas por caso.
@@ -36,7 +36,7 @@ Un **único check obligatorio** (`eval-gate`) en todos los PR a `main`.
   - `docker/requirements-pii.txt` no cambia, y un test lo comprueba;
   - nota en ADR-003.
 - Campos muertos de `PiiPolicy` (`policies/pii.yaml`, protegida): decidir aquí usarlos o retirarlos.
-- P2 de estado: `SPEC.md` (estado, enlaces a ADR-003 y a este plan) y poda de `MEMORY.md`.
+- P2 de estado: `SPEC.md` (estado, enlaces a ADR-003 y a este plan) y poda de las notas de estado.
 
 ## T1a · Seguridad del guardrail (Implementador B; carril completo, ficheros críticos: `guardrail.py`, `audit.py`)
 Verificado por la pre-revisión en LiteLLM 1.114.0:
@@ -140,9 +140,9 @@ Verificado por la pre-revisión en LiteLLM 1.114.0:
   - añadir el secreto `OPENROUTER_API_KEY`;
   - marcar `eval-gate` como check obligatorio en `main`.
 
-## T8 · Demo y cierre (Orquestador + usuario)
+## T8 · Demo y cierre (coordinación + usuario)
 - PR real que empeora un prompt → `eval-gate` en rojo y merge bloqueado; enlace en el README.
-- Cierre: entregable, auditoría Neon `medium` en worker distinto, YAGNI, MEMORY + Obsidian, merge con visto bueno.
+- Cierre: entregable, auditoría independiente `medium` en una sesión distinta, YAGNI, notas de estado, merge con visto bueno.
 
 ## Decisiones del usuario (2026-12-17)
 - **D1 · Conjunto adversarial:** 0 FP bloqueante en falsos amigos; recall informativo en variantes fuera de la spec v1. Ampliar formatos (puntos, guiones) queda como mejora documentada, con ADR y calibración previa si se aborda.

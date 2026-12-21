@@ -1,7 +1,7 @@
 # Fase 3 · Coste, presupuesto, fallback y panel: plan (v4)
 
-- **Estado:** **v4 aprobada por el usuario el 2026-12-20**, con la pre-revisión de Neon `high` y la calibración del Prompt A incorporadas. El gasto real (T8c y T8d) y cada fusión necesitan confirmación aparte.
-- **Fuentes:** SPEC §P3, ADR-001, ADR-003, encargo y revisiones del usuario, y `prerevision-neon-high.md`.
+- **Estado:** **v4 aprobada por el usuario el 2026-12-20**, con la pre-revisión independiente `high` y la calibración de módulos incorporadas. El gasto real (T8c y T8d) y cada fusión necesitan confirmación aparte.
+- **Fuentes:** SPEC §P3, ADR-001, ADR-003, encargo y revisiones del usuario, y `prerevision.md`.
 - **Reparto:** dos bloques, cada uno con rama, auditoría, fusión y parada con visto bueno. El experimento de ahorro va en el Bloque B.
 
 ## Cambios de la v4 (por número de hallazgo)
@@ -15,19 +15,19 @@
 - **8.** T3 se divide en dos y T8 en tres, más la sesión real de D3 (T8d).
 - **9 a 12.** Test de arquitectura por paquete (T2), roles y volúmenes (T1), identidad de los informes (T9) y peso de Phoenix (T0).
 - **13.** T0b va primero, en un PR propio.
-- **Añadido del Orquestador:** T0 comprueba si el cliente puede elegir el identificador de petición.
+- **Añadido en la coordinación:** T0 comprueba si el cliente puede elegir el identificador de petición.
 
 ## Orden de arranque
-1. Pre-revisión con Neon `high`: **hecha**.
-2. Contraste del Prompt A con Neon `medium`: **hecho**.
+1. Pre-revisión independiente `high`: **hecha**.
+2. Contraste de la calibración con un revisor `medium`: **hecho**.
 3. Visto bueno final del usuario a este plan: **dado**.
 4. **T0b** en un PR propio desde `main`, sin gasto en modelos. Se fusiona con visto bueno y protege el resto de la fase.
 5. **T0**, ya en la rama del Bloque A.
 6. **ADR-004 (persistencia y telemetría)**, redactado con lo observado en T0 y aprobado por el usuario.
 7. T1 y siguientes.
 
-## Prompt A · Calibración (Neon `medium`, aprobada por el usuario)
-Informe en `calibracion-prompt-a.md`.
+## Calibración de módulos (revisor independiente `medium`, aprobada por el usuario)
+Informe en `calibracion-modulos.md`.
 - **Activar desde T7 el contrato API ↔ Frontend.** El OpenAPI y el JSON Schema del export quedan congelados y pasan a ser rutas protegidas. `make check` falla si los tipos o el export divergen.
 - **No activar el módulo UI/Frontend.** Es una sola página de lectura: bastan `web-check` (lint, tipos y build) y la revisión en navegador de T11. Sin tests de componentes, extremo a extremo, Storybook ni regresión visual.
 - **Skills:** la sección de `AGENTS.md` se reduce a dos reglas de seguridad.
@@ -49,7 +49,7 @@ Informe en `calibracion-prompt-a.md`.
 - CA5: es independiente de `eval-gate` y no lanza el canary.
 - CA6: en el Bloque B incorpora Node (`npm ci`) para las comprobaciones de `web/`.
 
-### T0 · Verificaciones, dependencias y fallback mínimo (Orquestador)
+### T0 · Verificaciones, dependencias y fallback mínimo (coordinación)
 - CA1: SQLAlchemy 2, Alembic y el driver de PostgreSQL quedan fijados e instalan en macOS Intel con Python 3.12 y en la imagen del proxy con 3.13. Se anota qué paquetes de OpenTelemetry trae ya la imagen.
 - CA2: con el proxy real y `mock-llm` queda documentado qué avisos llegan al callback, cuántos y con qué identificador, en siete casos: éxito, error del proveedor, fallback, rechazo por presupuesto (422), bloqueo de PII, streaming (completo y cortado por el cliente) y embeddings.
 - CA3: se comprueba si el cliente puede elegir el identificador de petición. Si puede, no sirve como clave única y se usa uno generado por el servidor: repetirlo no debe ocultar gasto.
@@ -112,11 +112,11 @@ Informe en `calibracion-prompt-a.md`.
 - CA3: el smoke consulta Phoenix y falla si encuentra el texto de prueba, el DNI sintético, un error en bruto, metadatos del cliente o el campo `user`.
 - CA4: con Phoenix apagado, el proxy sigue sirviendo.
 
-**Cierre A:** `make check`, `make smoke`, auditoría con Neon `medium`, documentación, Obsidian y **parada**.
+**Cierre A:** `make check`, `make smoke`, auditoría independiente `medium`, documentación, notas privadas y **parada**.
 
 ## Bloque B · Experimento, lectura, API, panel y export (`fase-3b-panel`)
 
-### T7 · Contrato congelado (Orquestador)
+### T7 · Contrato congelado (coordinación)
 - CA1: `readmodels/` define los DTO y casos de uso que compartirán API, export y, en la Fase 4, MCP. El MCP no se adelanta.
 - CA2: `schemas.py`, el OpenAPI y el JSON Schema del export se aprueban y se confirman en Git antes de implementar.
 - CA3: los tipos TypeScript se generan del contrato. `make check` los genera en un directorio temporal, sin red ni cambios en el repo, y falla si difieren de los versionados.
@@ -124,7 +124,7 @@ Informe en `calibracion-prompt-a.md`.
 - CA5: la regla de coste vive en `readmodels/`: el experimento se suma solo desde `llm_events`, aunque también figure en `eval_runs`. Así vale para API, export y MCP, y un test comprueba que no se cuenta dos veces.
 - CA6: la lista blanca pública también vive en `readmodels/` y excluye hashes de PII, `key_alias`, IP y errores.
 
-### T8a · Preparación del experimento (Orquestador)
+### T8a · Preparación del experimento (coordinación)
 - CA1: antes de medir se confirman en Git los casos (40 sintéticos, distintos del canary y de `test`), los dos modelos, sus precios y los criterios.
 - CA2: los modelos reales viven en `litellm/config.experiment.yaml`, con su propio override de Compose. Se usa solo en T8c y T8d. Los ficheros locales y de CI no cambian.
 - CA3: un test exige en esa configuración `default_on: true`, `turn_off_message_logging: true`, `num_retries: 0`, precio en cada modelo, ningún fallback y ninguna clave escrita.
@@ -142,7 +142,7 @@ Informe en `calibracion-prompt-a.md`.
 - CA10: tope operativo de **1,80 $** en la clave virtual y en el cortacircuitos, relanzamientos incluidos, para no pasar de los 2 $ reales. Se reserva el peor caso antes de cada intento. Un intento sin coste conocido cuenta por su peor caso solo para el tope; en `llm_events` queda nulo (T2-CA3).
 - CA11: todo lo anterior se prueba con `mock-llm`.
 
-### T8c · Ejecución real (Orquestador)
+### T8c · Ejecución real (coordinación)
 - CA1: necesita el saldo confirmado y la autorización expresa del usuario. Antes se presentan la estimación, con y sin relanzamientos, y los precios comprobados ese mismo día.
 - CA2: todas las peticiones pasan por el proxy, con el guardrail activo, y quedan como `real`.
 - CA3: se publica el resultado sea cual sea, con el intervalo de confianza, los intentos totales, los relanzados y los que no tienen coste conocido, por modelo y motivo.
@@ -175,13 +175,13 @@ Informe en `calibracion-prompt-a.md`.
 - CA5: se verifica con el contrato congelado, `web-check` y una lista de comprobación en navegador. No hay paso rojo con tests de componentes ni se instalan herramientas para ello.
 
 ### T12 · Seguridad, publicación y guía
-- CA1: **puerta previa:** el Prompt D se ejecuta en un worker nuevo y de solo lectura sobre la versión exacta que se va a publicar, incluidos el export real y el build del panel.
+- CA1: **puerta previa:** la auditoría de seguridad se ejecuta en una sesión nueva y de solo lectura sobre la versión exacta que se va a publicar, incluidos el export real y el build del panel.
 - CA2: no se despliega con `BLOQUEADO` ni con un `P0` o `P1` abierto. Si los arreglos cambian lo publicado, se revisa de nuevo lo afectado.
 - CA3: superada la puerta, el despliegue estático en Vercel Hobby se hace solo con confirmación del usuario; no expone la API ni el proxy.
 - CA4: una guía corta explica cómo conectar FinRAG y CampaignPilot con `LLM_BASE_URL` y cómo volver atrás.
-- Esta puerta cubre el panel. Hacer público el repositorio exigirá otra pasada del Prompt D.
+- Esta puerta cubre el panel. Hacer público el repositorio exigirá otra pasada de la auditoría de seguridad.
 
-**Cierre B:** `make check`, `make smoke`, revisión visual, auditoría, documentación, Obsidian y parada antes de la Fase 4.
+**Cierre B:** `make check`, `make smoke`, revisión visual, auditoría, documentación, notas privadas y parada antes de la Fase 4.
 
 ## De dónde salen los datos del panel
 - **Reales:** las ejecuciones del Eval Gate, el experimento y la sesión de prueba (un corte de presupuesto y un dato personal enmascarado). El coste del Eval Gate es una cota contabilizada, no la factura; el panel lo dirá.

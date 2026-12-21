@@ -824,7 +824,7 @@ def test_redact_request_rejects_invalid_tool_call_and_function_call(
 
 
 # ---------------------------------------------------------------------------
-# Revisión del Orquestador (ronda 2): identificadores y URL de imagen
+# Revisión de los tests (ronda 2): identificadores y URL de imagen
 # ---------------------------------------------------------------------------
 
 

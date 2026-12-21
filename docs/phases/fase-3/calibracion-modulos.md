@@ -1,15 +1,17 @@
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
 > Informe recibido el 2026-12-20 sobre el plan v4, sin editar. Los ajustes se deciden con el usuario.
 
-# Informe de calibración · Prompt A (Fase 3)
+# Informe de calibración de módulos (Fase 3)
 
 ## 1. Evaluación general del protocolo (`AGENTS.md`)
-El protocolo actual (`AGENTS.md`, `SPEC.md` de 70 líneas y `MEMORY.md` de 68 líneas) encaja bien con el dominio y la madurez de LLMGate al entrar en la Fase 3: mantiene la separación entre `make check` (offline, 0 €) y `make smoke` (entorno real efímero con `mock-llm`), protege contratos y reglas pre-registradas, y ya prevé dos carriles (`Completo` y `Rápido`). No conviene podar `SPEC.md` ni los carriles.
+El protocolo actual (`AGENTS.md`, `SPEC.md` de 70 líneas y las notas de estado de 68 líneas) encaja bien con el dominio y la madurez de LLMGate al entrar en la Fase 3: mantiene la separación entre `make check` (offline, 0 €) y `make smoke` (entorno real efímero con `mock-llm`), protege contratos y reglas pre-registradas, y ya prevé dos carriles (`Completo` y `Rápido`). No conviene podar `SPEC.md` ni los carriles.
 
 ### Módulos ya activos (§2b)
 - **ML / LLM / Evaluación (desde Fase 1): sigue encajando.** Cubre de forma directa el experimento pequeño vs *frontier* del Bloque B (`T8a`–`T8c`): criterios y dataset pre-registrados en Git antes de medir, separación respecto a `canary`/`test`, veredicto con `INCONCLUSIVE`, tope duro de gasto y ejecución con cuota fuera del ciclo del ticket. No requiere cambios.
 - **Fuentes externas sin versionar (desde Fase 1, T4): sigue encajando.** En Fase 3 Bloque A absorbe tanto el acoplamiento a LiteLLM 1.114.0 (callbacks, `disable_spend_logs`, `fail_closed_budget_enforcement`, fallbacks con `num_retries: 0`) como la incorporación de Arize Phoenix fijado por digest (`T6`), verificados en `make smoke` con `mock-llm` a 0 €. No hace falta crear un módulo aparte de observabilidad: los checks de no-fuga en logs, trazas y BD (`litellm` y `llmgate`) encajan en el smoke ya previsto.
 
-### Cuestionamiento de «Prompt A · Módulo UI/Frontend (evaluación provisional)» (`docs/phases/fase-3/plan.md`)
+### Cuestionamiento de «Calibración · Módulo UI/Frontend (evaluación provisional)» (`docs/phases/fase-3/plan.md`)
 - **API pública ↔ Frontend:** **Activar desde el Bloque B (T7).** En Fase 0 se podó con razón porque no había `web/`. En el Bloque B convergen tres consumidores/productores del mismo contrato (`src/llmgate/api/schemas.py` + `readmodels/`, el export estático JSON de `T9` y los tipos TypeScript de `T11`, que deben funcionar igual contra API local y JSON estático), además del futuro MCP en Fase 4. El TDD de Python no atrapa derivas de contrato entre backend, export y TypeScript.
 - **UI / Frontend:** **Podar (no activar como módulo en `AGENTS.md`).** Se rechaza la activación provisional del plan:
   1. `web/` es una única página de solo lectura que nace y termina en un solo ticket (`T11`); en Fase 4 no crece la UI.
@@ -32,7 +34,7 @@ El protocolo actual (`AGENTS.md`, `SPEC.md` de 70 líneas y `MEMORY.md` de 68 l�
 
 ### Ajuste 2 · Mantener podado el módulo `UI / Frontend`
 - **Tipo:** `Podar`
-- **Evidencia en el repo:** `docs/phases/fase-3/plan.md` («Prompt A · Módulo UI/Frontend (evaluación provisional)» y `T11`); `AGENTS.md` § Parámetros (línea 22); `Makefile` (`web-check`, líneas 40–45); `SPEC.md` § P3–P4.
+- **Evidencia en el repo:** `docs/phases/fase-3/plan.md` («Calibración · Módulo UI/Frontend (evaluación provisional)» y `T11`); `AGENTS.md` § Parámetros (línea 22); `Makefile` (`web-check`, líneas 40–45); `SPEC.md` § P3–P4.
 - **Problema real que resuelve:** Evita duplicar `web-check` en un módulo nuevo y frena la sobreingeniería de tooling de tests UI (E2E, Storybook, regresión visual o suites DOM) para una sola página de solo lectura que no evoluciona en Fase 4.
 - **Complejidad que elimina:** Un módulo permanente innecesario en `AGENTS.md` y la fricción de forzar tests de componentes en `T11`. Basta asegurar comprobación de tipos (`tsc --noEmit`) dentro del `web-check` existente en `Makefile` y verificar en navegador al cerrar el Bloque B.
 - **Cambio mínimo en `AGENTS.md` (en `## Módulos activos (§2b)`, sustituyendo la línea de `Podados` al abrir el Bloque B):**

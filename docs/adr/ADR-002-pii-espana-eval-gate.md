@@ -14,7 +14,7 @@ FinRAG (banca/normativa) y CampaignPilot (marketing/e-commerce) envían texto a 
 - Núcleo puro y testeable sin LiteLLM: `validators.py` (funciones puras) → `recognizers.py` (Presidio) → `engine.py` (analizar + aplicar política) → `guardrail.py` (adaptador fino).
 - **Motor NLP:** `NlpEngine` ligero sobre `spacy.blank("es")` (tokenización y lemas mínimos, sin descargar modelos). No se usa `NoOpNlpEngine`: sin tokens, el realce por contexto no funciona. Compatibilidad a verificar en T0.
 - **Cobertura del guardrail:** `messages[].content` (str y partes `text`), `messages[].tool_calls[].function.arguments`, mensajes `role: "tool"` y `input` de embeddings. Partes no textuales (`image_url`…) intactas. `response_format`, `tools` y `tool_choice` intactos. Tipos de llamada no soportados → rechazo (fail-closed).
-- Políticas separadas (creadas en T0 por el Orquestador):
+- Políticas separadas (creadas en T0 en la coordinación):
   - `policies/pii.yaml` (runtime): por entidad, acción `mask` (defecto) o `block`, umbral de score y placeholder. **`block` prevalece sobre `mask`** si un texto tiene ambas.
   - `policies/gate.yaml` (evaluación): umbrales de métricas PII y del canary, tolerancias de regresión y topes de coste.
 - **Placeholders unificados:** el nombre de la entidad, `<ES_DNI>`, `<ES_NIE>`, `<ES_IBAN>`, `<ES_CIF>`, `<ES_PHONE>`, `<EMAIL_ADDRESS>`.
@@ -113,7 +113,7 @@ Aprobados por el usuario con el plan v3 (`docs/phases/fase-2/plan.md`) y ADR-003
 - **Campos declarativos de `policies/pii.yaml`:** `default_action: mask` y `unsupported_call_type: block` no los lee el código. Se mantienen como declaración de lo que el guardrail ya hace, con un candado que impide que diverjan.
 
 ## Anexo Fase 2 · Fronteras de los reconocedores: `_` como separador (decisión del usuario, 2026-12-17)
-Origen: hallazgo del Orquestador al revisar T1a, con pre-revisión de Neon `high` (`docs/phases/fase-2/prerevision-fronteras-pii.md`, APROBADO CON CONDICIONES, opción **B1**).
+Origen: hallazgo de coordinación al revisar T1a, con pre-revisión independiente `high` (`docs/phases/fase-2/prerevision-fronteras-pii.md`, APROBADO CON CONDICIONES, opción **B1**).
 - **Problema:** con `(?<!\w)`/`(?!\w)`, la PII pegada a `_` no se detecta en ningún campo. Ejemplos: `nota_12345678Z`, `factura_12345678Z.pdf`, `cli_ES9121000418450200051332`, `tel_+34612345678`, `ana@example.com_extra`, `_12345678Z_` en Markdown. Con guion sí se detecta. La diferencia no responde a una regla de negocio: `\w` incluye `_`. Levanta la exclusión de `docs/phases/fase-1/contrato-guardrail-r3.md` («límites de palabra con `_`»).
 - **Decisión (B1), en el ticket T1c del carril completo, entre T1b y T5; solo cambia `recognizers.py`:**
   - DNI, NIE, IBAN y CIF usan las fronteras Unicode `(?<![^\W_])` / `(?![^\W_])`;
@@ -131,7 +131,7 @@ Origen: hallazgo del Orquestador al revisar T1a, con pre-revisión de Neon `high
   3. `test` y el adversarial se miden una única vez en T5, sin reajustar las fronteras después.
 
 ## Anexo Fase 2 · Medición única de `test` y del adversarial (T5, 2026-12-17)
-Medición hecha una sola vez por el Orquestador con el gate real (`scripts/eval_gate.py`). No hubo canary, porque no había clave, y el coste fue 0 €. Se midió tras T1c y **sin ningún ajuste posterior**.
+Medición hecha una sola vez en la coordinación con el gate real (`scripts/eval_gate.py`). No hubo canary, porque no había clave, y el coste fue 0 €. Se midió tras T1c y **sin ningún ajuste posterior**.
 - **Gate determinista: PASS.** Sin errores de versionado ni de tarifas.
 - **`test`** (58 textos): P = R = F1 = 1,00 en las 6 entidades y 0 FP en *hard negatives*. Sigue siendo una cifra optimista, porque el dataset es sintético.
 - **Adversarial: 0 FP** en los 16 falsos amigos, que es la condición que bloquea.

@@ -1,5 +1,7 @@
 # Fase 2 · Auditoría de cierre
 
+> Nota de publicación: se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones.
+
 ## Resolución
 | # | Hallazgo | Resolución |
 |---|---|---|
@@ -55,9 +57,9 @@ Auditoría de cierre de la Fase 2 (rama `fase-2-eval-gate` frente a `main`, 45 c
 ### P2 · escalar
 
 6. **Higiene de mensajes de commit y documentos desactualizados**
-   - **Evidencia:** 14 commits desde `28e3111` hasta `4270ecf` contienen `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` (contraviene `AGENTS.md` § Flujo: «Mensajes de commit sin nombres internos de agentes ni modelos»); `README.md:10` sigue diciendo «Fase 0 (diseño)»; `SPEC.md:23,67` conserva las 3 rutas antiguas y «borrador v2» del plan; `MEMORY.md:3,46` pendiente de poda de Etapa 5.
+   - **Evidencia:** 14 commits desde `28e3111` hasta `4270ecf` contienen `Co-Authored-By: <asistente> <noreply@…>` (contraviene `AGENTS.md` § Flujo: «Mensajes de commit sin nombres internos de agentes ni modelos»); `README.md:10` sigue diciendo «Fase 0 (diseño)»; `SPEC.md:23,67` conserva las 3 rutas antiguas y «borrador v2» del plan; `notas de estado:3,46` pendiente de poda de Etapa 5.
    - **Impacto:** Desalineación documental y presencia de nombres de modelo interno en el historial si se fusiona sin squash/rebase.
-   - **Arreglo propuesto:** Actualizar `README.md`, `SPEC.md` y podar `MEMORY.md` en el cierre (Etapa 5), y decidir si se limpian los trailers `Co-Authored-By` antes del merge a `main`.
+   - **Arreglo propuesto:** Actualizar `README.md`, `SPEC.md` y podar las notas de estado en el cierre (Etapa 5), y decidir si se limpian los trailers `Co-Authored-By` antes del merge a `main`.
 
 7. **Modelo de amenaza de `OPENROUTER_API_KEY` en ramas del mismo repo y ausencia de `pyproject.toml`/`uv.lock` en `GATE_TRIGGERS`**
    - **Evidencia:** `.github/workflows/eval-gate.yml:25-37, 136-151`.

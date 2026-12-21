@@ -5,10 +5,12 @@ set -euo pipefail
 START_SECONDS=$SECONDS
 PROJECT="llmgate-smoke"
 ENV_FILE="$(mktemp)"
+LOGS_DIR="$(mktemp -d)"
 
 cleanup() {
   docker compose -p "$PROJECT" --profile smoke --profile migrate --profile mcp --env-file "$ENV_FILE" down -v --remove-orphans >/dev/null 2>&1 || true
   rm -f "$ENV_FILE"
+  rm -rf "$LOGS_DIR"
 }
 trap cleanup EXIT
 
@@ -205,23 +207,11 @@ uv run python scripts/smoke_panel.py \
   --project "$PROJECT" \
   --env-file "$ENV_FILE"
 
-# 11. Verificación de logs: cero PII original y presencia de eventos JSON mask y block.
-LOGS_ALL="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm litellm-block mock-llm postgres api)"
-if echo "$LOGS_ALL" | grep -qE "12345678Z|ES9121000418450200051332"; then
-  echo "SMOKE FAIL: Paso 11: PII original encontrada en logs" >&2
-  exit 1
-fi
-
-LOGS_LITELLM="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm)"
-if ! echo "$LOGS_LITELLM" | grep -q '"ES_DNI"'; then
-  echo "SMOKE FAIL: Paso 11: no se encontró evento JSON de auditoría en logs de litellm" >&2
-  exit 1
-fi
-
-LOGS_BLOCK="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm-block)"
-if ! echo "$LOGS_BLOCK" | grep -q '"action": "block"'; then
-  echo "SMOKE FAIL: Paso 11: no se encontró evento JSON con action=block en logs de litellm-block" >&2
-  exit 1
-fi
+# 11. Verificación de logs: cero PII original en todos los servicios y eventos JSON mask y block.
+# Se vuelcan a ficheros y se buscan sin pipes (scripts/smoke_logs.sh).
+docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color >"$LOGS_DIR/all.log"
+docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm >"$LOGS_DIR/litellm.log"
+docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm-block >"$LOGS_DIR/litellm-block.log"
+bash scripts/smoke_logs.sh "$LOGS_DIR/all.log" "$LOGS_DIR/litellm.log" "$LOGS_DIR/litellm-block.log"
 
 echo "SMOKE OK ($((SECONDS - START_SECONDS))s)"
