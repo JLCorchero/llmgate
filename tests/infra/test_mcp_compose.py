@@ -90,8 +90,22 @@ def _check_no_tty_or_stdin_open(mcp: dict[str, Any]) -> None:
 
 
 def _check_not_root(mcp: dict[str, Any]) -> None:
-    user = str(mcp.get("user", "")).split(":")[0]
+    user = str(mcp.get("user", "")).split(":")[0].strip().lower()
     assert user not in {"0", "root"}, "`mcp` no debe ejecutarse como root"
+
+
+DOCKERFILE_PATH = ROOT / "docker/litellm.Dockerfile"
+
+
+def _final_user(dockerfile: str) -> str | None:
+    users = re.findall(r"^\s*USER\s+(\S+)", dockerfile, flags=re.MULTILINE | re.IGNORECASE)
+    return users[-1].split(":")[0].lower() if users else None
+
+
+def _check_image_not_root(dockerfile: str) -> None:
+    user = _final_user(dockerfile)
+    assert user is not None, "La imagen de `mcp` debe declarar un `USER` final"
+    assert user not in {"0", "root"}, "La imagen de `mcp` no debe terminar como root"
 
 
 def _validate_mcp_compose(compose: dict[str, Any]) -> None:
@@ -161,6 +175,19 @@ def test_mcp_service_does_not_override_user_to_root() -> None:
     _check_not_root(_get_mcp_service(_load_compose()))
 
 
+def test_mcp_image_ends_as_non_root_user() -> None:
+    _check_image_not_root(DOCKERFILE_PATH.read_text(encoding="utf-8"))
+
+
+@pytest.mark.parametrize(
+    "dockerfile",
+    ["FROM x\nUSER nonroot\nUSER root\n", "FROM x\n", "FROM x\nUSER 0:0\n"],
+)
+def test_image_user_rule_rejects_root_or_missing(dockerfile: str) -> None:
+    with pytest.raises(AssertionError):
+        _check_image_not_root(dockerfile)
+
+
 def test_mcp_compose_valid_fixture_passes() -> None:
     _validate_mcp_compose(_valid_compose_fixture())
 
@@ -205,6 +232,8 @@ def _add_env(key: str, value: str) -> Callable[[dict[str, Any]], None]:
         ("forces_tty", _set_key("tty", True)),
         ("runs_as_root", _set_key("user", "0:0")),
         ("runs_as_root_name", _set_key("user", "root")),
+        ("runs_as_root_upper", _set_key("user", " ROOT ")),
+        ("runs_as_root_padded", _set_key("user", " 0 ")),
     ],
 )
 def test_mcp_compose_rejects_invalid_mutation(

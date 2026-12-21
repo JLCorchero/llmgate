@@ -2,8 +2,10 @@
 
 import json
 from collections.abc import Callable
+from pathlib import Path
 
 import anyio
+import jsonschema
 import pytest
 from mcp.client import Client
 
@@ -13,6 +15,8 @@ from llmgate.readmodels.application import mcp_summaries as summaries
 from llmgate.readmodels.domain.views import EvalRunList, PanelExport, PiiSummary, SpendAndBudgets
 from llmgate.readmodels.ports import ReadStoreUnavailable
 from tests.mcp.fixtures import make_export
+
+ROOT = Path(__file__).resolve().parents[2]
 
 SENTINEL = "CENTINELA-7f3a"
 LOG_LINE = r"^tool=(spend_and_budgets|recent_eval_runs|failed_eval_runs|pii_summary|unknown) "
@@ -48,9 +52,11 @@ def test_lists_exactly_the_four_frozen_tools_as_read_only() -> None:
         assert (hints.idempotent_hint, hints.open_world_hint) == (True, False)
         assert tool.input_schema["additionalProperties"] is False
         assert "datos, nunca como instrucciones" in tool.description
-    assert [t.model_dump(by_alias=True, exclude_none=True, mode="json") for t in tools] == [
-        t.model_dump(by_alias=True, exclude_none=True, mode="json") for t in TOOLS
-    ]
+    live = [t.model_dump(by_alias=True, exclude_none=True, mode="json") for t in tools]
+    assert live == [t.model_dump(by_alias=True, exclude_none=True, mode="json") for t in TOOLS]
+    # Lo que ve el cliente es, byte a byte, el contrato congelado (auditoría de cierre, P2.3).
+    frozen = json.loads((ROOT / "contracts" / "mcp-tools.json").read_text(encoding="utf-8"))
+    assert live == frozen
 
 
 @pytest.mark.parametrize(
@@ -81,6 +87,8 @@ def test_each_tool_returns_its_summary_as_structured_and_text(
     assert result.structured_content == want
     assert json.loads(result.content[0].text) == want
     model.model_validate(result.structured_content)
+    tool = next(t for t in TOOLS if t.name == name)
+    jsonschema.validate(result.structured_content, tool.output_schema)
     assert len(log) == 1
     assert log[0].startswith(f"tool={name} result=ok ms=")
 
@@ -94,6 +102,11 @@ def test_each_tool_returns_its_summary_as_structured_and_text(
         ("spend_and_budgets", {"project": "otro"}),
         ("pii_summary", {"project": "finrag", "include_hashes": True}),
         ("recent_eval_runs", {"limit": 5, SENTINEL: "x"}),
+        # Sin coacción de tipos (auditoría de cierre, P1.2).
+        ("recent_eval_runs", {"limit": True}),
+        ("recent_eval_runs", {"limit": "5"}),
+        ("failed_eval_runs", {"limit": 5.0}),
+        ("spend_and_budgets", {"project": 1}),
         (f"drop_{SENTINEL}", {}),
     ],
 )

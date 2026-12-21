@@ -4,16 +4,17 @@ from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import TypeAdapter, ValidationError
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.engine import URL
 from sqlalchemy.pool import NullPool
 
 from llmgate.readmodels.application.export import build_export
-from llmgate.readmodels.domain.views import PanelExport
+from llmgate.readmodels.domain.views import ModelName, PanelExport
 from llmgate.readmodels.ports import ReadStore
 
 MAX_EXPORT_BYTES = 5 * 1024 * 1024
+_MODEL_NAMES = TypeAdapter(list[ModelName])
 
 
 class InvalidExport(Exception):
@@ -21,14 +22,21 @@ class InvalidExport(Exception):
 
 
 def load_export_file(path: Path, *, max_bytes: int = MAX_EXPORT_BYTES) -> PanelExport:
-    """Lee y valida un export del panel ya generado."""
+    """Lee y valida un export del panel ya generado.
+
+    Solo ficheros regulares, con lectura acotada a `max_bytes + 1` aunque el fichero crezca, y
+    con los nombres de modelo validados al cargar para fallar al arrancar, no en una llamada.
+    """
     try:
-        if path.stat().st_size > max_bytes:
+        if not path.is_file() or path.stat().st_size > max_bytes:
             raise InvalidExport("invalid_export")
-        raw = path.read_bytes()
+        with path.open("rb") as handle:
+            raw = handle.read(max_bytes + 1)
         if len(raw) > max_bytes:
             raise InvalidExport("invalid_export")
-        return PanelExport.model_validate_json(raw)
+        export = PanelExport.model_validate_json(raw)
+        _MODEL_NAMES.validate_python([m for row in export.eval_runs.items for m in row.models])
+        return export
     except InvalidExport:
         raise
     except (OSError, ValidationError, ValueError):

@@ -129,7 +129,8 @@ def _assert_error(result: CallToolResult, category: str, context: str) -> None:
         raise AssertionError(f"{context}: esperaba {category!r}, recibió {text!r}")
 
 
-def _fetch_api_export(api_url: str) -> PanelExport:
+def _fetch_api_sections(api_url: str) -> dict[str, Any]:
+    """Secciones crudas de la API, comprobando que `?limit=100` no deja filas fuera."""
     sections: dict[str, Any] = {}
     section_map = {
         "costs": "costs",
@@ -143,24 +144,19 @@ def _fetch_api_export(api_url: str) -> PanelExport:
             resp = client.get(f"/api/v1/{path}?limit=100")
             if resp.status_code != 200:
                 raise AssertionError(f"API /api/v1/{path}?limit=100 devolvió {resp.status_code}")
-            sections[key] = resp.json()
+            data = resp.json()
+            if data["total"] != len(data["items"]):
+                raise AssertionError(
+                    f"API /api/v1/{path}: {data['total']} filas, solo {len(data['items'])} servidas"
+                )
+            sections[key] = data
+    return sections
+
+
+def _export_from(sections: dict[str, Any]) -> PanelExport:
     return PanelExport.model_validate(
-        {
-            "schema_version": "1.0",
-            "generated_at": datetime.now(UTC).isoformat(),
-            **sections,
-        }
+        {"schema_version": "1.0", "generated_at": datetime.now(UTC).isoformat(), **sections}
     )
-
-
-def _strip_budget_window_fields(data: dict[str, Any]) -> dict[str, Any]:
-    """Excluye campos dependientes del reloj si la API devuelve una ventana móvil."""
-    cleaned = dict(data)
-    if "budgets" in cleaned and isinstance(cleaned["budgets"], list):
-        cleaned["budgets"] = [
-            {k: v for k, v in item.items() if k != "window_start"} for item in cleaned["budgets"]
-        ]
-    return cleaned
 
 
 async def _call_tool(
@@ -174,7 +170,8 @@ async def _call_tool(
 
 
 async def _check_ca2a_parity(session: ClientSession, api_url: str) -> str:
-    export = _fetch_api_export(api_url)
+    raw = _fetch_api_sections(api_url)
+    export = _export_from(raw)
 
     origins = sorted({row.origin for row in export.costs.items})
     has_unassigned = any(row.project == "unassigned" for row in export.costs.items) or any(
@@ -224,6 +221,15 @@ async def _check_ca2a_parity(session: ClientSession, api_url: str) -> str:
         ),
     ]
 
+    # La paridad solo vale si hay señal real: sin estas filas compararía listas vacías.
+    if not has_unassigned:
+        raise AssertionError("CA2a la base del smoke no tiene filas `unassigned`")
+    if not {"real", "simulated"} <= set(origins):
+        raise AssertionError(f"CA2a faltan orígenes en la base del smoke: {origins}")
+    raw_fail = [i for i in raw["eval_runs"]["items"] if i["verdict"] == "FAIL"]
+    if not raw_fail:
+        raise AssertionError("CA2a la base del smoke no tiene ejecuciones FAIL")
+
     for tool_name, args, expected in checks:
         result = await _call_tool(session, tool_name, args)
         if result.is_error:
@@ -231,16 +237,9 @@ async def _check_ca2a_parity(session: ClientSession, api_url: str) -> str:
         actual = result.structured_content
         if not isinstance(actual, dict):
             raise AssertionError(f"CA2a {tool_name}({args}) no devolvió structured_content dict")
-        if tool_name == "spend_and_budgets":
-            cmp_actual = _strip_budget_window_fields(actual)
-            cmp_expected = _strip_budget_window_fields(expected)
-        else:
-            cmp_actual = actual
-            cmp_expected = expected
-        if cmp_actual != cmp_expected:
+        if actual != expected:
             raise AssertionError(
-                f"CA2a discrepancia en {tool_name}({args}): "
-                f"actual={cmp_actual} != esperado={cmp_expected}"
+                f"CA2a discrepancia en {tool_name}({args}): actual={actual} != esperado={expected}"
             )
         if tool_name == "failed_eval_runs":
             for item in actual.get("items", []):
@@ -248,6 +247,18 @@ async def _check_ca2a_parity(session: ClientSession, api_url: str) -> str:
                     raise AssertionError(
                         f"CA2a failed_eval_runs devolvió veredicto distinto de FAIL: {item}"
                     )
+
+    # Invariantes contra el JSON crudo de la API, sin pasar por `mcp_summaries`.
+    spend = await _call_tool(session, "spend_and_budgets", {})
+    if spend.structured_content["totals"] != raw["costs"]["totals"]:
+        raise AssertionError("CA2a totales por origen distintos de los de la API")
+    failed = await _call_tool(session, "failed_eval_runs", {"limit": 20})
+    if failed.structured_content["total_matching"] != len(raw_fail):
+        raise AssertionError("CA2a número de FAIL distinto del de la API")
+    if [i["run_number"] for i in failed.structured_content["items"]] != [
+        i["run_number"] for i in raw_fail[:20]
+    ]:
+        raise AssertionError("CA2a ejecuciones FAIL distintas de las de la API")
 
     # Casos negativos de entrada: limit > 20 y argumento extra con centinela.
     bad_limit = await _call_tool(session, "recent_eval_runs", {"limit": 21})
@@ -257,8 +268,8 @@ async def _check_ca2a_parity(session: ClientSession, api_url: str) -> str:
     _assert_error(extra_arg, "invalid_parameter", "spend_and_budgets(extra=...)")
 
     return (
-        f"4 tools coinciden con API (orígenes={','.join(origins) or 'ninguno'}, "
-        f"unassigned={'sí' if has_unassigned else 'no'})"
+        f"4 tools coinciden con API (orígenes={','.join(origins)}, unassigned=sí, "
+        f"FAIL={len(raw_fail)})"
     )
 
 
@@ -362,11 +373,13 @@ def _check_ca2d_stderr(stderr_chunks: list[str]) -> list[str]:
 
     compose_lines: list[str] = []
     unexpected: list[str] = []
+    log_lines = 0
     for raw_line in combined.splitlines():
         line = raw_line.strip()
         if not line:
             continue
         if _LOG_LINE_RE.match(line):
+            log_lines += 1
             continue
         if line.startswith(_COMPOSE_NOISE_PREFIXES):
             compose_lines.append(line)
@@ -375,6 +388,8 @@ def _check_ca2d_stderr(stderr_chunks: list[str]) -> list[str]:
 
     if unexpected:
         raise AssertionError(f"CA2d líneas inesperadas en stderr: {unexpected[:5]}")
+    if log_lines == 0:
+        raise AssertionError("CA2d el servidor no escribió ninguna línea de log en stderr")
     return compose_lines
 
 

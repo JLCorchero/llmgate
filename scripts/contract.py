@@ -31,16 +31,19 @@ def _without_titles(node: Any) -> Any:
 def render() -> dict[str, str]:
     """Contenido exacto de cada fichero del contrato."""
     app = create_app(InMemoryReadStore(), clock=lambda: datetime.now(UTC))
-    documents = {
-        "openapi.json": app.openapi(),
-        "panel-export.schema.json": PanelExport.model_json_schema(mode="serialization"),
-        "mcp-tools.json": [
-            tool.model_dump(by_alias=True, exclude_none=True, mode="json") for tool in TOOLS
-        ],
-    }
+    documents = _without_titles(
+        {
+            "openapi.json": app.openapi(),
+            "panel-export.schema.json": PanelExport.model_json_schema(mode="serialization"),
+        }
+    )
+    # Las tools van tal cual las anuncia el servidor: el contrato es lo que ve el cliente.
+    documents["mcp-tools.json"] = [
+        tool.model_dump(by_alias=True, exclude_none=True, mode="json") for tool in TOOLS
+    ]
     return {
         name: json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
-        for name, document in _without_titles(documents).items()
+        for name, document in documents.items()
     }
 
 

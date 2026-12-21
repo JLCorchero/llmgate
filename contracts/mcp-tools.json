@@ -25,7 +25,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Project"
         }
       },
       "title": "ProjectInput",
@@ -46,9 +47,11 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Known Spent Usd"
             },
             "max_budget_usd": {
+              "title": "Max Budget Usd",
               "type": "string"
             },
             "origin": {
@@ -56,6 +59,7 @@
                 "real",
                 "simulated"
               ],
+              "title": "Origin",
               "type": "string"
             },
             "period": {
@@ -65,6 +69,7 @@
                 "7d",
                 "30d"
               ],
+              "title": "Period",
               "type": "string"
             },
             "project": {
@@ -74,6 +79,7 @@
                 "llmgate",
                 "unassigned"
               ],
+              "title": "Project",
               "type": "string"
             },
             "provenance": {
@@ -90,10 +96,12 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Provenance"
             },
             "rejected_requests": {
               "minimum": 0,
+              "title": "Rejected Requests",
               "type": "integer"
             },
             "status": {
@@ -109,10 +117,12 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Status"
             },
             "unknown_cost_count": {
               "minimum": 0,
+              "title": "Unknown Cost Count",
               "type": "integer"
             }
           },
@@ -142,17 +152,20 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Known Cost Usd"
             },
             "origin": {
               "enum": [
                 "real",
                 "simulated"
               ],
+              "title": "Origin",
               "type": "string"
             },
             "unknown_cost_count": {
               "minimum": 0,
+              "title": "Unknown Cost Count",
               "type": "integer"
             }
           },
@@ -172,6 +185,7 @@
           "items": {
             "$ref": "#/$defs/BudgetState"
           },
+          "title": "Budgets",
           "type": "array"
         },
         "data_until": {
@@ -183,9 +197,11 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Data Until"
         },
         "includes_unassigned": {
+          "title": "Includes Unassigned",
           "type": "boolean"
         },
         "project": {
@@ -202,13 +218,15 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Project"
         },
         "totals": {
           "items": {
             "$ref": "#/$defs/CostTotal"
           },
           "maxItems": 2,
+          "title": "Totals",
           "type": "array"
         }
       },
@@ -247,12 +265,14 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Kind"
         },
         "limit": {
           "default": 5,
           "maximum": 20,
           "minimum": 1,
+          "title": "Limit",
           "type": "integer"
         }
       },
@@ -268,14 +288,17 @@
           "properties": {
             "cases_passed": {
               "minimum": 0,
+              "title": "Cases Passed",
               "type": "integer"
             },
             "cases_total": {
               "minimum": 0,
+              "title": "Cases Total",
               "type": "integer"
             },
             "commit_sha": {
               "pattern": "^[0-9a-f]{40}$",
+              "title": "Commit Sha",
               "type": "string"
             },
             "cost_usd": {
@@ -286,13 +309,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Cost Usd"
             },
             "kind": {
               "enum": [
                 "eval_gate",
                 "experiment"
               ],
+              "title": "Kind",
               "type": "string"
             },
             "models": {
@@ -300,10 +325,12 @@
                 "pattern": "^[A-Za-z0-9._:/-]{1,128}$",
                 "type": "string"
               },
+              "title": "Models",
               "type": "array"
             },
             "occurred_at": {
               "format": "date-time",
+              "title": "Occurred At",
               "type": "string"
             },
             "origin": {
@@ -311,6 +338,7 @@
                 "real",
                 "simulated"
               ],
+              "title": "Origin",
               "type": "string"
             },
             "provenance": {
@@ -327,10 +355,12 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Provenance"
             },
             "run_number": {
               "exclusiveMinimum": 0,
+              "title": "Run Number",
               "type": "integer"
             },
             "verdict": {
@@ -339,6 +369,7 @@
                 "FAIL",
                 "INCONCLUSIVE"
               ],
+              "title": "Verdict",
               "type": "string"
             }
           },
@@ -367,6 +398,7 @@
             "$ref": "#/$defs/EvalRunItem"
           },
           "maxItems": 20,
+          "title": "Items",
           "type": "array"
         },
         "kind": {
@@ -381,10 +413,12 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Kind"
         },
         "total_matching": {
           "minimum": 0,
+          "title": "Total Matching",
           "type": "integer"
         },
         "verdict": {
@@ -396,7 +430,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Verdict"
         }
       },
       "required": [
@@ -433,12 +468,14 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Kind"
         },
         "limit": {
           "default": 5,
           "maximum": 20,
           "minimum": 1,
+          "title": "Limit",
           "type": "integer"
         }
       },
@@ -454,14 +491,17 @@
           "properties": {
             "cases_passed": {
               "minimum": 0,
+              "title": "Cases Passed",
               "type": "integer"
             },
             "cases_total": {
               "minimum": 0,
+              "title": "Cases Total",
               "type": "integer"
             },
             "commit_sha": {
               "pattern": "^[0-9a-f]{40}$",
+              "title": "Commit Sha",
               "type": "string"
             },
             "cost_usd": {
@@ -472,13 +512,15 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Cost Usd"
             },
             "kind": {
               "enum": [
                 "eval_gate",
                 "experiment"
               ],
+              "title": "Kind",
               "type": "string"
             },
             "models": {
@@ -486,10 +528,12 @@
                 "pattern": "^[A-Za-z0-9._:/-]{1,128}$",
                 "type": "string"
               },
+              "title": "Models",
               "type": "array"
             },
             "occurred_at": {
               "format": "date-time",
+              "title": "Occurred At",
               "type": "string"
             },
             "origin": {
@@ -497,6 +541,7 @@
                 "real",
                 "simulated"
               ],
+              "title": "Origin",
               "type": "string"
             },
             "provenance": {
@@ -513,10 +558,12 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "title": "Provenance"
             },
             "run_number": {
               "exclusiveMinimum": 0,
+              "title": "Run Number",
               "type": "integer"
             },
             "verdict": {
@@ -525,6 +572,7 @@
                 "FAIL",
                 "INCONCLUSIVE"
               ],
+              "title": "Verdict",
               "type": "string"
             }
           },
@@ -553,6 +601,7 @@
             "$ref": "#/$defs/EvalRunItem"
           },
           "maxItems": 20,
+          "title": "Items",
           "type": "array"
         },
         "kind": {
@@ -567,10 +616,12 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Kind"
         },
         "total_matching": {
           "minimum": 0,
+          "title": "Total Matching",
           "type": "integer"
         },
         "verdict": {
@@ -582,7 +633,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Verdict"
         }
       },
       "required": [
@@ -621,7 +673,8 @@
               "type": "null"
             }
           ],
-          "default": null
+          "default": null,
+          "title": "Project"
         }
       },
       "title": "ProjectInput",
@@ -636,6 +689,7 @@
           "properties": {
             "count": {
               "minimum": 0,
+              "title": "Count",
               "type": "integer"
             },
             "entity": {
@@ -647,6 +701,7 @@
                 "ES_PHONE",
                 "EMAIL_ADDRESS"
               ],
+              "title": "Entity",
               "type": "string"
             }
           },
@@ -667,16 +722,19 @@
                 "block",
                 "reject"
               ],
+              "title": "Action",
               "type": "string"
             },
             "entities": {
               "items": {
                 "$ref": "#/$defs/EntityCount"
               },
+              "title": "Entities",
               "type": "array"
             },
             "events": {
               "minimum": 0,
+              "title": "Events",
               "type": "integer"
             },
             "origin": {
@@ -684,6 +742,7 @@
                 "real",
                 "simulated"
               ],
+              "title": "Origin",
               "type": "string"
             }
           },
@@ -709,15 +768,18 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Data Until"
         },
         "includes_unassigned": {
+          "title": "Includes Unassigned",
           "type": "boolean"
         },
         "items": {
           "items": {
             "$ref": "#/$defs/PiiActionCount"
           },
+          "title": "Items",
           "type": "array"
         },
         "project": {
@@ -734,7 +796,8 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "title": "Project"
         }
       },
       "required": [

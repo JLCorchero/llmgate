@@ -111,7 +111,8 @@ def test_mcp_outputs_have_no_sensitive_field_and_amounts_are_text() -> None:
     assert {"known_cost_usd", "max_budget_usd", "cost_usd", "entities"} <= names
     assert sorted(name for name in names if FORBIDDEN.search(name)) == []
     usd = tools[0]["outputSchema"]["$defs"]["BudgetState"]["properties"]["max_budget_usd"]
-    assert usd == {"type": "string"}
+    assert usd["type"] == "string"
+    assert set(usd) <= {"type", "title"}
 
 
 def test_mcp_limit_bounds_and_closed_enums() -> None:

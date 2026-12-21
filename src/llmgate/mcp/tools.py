@@ -31,9 +31,9 @@ Limit = Annotated[int, Field(ge=1, le=20)]
 
 
 class ToolInput(BaseModel):
-    """Entrada cerrada: un campo no declarado es `invalid_parameter`."""
+    """Entrada cerrada: un campo no declarado o un tipo coaccionable es `invalid_parameter`."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
 
 
 class ProjectInput(ToolInput):
