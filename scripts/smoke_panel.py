@@ -38,6 +38,11 @@ _ENV_SECRET_NAMES = (
 )
 
 
+PERMISSIONS_POLICY = (
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()"
+)
+
+
 def _check_security_headers(resp: httpx.Response, label: str) -> None:
     headers = {k.lower(): v for k, v in resp.headers.items()}
     csp = headers.get("content-security-policy", "")
@@ -51,6 +56,8 @@ def _check_security_headers(resp: httpx.Response, label: str) -> None:
         raise AssertionError(f"{label}: falta X-Frame-Options: DENY")
     if headers.get("referrer-policy", "").lower() != "no-referrer":
         raise AssertionError(f"{label}: falta Referrer-Policy: no-referrer")
+    if headers.get("permissions-policy", "") != PERMISSIONS_POLICY:
+        raise AssertionError(f"{label}: falta o es incorrecta la cabecera Permissions-Policy")
     server = headers.get("server", "")
     if re.search(r"nginx/\d", server, re.IGNORECASE):
         raise AssertionError(f"{label}: la cabecera Server expone la versión de nginx")
