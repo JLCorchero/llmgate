@@ -1,8 +1,8 @@
 # MEMORY — LLMGate (estado vivo; se sobrescribe, no se acumula · ≤ 150 líneas)
 
 ## Foto actual (2026-12-21)
-- Fases 0–3 cerradas y fusionadas en `main` (Fase 3: PR #6 `8707f91` y PR #7 `5459898`; regla de commits: PR #8 `b33272e`). Repo privado `github.com/JLCorchero/llmgate`. Detalle de cada fase en `docs/phases/`.
-- **Fase 4 (servidor MCP de solo lectura): hecha en `fase-4-mcp`, local y sin subir.** ADR-005 aceptado. T0 (SDK `mcp==2.3.0`), T1 (contrato `contracts/mcp-tools.json`), T2 (servidor `stdio`, fuentes PostgreSQL y `--export`) y T3 (servicio `mcp` en Compose, `scripts/smoke_mcp.py`, `docs/guia-mcp.md`). Auditoría: `APROBADO CON CONDICIONES` (0 P0, 4 P1, 4 P2), resuelta en `9e9b202` (`docs/phases/fase-4/auditoria.md`). `make check` y `make smoke` en verde. **Siguiente: push y PR a `main`, solo con visto bueno.** Después, el cierre público, que es otra fase y necesita visto bueno para abrirse.
+- Fases 0–4 cerradas y fusionadas en `main` (Fase 3: PR #6 `8707f91` y PR #7 `5459898`; regla de commits: PR #8 `b33272e`; **Fase 4, servidor MCP de solo lectura: PR #9 `9386562`**, 2026-12-21, CI en verde tras la fusión). Repo privado `github.com/JLCorchero/llmgate`. Detalle de cada fase en `docs/phases/`; el MCP, en ADR-005 y `docs/guia-mcp.md`.
+- **Siguiente: cierre público**, que es una fase aparte y solo se abre con visto bueno del usuario.
 - **Panel publicado** en https://llmgate-panel.vercel.app (artefacto auditado de `0aa0571`). No incluye la corrección de la franja de cifras (invisible con datos solo reales); republicar exige auditoría de seguridad sobre el cambio y confirmación.
 - Demo del Eval Gate en el PR #2 (`FAIL` 7/12): **no fusionar**. Línea base del canary vigente hasta 2027-03-20; cada push o fusión que toque el gate lanza un canary de pago (~0,0025 $).
 - Experimento de ahorro ejecutado una vez (T8c, 0,51 $, `FAIL` 34/40 frente a 40/40, ahorro del 98,3 %): no se repite ni se cambian casos o criterios.
@@ -46,7 +46,7 @@
 - Fase 1 · PII España — cerrada y fusionada
 - Fase 2 · Eval Gate en CI — cerrada y fusionada
 - Fase 3 · FinOps, fallback, Postgres, Phoenix y panel — cerrada y fusionada
-- Fase 4 · Mini servidor MCP — hecha, pendiente de PR
+- Fase 4 · Mini servidor MCP — cerrada y fusionada
 - Cierre público — pendiente (fase aparte)
 
 ## Pendientes
