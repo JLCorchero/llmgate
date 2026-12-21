@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 68" role="img" aria-label="LLMGate">
+  <rect x="1" y="1" width="318" height="66" rx="14" fill="#071318" stroke="#164E54" stroke-width="1.5" />
+  <g transform="translate(14 10)">
+    <rect width="48" height="48" rx="10" fill="#0D1F26" stroke="#164E54" stroke-width="1" />
+    <g transform="translate(8 8)" fill="none" stroke="#2DD4BF" stroke-linecap="round">
+      <rect x="1" y="1" width="30" height="30" rx="7" stroke-opacity="0.35" stroke-width="1.5" />
+      <path d="M9 8V24M23 8V24" stroke-width="2.2" />
+      <path d="M6.5 16H14.5M17.5 16H25.5" stroke-width="2.2" />
+      <rect x="13.5" y="12.5" width="5" height="7" rx="1.5" stroke-width="1.8" />
+    </g>
+  </g>
+  <text
+    x="76"
+    y="45"
+    font-family="Inter, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif"
+    font-size="32"
+    font-weight="700"
+    letter-spacing="-0.6"
+  >
+    <tspan fill="#F1F5F9">LLM</tspan><tspan fill="#2DD4BF">Gate</tspan>
+  </text>
+</svg>
