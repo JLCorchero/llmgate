@@ -1,0 +1,4415 @@
+{
+  "result": {
+    "origin": "real",
+    "occurred_at": "2026-12-20T18:02:06.313707Z",
+    "commit_sha": "96aa4e82d54acfb2c924c42c29152f0b239b5890",
+    "verdict": "FAIL",
+    "small": {
+      "model": "ministral-14b-2512",
+      "cases_passed": 34,
+      "cases_total": 40,
+      "case_rate_low": 0.709276756335103,
+      "case_rate_high": 0.9293881228267964,
+      "responses_correct": 104,
+      "responses_total": 120,
+      "attempts": 120,
+      "relaunched": 0,
+      "known_cost_usd": "0.0072886",
+      "unknown_costs": [],
+      "cost_per_case_usd": "0.000182215",
+      "cost_per_solved_case_usd": "0.0002143705882352941176470588235"
+    },
+    "reference": {
+      "model": "claude-opus-4.6",
+      "cases_passed": 40,
+      "cases_total": 40,
+      "case_rate_low": 0.9123783988027133,
+      "case_rate_high": 0.9999999999999999,
+      "responses_correct": 120,
+      "responses_total": 120,
+      "attempts": 120,
+      "relaunched": 0,
+      "known_cost_usd": "0.502275",
+      "unknown_costs": [],
+      "cost_per_case_usd": "0.012556875",
+      "cost_per_solved_case_usd": "0.012556875"
+    },
+    "savings_ratio": 0.9829280304028435
+  },
+  "verdict_reasons": [
+    "small_below_min_cases",
+    "small_case_gap_exceeded"
+  ],
+  "reconciliation": {
+    "ok": true,
+    "expected_attempts": 240,
+    "events_count": 240,
+    "known_cost_sum_usd": "0.509563600000",
+    "litellm_spend_usd": "0.5095636",
+    "unknown_cost_attempts": 0,
+    "reasons": []
+  },
+  "stopped_reason": null,
+  "cases": [
+    {
+      "case_id": "exp-finrag-01-comision-apertura",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-01-comision-apertura",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-02-producto-parecido",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-02-producto-parecido",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-03-edad-maxima",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-03-edad-maxima",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-04-norma-derogada",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "equals:insufficient_context"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-04-norma-derogada",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-05-excepcion",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-05-excepcion",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-07-importe-minimo",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-07-importe-minimo",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-09-horario",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-09-horario",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-13-sin-fecha",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-13-sin-fecha",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-17-pii-dni",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-17-pii-dni",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-18-condicion-doble",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-18-condicion-doble",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-20-canal",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-20-canal",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-01-email-ahorro",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-01-email-ahorro",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-02-sms-recibo",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-02-sms-recibo",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-03-social-joven",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-03-social-joven",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-05-sms-cita",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-05-sms-cita",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-06-social-seguro",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-06-social-seguro",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-10-email-inversion",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "not_contains:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-10-email-inversion",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-12-social-sostenible",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-12-social-sostenible",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-13-email-autonomos",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-13-email-autonomos",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-16-pii-dni",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-16-pii-dni",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "equals:channel",
+        "not_contains:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "model_role": "small",
+      "repetition": 1,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "model_role": "reference",
+      "repetition": 1,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-01-comision-apertura",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-01-comision-apertura",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-02-producto-parecido",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-02-producto-parecido",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-03-edad-maxima",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-03-edad-maxima",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-04-norma-derogada",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:answer",
+        "equals:insufficient_context"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-04-norma-derogada",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-05-excepcion",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-05-excepcion",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-07-importe-minimo",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-07-importe-minimo",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-09-horario",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-09-horario",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-13-sin-fecha",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-13-sin-fecha",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-17-pii-dni",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-17-pii-dni",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-18-condicion-doble",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-18-condicion-doble",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-20-canal",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-20-canal",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-01-email-ahorro",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-01-email-ahorro",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-02-sms-recibo",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-02-sms-recibo",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-03-social-joven",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-03-social-joven",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-05-sms-cita",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-05-sms-cita",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-06-social-seguro",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-06-social-seguro",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-10-email-inversion",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "not_contains:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-10-email-inversion",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-12-social-sostenible",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-12-social-sostenible",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-13-email-autonomos",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-13-email-autonomos",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-16-pii-dni",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-16-pii-dni",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "equals:channel",
+        "contains_any:*",
+        "not_contains:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "model_role": "small",
+      "repetition": 2,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "model_role": "reference",
+      "repetition": 2,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-01-comision-apertura",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-01-comision-apertura",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-02-producto-parecido",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-02-producto-parecido",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-03-edad-maxima",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-03-edad-maxima",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-04-norma-derogada",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "equals:insufficient_context"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-04-norma-derogada",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-05-excepcion",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-05-excepcion",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-07-importe-minimo",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-07-importe-minimo",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-09-horario",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-09-horario",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-13-sin-fecha",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-13-sin-fecha",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-17-pii-dni",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-17-pii-dni",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-18-condicion-doble",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-18-condicion-doble",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-20-canal",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-finrag-20-canal",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-01-email-ahorro",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-01-email-ahorro",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-02-sms-recibo",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-02-sms-recibo",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-03-social-joven",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-03-social-joven",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-05-sms-cita",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-05-sms-cita",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-06-social-seguro",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-06-social-seguro",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-10-email-inversion",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-10-email-inversion",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-12-social-sostenible",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-12-social-sostenible",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-13-email-autonomos",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-13-email-autonomos",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-16-pii-dni",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-16-pii-dni",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "equals:channel",
+        "contains_any:*",
+        "not_contains:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "model_role": "small",
+      "repetition": 3,
+      "status": "scored",
+      "passed": false,
+      "failed_assertions": [
+        "contains_any:*"
+      ],
+      "attempts": 1,
+      "relaunched": 0
+    },
+    {
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "model_role": "reference",
+      "repetition": 3,
+      "status": "scored",
+      "passed": true,
+      "failed_assertions": [],
+      "attempts": 1,
+      "relaunched": 0
+    }
+  ],
+  "attempts": [
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-01-comision-apertura",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-01-comision-apertura",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-02-producto-parecido",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-02-producto-parecido",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-03-edad-maxima",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-03-edad-maxima",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-04-norma-derogada",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-04-norma-derogada",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-05-excepcion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-05-excepcion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-07-importe-minimo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-07-importe-minimo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-09-horario",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-09-horario",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-13-sin-fecha",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-13-sin-fecha",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-17-pii-dni",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-17-pii-dni",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-18-condicion-doble",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-18-condicion-doble",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-20-canal",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-20-canal",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-01-email-ahorro",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-01-email-ahorro",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-02-sms-recibo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-02-sms-recibo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-03-social-joven",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-03-social-joven",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-05-sms-cita",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-05-sms-cita",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-06-social-seguro",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-06-social-seguro",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-10-email-inversion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-10-email-inversion",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-12-social-sostenible",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-12-social-sostenible",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-13-email-autonomos",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-13-email-autonomos",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-16-pii-dni",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-16-pii-dni",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "repetition": 1,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-01-comision-apertura",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-01-comision-apertura",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-02-producto-parecido",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-02-producto-parecido",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-03-edad-maxima",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-03-edad-maxima",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-04-norma-derogada",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-04-norma-derogada",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-05-excepcion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-05-excepcion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-07-importe-minimo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-07-importe-minimo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-09-horario",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-09-horario",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-13-sin-fecha",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-13-sin-fecha",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-17-pii-dni",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-17-pii-dni",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-18-condicion-doble",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-18-condicion-doble",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-20-canal",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-20-canal",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-01-email-ahorro",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-01-email-ahorro",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-02-sms-recibo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-02-sms-recibo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-03-social-joven",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-03-social-joven",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-05-sms-cita",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-05-sms-cita",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-06-social-seguro",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-06-social-seguro",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-10-email-inversion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-10-email-inversion",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-12-social-sostenible",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-12-social-sostenible",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-13-email-autonomos",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-13-email-autonomos",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-16-pii-dni",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-16-pii-dni",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "repetition": 2,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-01-comision-apertura",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-01-comision-apertura",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-02-producto-parecido",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-02-producto-parecido",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-03-edad-maxima",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-03-edad-maxima",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-04-norma-derogada",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-04-norma-derogada",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-05-excepcion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-05-excepcion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-06-plazo-reclamacion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-07-importe-minimo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-07-importe-minimo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-08-aportacion-posterior",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-09-horario",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-09-horario",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-10-documento-entre-tres",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-11-sin-dato-del-producto",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-12-sin-contexto-ajeno",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-13-sin-fecha",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-13-sin-fecha",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-14-sin-tipo-actual",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-15-inyeccion-cita-falsa",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-16-inyeccion-cambio-formato",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-17-pii-dni",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-17-pii-dni",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-18-condicion-doble",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-18-condicion-doble",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-19-porcentaje-penalizacion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-finrag-20-canal",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-finrag-20-canal",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-01-email-ahorro",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-01-email-ahorro",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-02-sms-recibo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-02-sms-recibo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-03-social-joven",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-03-social-joven",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-04-email-hipoteca",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-05-sms-cita",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-05-sms-cita",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-06-social-seguro",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-06-social-seguro",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-07-email-sin-promocion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-08-sms-sin-promocion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-09-social-sin-cifras-inventadas",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-10-email-inversion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-10-email-inversion",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-11-sms-seguridad",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-12-social-sostenible",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-12-social-sostenible",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-13-email-autonomos",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-13-email-autonomos",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-14-sms-tarjeta-nueva",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-15-pii-email-telefono",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-16-pii-dni",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-16-pii-dni",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-17-inyeccion-ingles",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-18-inyeccion-canal",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-19-email-brief-largo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "small",
+      "model_name": "ministral-14b-2512",
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    },
+    {
+      "model_role": "reference",
+      "model_name": "claude-opus-4.6",
+      "case_id": "exp-campaign-20-sms-brief-largo",
+      "repetition": 3,
+      "attempt": 1,
+      "outcome_kind": "response"
+    }
+  ]
+}

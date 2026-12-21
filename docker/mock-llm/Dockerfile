@@ -4,4 +4,6 @@ WORKDIR /app
 COPY server.py /app/server.py
 
 EXPOSE 8080
+# Sin privilegios: el servidor no escribe en disco y escucha en un puerto alto.
+USER 65534:65534
 CMD ["python3", "/app/server.py"]

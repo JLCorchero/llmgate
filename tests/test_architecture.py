@@ -317,3 +317,119 @@ def test_real_finops_layers_have_no_violations() -> None:
         )
         violations.extend(f"{ports_path.relative_to(ROOT)}: {item}" for item in found)
     assert violations == []
+
+
+# --- readmodels (Fase 3 · T7) -----------------------------------------------------------------
+
+READMODELS = ROOT / "src" / "llmgate" / "readmodels"
+READMODELS_DOMAIN_ROOTS = FINOPS_DOMAIN_ROOTS | {"pydantic"}
+READMODELS_DOMAIN_PREFIXES = ("llmgate.readmodels.domain", "llmgate.finops.domain")
+READMODELS_APPLICATION_PREFIXES = (
+    *READMODELS_DOMAIN_PREFIXES,
+    "llmgate.readmodels.ports",
+    "llmgate.readmodels.application",
+)
+
+
+@pytest.mark.parametrize(
+    ("layer", "prefixes"),
+    [
+        ("domain", READMODELS_DOMAIN_PREFIXES),
+        ("application", READMODELS_APPLICATION_PREFIXES),
+    ],
+)
+def test_readmodels_layers_only_import_what_is_allowed(
+    layer: str, prefixes: tuple[str, ...]
+) -> None:
+    files = _python_files(READMODELS / layer)
+    assert len(files) >= 2
+    violations: list[str] = []
+    for path in files:
+        source = path.read_text(encoding="utf-8")
+        found = check_imports(source, READMODELS_DOMAIN_ROOTS, prefixes, _package_of(path))
+        violations.extend(f"{path.relative_to(ROOT)}: {item}" for item in found)
+    assert violations == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import fastapi\n",
+        "import sqlalchemy\n",
+        "from llmgate.api import schemas\n",
+        "from llmgate.finops.adapters import tables\n",
+        "from datetime import datetime\nx = datetime.now()\n",
+    ],
+)
+def test_readmodels_reject_frameworks_clock_and_adapters(source: str) -> None:
+    package = ("llmgate", "readmodels", "application")
+    found = check_imports(source, READMODELS_DOMAIN_ROOTS, READMODELS_APPLICATION_PREFIXES, package)
+    assert len(found) == 1
+
+
+# --- experiment (Fase 3 · T8b) ----------------------------------------------------------------
+
+EXPERIMENT = ROOT / "src" / "llmgate" / "experiment"
+EXPERIMENT_DOMAIN_ROOTS = READMODELS_DOMAIN_ROOTS
+EXPERIMENT_DOMAIN_PREFIXES = (
+    "llmgate.experiment.domain",
+    "llmgate.gate.domain",
+    "llmgate.finops.domain",
+    "llmgate.readmodels.domain",
+)
+EXPERIMENT_APPLICATION_PREFIXES = (
+    *EXPERIMENT_DOMAIN_PREFIXES,
+    "llmgate.experiment.ports",
+    "llmgate.gate.ports",
+    "llmgate.finops.application.create_project_key",
+    "llmgate.finops.ports",
+)
+
+
+@pytest.mark.parametrize(
+    ("layer", "prefixes"),
+    [
+        ("domain", EXPERIMENT_DOMAIN_PREFIXES),
+        ("application", EXPERIMENT_APPLICATION_PREFIXES),
+    ],
+)
+def test_experiment_layers_only_import_what_is_allowed(
+    layer: str, prefixes: tuple[str, ...]
+) -> None:
+    files = _python_files(EXPERIMENT / layer)
+    assert len(files) >= 1
+    violations: list[str] = []
+    for path in files:
+        source = path.read_text(encoding="utf-8")
+        found = check_imports(source, EXPERIMENT_DOMAIN_ROOTS, prefixes, _package_of(path))
+        violations.extend(f"{path.relative_to(ROOT)}: {item}" for item in found)
+    assert violations == []
+
+
+def test_experiment_ports_only_imports_what_is_allowed() -> None:
+    ports_path = EXPERIMENT / "ports.py"
+    assert ports_path.is_file()
+    source = ports_path.read_text(encoding="utf-8")
+    found = check_imports(
+        source, EXPERIMENT_DOMAIN_ROOTS, EXPERIMENT_DOMAIN_PREFIXES, _package_of(ports_path)
+    )
+    assert found == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "import fastapi\n",
+        "import sqlalchemy\n",
+        "import httpx\n",
+        "import yaml\n",
+        "from llmgate.experiment import adapters\n",
+        "from llmgate.experiment.adapters import event_reader\n",
+        "from llmgate.finops.adapters import tables\n",
+        "from datetime import datetime\nx = datetime.now()\n",
+    ],
+)
+def test_experiment_reject_frameworks_clock_and_adapters(source: str) -> None:
+    package = ("llmgate", "experiment", "application")
+    found = check_imports(source, EXPERIMENT_DOMAIN_ROOTS, EXPERIMENT_APPLICATION_PREFIXES, package)
+    assert len(found) == 1

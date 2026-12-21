@@ -1,0 +1,22 @@
+version: 1
+cases:
+  - id: smoke-exp-01
+    prompt_id: smoke_exp
+    max_tokens: 32
+    variables:
+      q: "SMOKE_EXP_PROMPT_MARKER_1"
+    assertions:
+      - type: json_schema
+      - type: equals
+        path: ok
+        value: true
+  - id: smoke-exp-02
+    prompt_id: smoke_exp
+    max_tokens: 32
+    variables:
+      q: "SMOKE_EXP_PROMPT_MARKER_2"
+    assertions:
+      - type: json_schema
+      - type: equals
+        path: ok
+        value: true

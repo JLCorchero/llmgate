@@ -1,0 +1,336 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+
+  --color-bg: #071318;
+  --color-glow-a: rgba(45, 212, 191, 0.08);
+  --color-glow-b: rgba(56, 189, 248, 0.05);
+
+  --color-surface-solid: #0d1f26;
+  --color-surface-glass: rgba(13, 31, 38, 0.78);
+  --color-elevated-solid: #132b34;
+  --color-elevated-glass: rgba(19, 43, 52, 0.85);
+  --color-track: #09181e;
+
+  --color-ink: #e6f2f5;
+  --color-muted: #a1bac4;
+  --color-accent: #2dd4bf;
+  --color-accent-soft: rgba(45, 212, 191, 0.14);
+  --color-focus: #5eead4;
+
+  --color-line: #27444f;
+  --color-line-strong: #527b8a;
+
+  --color-pass: #4ade80;
+  --color-pass-bg: rgba(74, 222, 128, 0.1);
+  --color-fail: #fb7185;
+  --color-fail-bg: #241118;
+  --color-warn: #fbbf24;
+  --color-warn-bg: rgba(251, 191, 36, 0.1);
+
+  --color-bar-small: #2dd4bf;
+  --color-bar-ref: #94b3bf;
+  --color-sq-pass: #2dd4bf;
+  --color-sq-fail-bg: #241118;
+
+  --color-sim-stripe: rgba(230, 242, 245, 0.065);
+  --color-glass-highlight: rgba(230, 242, 245, 0.06);
+  --color-kpi-spotlight: rgba(45, 212, 191, 0.08);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #eef4f6;
+  --color-glow-a: rgba(13, 148, 136, 0.07);
+  --color-glow-b: rgba(14, 116, 144, 0.05);
+
+  --color-surface-solid: #f8fbfc;
+  --color-surface-glass: rgba(255, 255, 255, 0.8);
+  --color-elevated-solid: #e3edf0;
+  --color-elevated-glass: rgba(227, 237, 240, 0.88);
+  --color-track: #dce7eb;
+
+  --color-ink: #0b222a;
+  --color-muted: #3d5863;
+  --color-accent: #0c6066;
+  --color-accent-soft: rgba(12, 96, 102, 0.1);
+  --color-focus: #0b5960;
+
+  --color-line: #b7cbd2;
+  --color-line-strong: #577883;
+
+  --color-pass: #166534;
+  --color-pass-bg: rgba(22, 101, 52, 0.08);
+  --color-fail: #b42318;
+  --color-fail-bg: #fff5f5;
+  --color-warn: #8a4b00;
+  --color-warn-bg: rgba(138, 75, 0, 0.08);
+
+  --color-bar-small: #0c6066;
+  --color-bar-ref: #1a3d49;
+  --color-sq-pass: #0c6066;
+  --color-sq-fail-bg: #fff5f5;
+
+  --color-sim-stripe: rgba(11, 34, 42, 0.065);
+  --color-glass-highlight: rgba(255, 255, 255, 0.55);
+  --color-kpi-spotlight: rgba(12, 96, 102, 0.07);
+}
+
+@theme inline {
+  --color-canvas: var(--color-bg);
+  --color-surface: var(--color-surface-solid);
+  --color-elevated: var(--color-elevated-solid);
+  --color-track: var(--color-track);
+  --color-ink: var(--color-ink);
+  --color-muted: var(--color-muted);
+  --color-accent: var(--color-accent);
+  --color-accent-soft: var(--color-accent-soft);
+  --color-line: var(--color-line);
+  --color-line-strong: var(--color-line-strong);
+  --color-pass: var(--color-pass);
+  --color-pass-bg: var(--color-pass-bg);
+  --color-fail: var(--color-fail);
+  --color-fail-bg: var(--color-fail-bg);
+  --color-warn: var(--color-warn);
+  --color-warn-bg: var(--color-warn-bg);
+
+  --font-sans: "Avenir Next", "Segoe UI Variable", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  --text-body: 0.9375rem;
+  --text-note: 0.8125rem;
+}
+
+@layer base {
+  html {
+    background-color: var(--color-bg);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+  }
+
+  body {
+    margin: 0;
+    min-width: 0;
+    min-height: 100vh;
+    overflow-x: clip;
+    font-size: var(--text-body);
+    background-color: var(--color-bg);
+    background-image:
+      radial-gradient(64rem 42rem at 8% -6%, var(--color-glow-a), transparent 65%),
+      radial-gradient(52rem 36rem at 92% 4%, var(--color-glow-b), transparent 65%);
+    background-attachment: fixed;
+    color: var(--color-ink);
+  }
+
+  a {
+    color: var(--color-accent);
+    text-underline-offset: 0.18em;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+}
+
+/* Superficie de vidrio con respaldo sólido si backdrop-filter no está disponible. */
+.glass-panel {
+  background-color: var(--color-surface-solid);
+  border: 1px solid var(--color-line);
+  box-shadow: inset 0 1px 0 0 var(--color-glass-highlight);
+}
+
+.glass-elevated {
+  background-color: var(--color-elevated-solid);
+}
+
+@supports ((backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px))) {
+  .glass-panel {
+    background-color: var(--color-surface-glass);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
+
+  .glass-elevated {
+    background-color: var(--color-elevated-glass);
+  }
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.font-commit {
+  font-family: var(--font-mono);
+}
+
+/* Rayado diagonal sutil para distinguir visualmente datos simulados además del texto. */
+.pattern-simulated {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    transparent,
+    transparent 5px,
+    var(--color-sim-stripe) 5px,
+    var(--color-sim-stripe) 8px
+  );
+}
+
+/* Spotlight sutil en las cuatro tarjetas KPI, solo con puntero y movimiento permitido. */
+.kpi-card {
+  position: relative;
+  overflow: hidden;
+}
+
+.kpi-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .kpi-card::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(
+      18rem circle at var(--x, 50%) var(--y, 50%),
+      var(--color-kpi-spotlight),
+      transparent 65%
+    );
+    transition: opacity 200ms ease;
+  }
+
+  .kpi-card:hover::before {
+    opacity: 1;
+  }
+}
+
+.tablist-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tab-pill {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.45rem 0.9rem;
+  font-size: var(--text-body);
+  font-weight: 500;
+  color: var(--color-muted);
+  border: 1px solid transparent;
+  background-color: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tab-pill:hover {
+  color: var(--color-ink);
+  background-color: var(--color-elevated-solid);
+}
+
+.tab-pill[aria-selected="true"] {
+  color: var(--color-ink);
+  background-color: var(--color-accent-soft);
+  border-color: var(--color-line-strong);
+  box-shadow: inset 0 1px 0 0 var(--color-glass-highlight);
+}
+
+.tab-pill::after {
+  content: "";
+  position: absolute;
+  left: 0.9rem;
+  right: 0.9rem;
+  bottom: 0.2rem;
+  height: 2px;
+  border-radius: 1px;
+  background-color: var(--color-accent);
+  transform: scaleX(0);
+  transform-origin: center;
+}
+
+.tab-pill[aria-selected="true"]::after {
+  transform: scaleX(1);
+}
+
+.filter-pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0.25rem 0.75rem;
+  font-size: var(--text-note);
+  font-weight: 500;
+  color: var(--color-muted);
+  border: 1px solid var(--color-line);
+  background-color: var(--color-surface-solid);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.filter-pill:hover {
+  color: var(--color-ink);
+  border-color: var(--color-line-strong);
+}
+
+.filter-pill[aria-pressed="true"] {
+  color: var(--color-ink);
+  background-color: var(--color-accent-soft);
+  border-color: var(--color-line-strong);
+}
+
+.case-square-passed {
+  background-color: var(--color-sq-pass);
+  border: 1px solid var(--color-sq-pass);
+}
+
+.case-square-failed {
+  background-color: var(--color-sq-fail-bg);
+  border: 1px solid var(--color-fail);
+  color: var(--color-fail);
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+  z-index: 50;
+  padding: 0.5rem 0.85rem;
+  border-radius: 0.375rem;
+  background-color: var(--color-surface-solid);
+  color: var(--color-ink);
+  border: 2px solid var(--color-focus);
+  font-weight: 600;
+}
+
+.skip-link:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tab-pill,
+  .filter-pill,
+  .theme-toggle {
+    transition:
+      color 160ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease;
+  }
+
+  .tab-pill::after {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}

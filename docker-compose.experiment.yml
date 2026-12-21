@@ -1,0 +1,8 @@
+# Override para el experimento de ahorro (Fase 3 · T8c y T8d). GASTA DINERO REAL.
+# Ni el entorno local ni CI lo cargan: hay que nombrarlo con `-f` y tener autorización expresa.
+services:
+  litellm:
+    volumes:
+      - ./litellm/config.experiment.yaml:/app/config.yaml:ro
+    environment:
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?falta OPENROUTER_API_KEY}

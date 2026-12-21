@@ -79,7 +79,7 @@ LLM_EVENTS_SQL = (
     "SELECT request_id, call_type, model_requested, COALESCE(model_served, ''), "
     "status, COALESCE(input_tokens::text, ''), COALESCE(output_tokens::text, ''), "
     "COALESCE(cost_usd::text, ''), COALESCE(latency_ms::text, ''), fallback_used "
-    "FROM llm_events WHERE project <> 'smoke-project' ORDER BY id;"
+    "FROM llm_events WHERE model_requested <> 'smoke-db' ORDER BY id;"
 )
 
 SECRET_ENV_NAMES = (

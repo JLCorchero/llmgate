@@ -1,0 +1,23 @@
+# Sesión real de prueba (Fase 3 · T8d). Ruta protegida. Tope total: 0,05 $, separado del experimento.
+# No mide calidad: comprueba atribución, enmascarado y corte de presupuesto con un modelo real.
+version: 1
+model: ministral-14b-2512
+temperature: 0
+client_timeout_s: 60          # mayor que los 45 s del proxy
+max_total_usd: 0.05           # la suma de las tres claves no puede pasar de aquí
+
+# Casos de evals/experiment/cases.yaml, enviados una vez y sin relanzar.
+traffic:
+  - project: finrag
+    max_budget_usd: 0.024
+    case_ids: [exp-finrag-01-comision-apertura, exp-finrag-17-pii-dni]
+  - project: campaignpilot
+    max_budget_usd: 0.024
+    case_ids: [exp-campaign-01-email-ahorro, exp-campaign-16-pii-dni]
+
+# Se repite un caso sin datos personales hasta que el proxy corta con 422.
+budget_cut:
+  project: llmgate
+  max_budget_usd: 0.002
+  case_id: exp-finrag-01-comision-apertura
+  max_calls: 80               # si no corta antes, la sesión falla

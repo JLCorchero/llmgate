@@ -24,6 +24,8 @@ LITELLM_PORT="${LITELLM_PORT:-14000}"
 LITELLM_BLOCK_PORT="${LITELLM_BLOCK_PORT:-14001}"
 MOCK_LLM_PORT="${MOCK_LLM_PORT:-18081}"
 PHOENIX_PORT="${PHOENIX_PORT:-16006}"
+API_PORT="${API_PORT:-18000}"
+PANEL_PORT="${PANEL_PORT:-18088}"
 LITELLM_MASTER_KEY="sk-smoke-$(rand_hex)"
 LITELLM_SALT_KEY="sk-salt-$(rand_hex)"
 POSTGRES_USER="llmgate_smoke"
@@ -45,6 +47,8 @@ LITELLM_PORT=${LITELLM_PORT}
 LITELLM_BLOCK_PORT=${LITELLM_BLOCK_PORT}
 MOCK_LLM_PORT=${MOCK_LLM_PORT}
 PHOENIX_PORT=${PHOENIX_PORT}
+API_PORT=${API_PORT}
+PANEL_PORT=${PANEL_PORT}
 LITELLM_MASTER_KEY=${LITELLM_MASTER_KEY}
 LITELLM_SALT_KEY=${LITELLM_SALT_KEY}
 POSTGRES_USER=${POSTGRES_USER}
@@ -59,6 +63,8 @@ LITELLM_DATABASE_URL=${LITELLM_DATABASE_URL}
 LLMGATE_DATABASE_URL=${LLMGATE_DATABASE_URL}
 EOF
 
+# `run` no reconstruye: sin esto, `migrate` compararía la base con el código de una imagen vieja.
+docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" build --quiet migrate
 docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" up -d --build --wait
 
 # Migraciones y verificación de esquema, restricciones, roles y límites de conexión.
@@ -104,6 +110,22 @@ uv run python scripts/smoke_fallback.py \
   --litellm-block-url "http://127.0.0.1:${LITELLM_BLOCK_PORT}" \
   --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
 
+# Experimento de ahorro (T8b) con clave efímera llmgate--experiment y 503_once.
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+uv run python scripts/smoke_experiment.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --litellm-url "http://127.0.0.1:${LITELLM_PORT}" \
+  --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
+
+# Sesión real de prueba (T8d) con claves efímeras *--test_session y modelos simulados.
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+uv run python scripts/smoke_session.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --litellm-url "http://127.0.0.1:${LITELLM_PORT}" \
+  --mock-url "http://127.0.0.1:${MOCK_LLM_PORT}"
+
 # Trazas en Phoenix local (T6): CA3 con Phoenix activo y CA4 tras pararlo.
 LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
 LITELLM_SALT_KEY="$LITELLM_SALT_KEY" \
@@ -142,8 +164,38 @@ docker compose -p "$PROJECT" --profile migrate --env-file "$ENV_FILE" run --rm \
   --entrypoint /app/.venv/bin/python3 \
   migrate /app/scripts/smoke_events.py --check-shutdown
 
+# Export estático del panel e importación transaccional de ejecuciones (T9).
+uv run python scripts/smoke_export.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE"
+
+# API de solo lectura sobre PostgreSQL con rol llmgate_reader (T10).
+PYTHONPATH=. \
+LLMGATE_READER_PASSWORD="$LLMGATE_READER_PASSWORD" \
+LLMGATE_WRITER_PASSWORD="$LLMGATE_WRITER_PASSWORD" \
+POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+uv run python scripts/smoke_api.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --api-url "http://127.0.0.1:${API_PORT}"
+
+# Panel mínimo detrás de nginx unprivileged (T11).
+LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+LITELLM_SALT_KEY="$LITELLM_SALT_KEY" \
+POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+PII_HASH_SALT="$PII_HASH_SALT" \
+LLMGATE_WRITER_PASSWORD="$LLMGATE_WRITER_PASSWORD" \
+LLMGATE_READER_PASSWORD="$LLMGATE_READER_PASSWORD" \
+PHOENIX_SECRET="$PHOENIX_SECRET" \
+PHOENIX_ADMIN_SECRET="$PHOENIX_ADMIN_SECRET" \
+uv run python scripts/smoke_panel.py \
+  --panel-url "http://127.0.0.1:${PANEL_PORT}" \
+  --api-url "http://127.0.0.1:${API_PORT}" \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE"
+
 # 11. Verificación de logs: cero PII original y presencia de eventos JSON mask y block.
-LOGS_ALL="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm litellm-block mock-llm postgres)"
+LOGS_ALL="$(docker compose -p "$PROJECT" --profile smoke --env-file "$ENV_FILE" logs --no-color litellm litellm-block mock-llm postgres api)"
 if echo "$LOGS_ALL" | grep -qE "12345678Z|ES9121000418450200051332"; then
   echo "SMOKE FAIL: Paso 11: PII original encontrada en logs" >&2
   exit 1

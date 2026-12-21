@@ -32,5 +32,13 @@ jobs:
       - name: Install dependencies
         run: uv sync --frozen
 
+      - name: Set up Node
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+
+      - name: Install web dependencies
+        run: npm ci --prefix web --ignore-scripts
+
       - name: Run make check
         run: make check

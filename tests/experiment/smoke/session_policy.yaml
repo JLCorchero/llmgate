@@ -1,0 +1,19 @@
+version: 1
+model: mock-chat
+temperature: 0
+client_timeout_s: 20
+max_total_usd: "0.02"
+
+traffic:
+  - project: finrag
+    max_budget_usd: "0.009"
+    case_ids: [smoke-session-clean, smoke-session-dni]
+  - project: campaignpilot
+    max_budget_usd: "0.009"
+    case_ids: [smoke-session-campaign]
+
+budget_cut:
+  project: llmgate
+  max_budget_usd: "0.000030"
+  case_id: smoke-session-cut
+  max_calls: 20

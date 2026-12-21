@@ -53,6 +53,7 @@ EXPECTED_SCHEMA: dict[str, dict[str, tuple[str, bool]]] = {
         "cases_total": ("INTEGER", False),
         "cost_usd": ("NUMERIC(20, 12)", True),
         "report_sha256": ("TEXT", True),
+        "experiment": ("JSONB", True),
     },
     "llm_events": {
         "id": ("BIGINT", False),
@@ -270,6 +271,12 @@ def test_domain_check_constraints_compiled_for_pg() -> None:
     assert re.search(r"\bcases_passed\s*>=\s*0\b", eval_checks)
     assert re.search(r"\bcases_passed\s*<=\s*cases_total\b", eval_checks)
     assert re.search(r"\bcost_usd\s*>=\s*0\b", eval_checks)
+    assert re.search(
+        r"experiment IS NULL OR\s*\(\s*kind\s*=\s*'experiment'\s*AND\s*"
+        r"jsonb_typeof\s*\(\s*experiment\s*\)\s*=\s*'object'\s*\)",
+        eval_checks,
+        re.IGNORECASE,
+    )
 
     llm_checks = "\n".join(_table_checks(_get_table("llm_events")))
     for col in ("input_tokens", "output_tokens", "cost_usd", "latency_ms"):
@@ -298,3 +305,11 @@ def test_no_forbidden_columns_anywhere() -> None:
         table = _get_table(table_name)
         found = sorted(set(table.columns.keys()) & FORBIDDEN_COLUMNS)
         assert not found, f"{table_name}: columnas prohibidas por privacidad: {found}"
+
+
+def test_missing_experiment_is_stored_as_sql_null_not_json_null() -> None:
+    # Con el `null` de JSON, el CHECK rechazaría todas las filas del Eval Gate.
+    column = _get_table("eval_runs").c.experiment
+    bind = column.type.bind_processor(postgresql.dialect())
+    assert bind is not None
+    assert bind(None) is None

@@ -98,6 +98,29 @@ def test_mock_llm_mode_cut_closes_stream_after_second_event(
     assert "data: [DONE]" not in lines
 
 
+def test_mock_llm_mode_503_once_fails_first_call_then_recovers(
+    mock_server: tuple[str, ModuleType],
+) -> None:
+    base_url, _ = mock_server
+    status, _ = _post_json(base_url, "/_mode", {"mock-chat": "503_once"})
+    assert status == 200
+
+    first_status, _ = _post_json(
+        base_url,
+        "/v1/chat/completions",
+        {"model": "mock-chat", "messages": [{"role": "user", "content": "hola"}]},
+    )
+    assert first_status == 503
+
+    second_status, body = _post_json(
+        base_url,
+        "/v1/chat/completions",
+        {"model": "mock-chat", "messages": [{"role": "user", "content": "hola"}]},
+    )
+    assert second_status == 200
+    assert body["choices"][0]["message"]["content"] == "mock-ok"
+
+
 @pytest.mark.parametrize("bad_mode", ["500", "timeout", "", "503PII", "CUT"])
 def test_mock_llm_mode_rejects_unknown_modes(
     mock_server: tuple[str, ModuleType], bad_mode: str

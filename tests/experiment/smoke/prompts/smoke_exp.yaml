@@ -1,0 +1,17 @@
+id: smoke_exp
+version: 1.0.0
+owner: finrag
+model: canary-chat
+canary_cases: tests/experiment/smoke/cases.yaml
+template:
+  - role: system
+    content: "SMOKE_EXP_SYSTEM_MARKER"
+  - role: user
+    content: "{q}"
+output_schema:
+  type: object
+  properties:
+    ok:
+      type: boolean
+  required:
+    - ok

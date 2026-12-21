@@ -1,0 +1,43 @@
+version: 1
+cases_file: tests/experiment/smoke/cases.yaml
+cases_total: 2
+repetitions: 1
+min_correct_per_case: 1
+temperature: 0.0
+max_tokens: 64
+
+models:
+  small:
+    name: canary-chat
+    provider_model: openai/mock-chat
+    input_usd_per_token: "0.0000002"
+    output_usd_per_token: "0.0000002"
+  reference:
+    name: mock-secondary
+    provider_model: openai/mock-secondary
+    input_usd_per_token: "0.000001"
+    output_usd_per_token: "0.000002"
+
+criteria:
+  reference_min_cases: 0
+  small_min_cases: 2
+  small_max_case_gap: 0
+  small_min_responses: 2
+  min_savings_ratio: "0.50"
+  confidence_level: 0.95
+
+relaunch:
+  max_per_repetition: 2
+
+budget:
+  max_cost_usd: "0.50"
+  input_token_estimate:
+    bytes_per_token: 2
+    overhead_tokens_per_message: 8
+    overhead_tokens_per_schema: 64
+  cost_safety_factor: "1.25"
+  price_drift_abort: "5.0"
+
+timeouts_s:
+  proxy: 10.0
+  client: 20.0

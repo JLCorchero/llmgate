@@ -1,0 +1,38 @@
+version: 1
+cases:
+  - id: smoke-session-clean
+    prompt_id: smoke_exp
+    max_tokens: 32
+    variables:
+      q: "SMOKE_SESSION_CLEAN_MARKER"
+    assertions:
+      - type: equals
+        path: ok
+        value: true
+  - id: smoke-session-dni
+    prompt_id: smoke_exp
+    max_tokens: 32
+    variables:
+      q: "SMOKE_SESSION_DNI_MARKER 71460352L"
+    assertions:
+      - type: equals
+        path: ok
+        value: true
+  - id: smoke-session-campaign
+    prompt_id: smoke_exp
+    max_tokens: 32
+    variables:
+      q: "SMOKE_SESSION_CAMPAIGN_MARKER"
+    assertions:
+      - type: equals
+        path: ok
+        value: true
+  - id: smoke-session-cut
+    prompt_id: smoke_exp
+    max_tokens: 1
+    variables:
+      q: "SMOKE_SESSION_CUT_MARKER"
+    assertions:
+      - type: equals
+        path: ok
+        value: true

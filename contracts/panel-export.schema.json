@@ -1,0 +1,986 @@
+{
+  "$defs": {
+    "BudgetRow": {
+      "additionalProperties": false,
+      "description": "Presupuesto de un proyecto y gasto conocido en su periodo.\n\n`status` es informativo, y nulo si faltan costes y lo conocido no llega al límite. Quien corta\nes LiteLLM, que reserva el peor caso de cada petición: puede rechazar antes del límite.",
+      "properties": {
+        "created_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "known_spent_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "max_budget_usd": {
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "real",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "period": {
+          "enum": [
+            "total",
+            "1d",
+            "7d",
+            "30d"
+          ],
+          "type": "string"
+        },
+        "project": {
+          "enum": [
+            "finrag",
+            "campaignpilot",
+            "llmgate",
+            "unassigned"
+          ],
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "enum": [
+                "eval_gate",
+                "experiment",
+                "test_session",
+                "smoke"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "rejected_requests": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "enum": [
+                "ok",
+                "warning",
+                "exceeded"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "unknown_cost_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "window_start": {
+          "format": "date-time",
+          "type": "string"
+        }
+      },
+      "required": [
+        "origin",
+        "provenance",
+        "project",
+        "period",
+        "created_at",
+        "window_start",
+        "max_budget_usd",
+        "known_spent_usd",
+        "unknown_cost_count",
+        "status",
+        "rejected_requests"
+      ],
+      "title": "BudgetRow",
+      "type": "object"
+    },
+    "BudgetsSection": {
+      "additionalProperties": false,
+      "description": "Presupuestos registrados, también los que aún no tienen actividad.",
+      "properties": {
+        "data_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/BudgetRow"
+          },
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "data_until",
+        "items"
+      ],
+      "title": "BudgetsSection",
+      "type": "object"
+    },
+    "CauseCount": {
+      "additionalProperties": false,
+      "description": "Fallos del proveedor por categoría cerrada.",
+      "properties": {
+        "cause": {
+          "enum": [
+            "unavailable",
+            "timeout",
+            "connection",
+            "rate_limited",
+            "other"
+          ],
+          "type": "string"
+        },
+        "requests": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cause",
+        "requests"
+      ],
+      "title": "CauseCount",
+      "type": "object"
+    },
+    "CostRow": {
+      "additionalProperties": false,
+      "description": "Gasto por proyecto y modelo. `upper_bound` marca una cota contabilizada, no una factura.",
+      "properties": {
+        "first_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "input_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "known_cost_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "last_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "median_latency_ms": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "origin": {
+          "enum": [
+            "real",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "output_tokens": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "project": {
+          "enum": [
+            "finrag",
+            "campaignpilot",
+            "llmgate",
+            "unassigned"
+          ],
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "enum": [
+                "eval_gate",
+                "experiment",
+                "test_session",
+                "smoke"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "records": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "source": {
+          "enum": [
+            "llm_events",
+            "eval_runs"
+          ],
+          "type": "string"
+        },
+        "unknown_cost_count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "upper_bound": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "origin",
+        "provenance",
+        "project",
+        "first_at",
+        "last_at",
+        "source",
+        "models",
+        "records",
+        "known_cost_usd",
+        "unknown_cost_count",
+        "upper_bound",
+        "input_tokens",
+        "output_tokens",
+        "median_latency_ms"
+      ],
+      "title": "CostRow",
+      "type": "object"
+    },
+    "CostTotal": {
+      "additionalProperties": false,
+      "description": "Total de un solo origen: los datos reales y los simulados nunca se suman.",
+      "properties": {
+        "known_cost_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "origin": {
+          "enum": [
+            "real",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "unknown_cost_count": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "origin",
+        "known_cost_usd",
+        "unknown_cost_count"
+      ],
+      "title": "CostTotal",
+      "type": "object"
+    },
+    "CostsSection": {
+      "additionalProperties": false,
+      "description": "Gasto, totales por origen y resultado del último experimento.",
+      "properties": {
+        "data_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "experiment": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExperimentResult"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/CostRow"
+          },
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "totals": {
+          "items": {
+            "$ref": "#/$defs/CostTotal"
+          },
+          "maxItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "total",
+        "data_until",
+        "items",
+        "totals",
+        "experiment"
+      ],
+      "title": "CostsSection",
+      "type": "object"
+    },
+    "EntityCount": {
+      "additionalProperties": false,
+      "description": "Detecciones de un tipo de dato personal. Nunca su valor ni su hash.",
+      "properties": {
+        "count": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "entity": {
+          "enum": [
+            "ES_DNI",
+            "ES_NIE",
+            "ES_IBAN",
+            "ES_CIF",
+            "ES_PHONE",
+            "EMAIL_ADDRESS"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "entity",
+        "count"
+      ],
+      "title": "EntityCount",
+      "type": "object"
+    },
+    "EvalRunRow": {
+      "additionalProperties": false,
+      "description": "Una ejecución del Eval Gate o del experimento.",
+      "properties": {
+        "cases_passed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cases_total": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "commit_sha": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "cost_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "enum": [
+            "eval_gate",
+            "experiment"
+          ],
+          "type": "string"
+        },
+        "models": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "real",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "enum": [
+                "eval_gate",
+                "experiment",
+                "test_session",
+                "smoke"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "run_number": {
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCONCLUSIVE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "origin",
+        "provenance",
+        "kind",
+        "run_number",
+        "occurred_at",
+        "verdict",
+        "models",
+        "commit_sha",
+        "cases_passed",
+        "cases_total",
+        "cost_usd"
+      ],
+      "title": "EvalRunRow",
+      "type": "object"
+    },
+    "EvalRunsSection": {
+      "additionalProperties": false,
+      "description": "Ejecuciones de evaluación, de la más reciente a la más antigua.",
+      "properties": {
+        "data_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/EvalRunRow"
+          },
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "data_until",
+        "items"
+      ],
+      "title": "EvalRunsSection",
+      "type": "object"
+    },
+    "ExperimentModel": {
+      "additionalProperties": false,
+      "description": "Resultado de un modelo del experimento, con su intervalo de confianza del 95 %.",
+      "properties": {
+        "attempts": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "case_rate_high": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "case_rate_low": {
+          "maximum": 1,
+          "minimum": 0,
+          "type": "number"
+        },
+        "cases_passed": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cases_total": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "cost_per_case_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cost_per_solved_case_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "known_cost_usd": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "model": {
+          "type": "string"
+        },
+        "relaunched": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "responses_correct": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "responses_total": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "unknown_costs": {
+          "items": {
+            "$ref": "#/$defs/UnknownCostReason"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "model",
+        "cases_passed",
+        "cases_total",
+        "case_rate_low",
+        "case_rate_high",
+        "responses_correct",
+        "responses_total",
+        "attempts",
+        "relaunched",
+        "known_cost_usd",
+        "unknown_costs",
+        "cost_per_case_usd",
+        "cost_per_solved_case_usd"
+      ],
+      "title": "ExperimentModel",
+      "type": "object"
+    },
+    "ExperimentResult": {
+      "additionalProperties": false,
+      "description": "Modelo pequeño frente al de referencia. `savings_ratio` negativo: salió más caro.",
+      "properties": {
+        "commit_sha": {
+          "pattern": "^[0-9a-f]{40}$",
+          "type": "string"
+        },
+        "occurred_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "real",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "reference": {
+          "$ref": "#/$defs/ExperimentModel"
+        },
+        "savings_ratio": {
+          "anyOf": [
+            {
+              "maximum": 1,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "small": {
+          "$ref": "#/$defs/ExperimentModel"
+        },
+        "verdict": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCONCLUSIVE"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "origin",
+        "occurred_at",
+        "commit_sha",
+        "verdict",
+        "small",
+        "reference",
+        "savings_ratio"
+      ],
+      "title": "ExperimentResult",
+      "type": "object"
+    },
+    "FallbackRow": {
+      "additionalProperties": false,
+      "description": "Modelos con algún fallo del proveedor: qué sirvió el secundario y qué quedó sin servir.",
+      "properties": {
+        "causes": {
+          "items": {
+            "$ref": "#/$defs/CauseCount"
+          },
+          "type": "array"
+        },
+        "failed_requests": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "model_requested": {
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "real",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "project": {
+          "enum": [
+            "finrag",
+            "campaignpilot",
+            "llmgate",
+            "unassigned"
+          ],
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "enum": [
+                "eval_gate",
+                "experiment",
+                "test_session",
+                "smoke"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requests": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "served_by_fallback": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "origin",
+        "provenance",
+        "project",
+        "first_at",
+        "last_at",
+        "model_requested",
+        "requests",
+        "served_by_fallback",
+        "failed_requests",
+        "causes"
+      ],
+      "title": "FallbackRow",
+      "type": "object"
+    },
+    "FallbacksSection": {
+      "additionalProperties": false,
+      "description": "Uso del modelo secundario.",
+      "properties": {
+        "data_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/FallbackRow"
+          },
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "data_until",
+        "items"
+      ],
+      "title": "FallbacksSection",
+      "type": "object"
+    },
+    "PiiRow": {
+      "additionalProperties": false,
+      "description": "Peticiones con datos personales, por proyecto y acción tomada.",
+      "properties": {
+        "action": {
+          "enum": [
+            "mask",
+            "block",
+            "reject"
+          ],
+          "type": "string"
+        },
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/EntityCount"
+          },
+          "type": "array"
+        },
+        "events": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "first_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "last_at": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "origin": {
+          "enum": [
+            "real",
+            "simulated"
+          ],
+          "type": "string"
+        },
+        "project": {
+          "enum": [
+            "finrag",
+            "campaignpilot",
+            "llmgate",
+            "unassigned"
+          ],
+          "type": "string"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "enum": [
+                "eval_gate",
+                "experiment",
+                "test_session",
+                "smoke"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "origin",
+        "provenance",
+        "project",
+        "first_at",
+        "last_at",
+        "action",
+        "events",
+        "entities"
+      ],
+      "title": "PiiRow",
+      "type": "object"
+    },
+    "PiiSection": {
+      "additionalProperties": false,
+      "description": "Protección de datos personales.",
+      "properties": {
+        "data_until": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "items": {
+          "items": {
+            "$ref": "#/$defs/PiiRow"
+          },
+          "type": "array"
+        },
+        "total": {
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "total",
+        "data_until",
+        "items"
+      ],
+      "title": "PiiSection",
+      "type": "object"
+    },
+    "UnknownCostReason": {
+      "additionalProperties": false,
+      "description": "Intentos sin coste conocido, por motivo.",
+      "properties": {
+        "attempts": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "reason": {
+          "enum": [
+            "unavailable",
+            "timeout",
+            "connection",
+            "rate_limited",
+            "other"
+          ],
+          "type": "string"
+        }
+      },
+      "required": [
+        "reason",
+        "attempts"
+      ],
+      "title": "UnknownCostReason",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Export estático del panel: las mismas cinco secciones que la API, completas.",
+  "properties": {
+    "budgets": {
+      "$ref": "#/$defs/BudgetsSection"
+    },
+    "costs": {
+      "$ref": "#/$defs/CostsSection"
+    },
+    "eval_runs": {
+      "$ref": "#/$defs/EvalRunsSection"
+    },
+    "fallbacks": {
+      "$ref": "#/$defs/FallbacksSection"
+    },
+    "generated_at": {
+      "format": "date-time",
+      "type": "string"
+    },
+    "pii": {
+      "$ref": "#/$defs/PiiSection"
+    },
+    "schema_version": {
+      "const": "1.0",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "generated_at",
+    "costs",
+    "budgets",
+    "fallbacks",
+    "eval_runs",
+    "pii"
+  ],
+  "title": "PanelExport",
+  "type": "object"
+}

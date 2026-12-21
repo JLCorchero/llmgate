@@ -31,3 +31,7 @@ LLMGate comparte servidor PostgreSQL con dos bases distintas: `litellm` (claves 
 2. **Solo `llmgate` indisponible:** restaurar la base (por ejemplo, `ALLOW_CONNECTIONS true`) y revisar permisos o límites de conexión del rol de escritura. No hace falta reiniciar LiteLLM.
 3. **PostgreSQL caído:** arrancar el servicio `postgres` y esperar a que vuelva a responder `200`. No relajar `fail_closed_budget_enforcement`.
 4. **Si hubo pérdidas (`llmgate_finops_lost`):** asumir que los eventos descartados de `llmgate` no se pueden reconstruir por petición; el gasto total por clave sigue en `litellm`.
+
+## API de lectura (T10)
+- Con PostgreSQL parado, `/health` responde 200 y cada sección da 503 `unavailable` en menos de 5 s. Al volver la base, la API se recupera sin reiniciarse.
+- **Límite conocido:** si el proceso de PostgreSQL queda congelado sin cerrar sus conexiones (por ejemplo, con `docker pause`), las peticiones en curso esperan hasta que se reanude. El `statement_timeout` lo aplica el propio servidor y en ese estado no actúa.

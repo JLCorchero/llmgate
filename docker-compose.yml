@@ -34,6 +34,65 @@ services:
     environment:
       LLMGATE_DATABASE_URL: ${LLMGATE_DATABASE_URL}
 
+  tools:
+    profiles: ["tools"]
+    build:
+      context: .
+      dockerfile: docker/litellm.Dockerfile
+    entrypoint: ["/app/.venv/bin/python3"]
+    volumes:
+      - ./scripts/import_runs.py:/app/scripts/import_runs.py:ro
+      - ./scripts/export_panel.py:/app/scripts/export_panel.py:ro
+      - ./docs/phases/fase-2/informes:/app/docs/phases/fase-2/informes:ro
+      - ./docs/phases/fase-3/informes/experimento-ahorro.json:/app/docs/phases/fase-3/informes/experimento-ahorro.json:ro
+    environment:
+      LLMGATE_WRITER_PASSWORD: ${LLMGATE_WRITER_PASSWORD:-}
+      LLMGATE_READER_PASSWORD: ${LLMGATE_READER_PASSWORD:-}
+
+  api:
+    build:
+      context: .
+      dockerfile: docker/litellm.Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    entrypoint: ["/app/.venv/bin/python3", "-m", "uvicorn"]
+    command:
+      - "--factory"
+      - "llmgate.api.main:build_app"
+      - "--host"
+      - "0.0.0.0"
+      - "--port"
+      - "8000"
+      - "--no-access-log"
+      - "--no-server-header"
+    environment:
+      LLMGATE_READER_PASSWORD: ${LLMGATE_READER_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "/app/.venv/bin/python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  panel:
+    build:
+      context: .
+      dockerfile: docker/panel/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${PANEL_PORT:-8088}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 5s
+
   mock-llm:
     build:
       context: ./docker/mock-llm

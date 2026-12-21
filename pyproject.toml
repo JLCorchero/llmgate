@@ -16,6 +16,9 @@ dependencies = [
     # Trazas (Fase 3 · T6, ADR-004): mismas versiones que ya trae la imagen de LiteLLM 1.114.0.
     "opentelemetry-sdk==1.45.2",
     "opentelemetry-exporter-otlp-proto-http==1.45.2",
+    # API de solo lectura y contrato del panel (Fase 3 · T7). No entran en la imagen del proxy.
+    "fastapi==0.168.3",
+    "uvicorn==0.58.0",
 ]
 
 [dependency-groups]
