@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { BudgetsSection } from "./components/BudgetsSection";
 import { CostsSection } from "./components/CostsSection";
@@ -7,6 +7,7 @@ import { FallbacksSection } from "./components/FallbacksSection";
 import { BrandGateIcon, MoonIcon, SunIcon } from "./components/Icons";
 import { KpiStrip } from "./components/KpiStrip";
 import { PiiSection } from "./components/PiiSection";
+import type { BudgetRow } from "./contract";
 import {
   DATA_SOURCE,
   DataLoadError,
@@ -15,6 +16,7 @@ import {
   type SectionKey,
   type SectionMap,
 } from "./lib/dataSource";
+import { PROJECT_LABELS } from "./lib/labels";
 
 interface SectionState<T> {
   data: T | null;
@@ -22,15 +24,27 @@ interface SectionState<T> {
   error: string | null;
 }
 
-const SECTION_LINKS = [
-  { id: "coste", href: "#coste", label: "Coste" },
-  { id: "presupuesto", href: "#presupuesto", label: "Presupuesto" },
-  { id: "fallback", href: "#fallback", label: "Fallback" },
-  { id: "eval-gate", href: "#eval-gate", label: "Eval Gate" },
-  { id: "datos-personales", href: "#datos-personales", label: "Datos personales" },
+const SECTION_TABS = [
+  { id: "coste", label: "Coste" },
+  { id: "presupuesto", label: "Presupuesto" },
+  { id: "fallback", label: "Fallback" },
+  { id: "eval-gate", label: "Eval Gate" },
+  { id: "datos-personales", label: "Datos personales" },
 ] as const;
 
-type SectionId = (typeof SECTION_LINKS)[number]["id"];
+type SectionId = (typeof SECTION_TABS)[number]["id"];
+type ProjectId = BudgetRow["project"];
+
+function parseSectionHash(hash: string): SectionId | null {
+  const cleaned = hash.startsWith("#") ? hash.slice(1) : hash;
+  const match = SECTION_TABS.find((tab) => tab.id === cleaned);
+  return match ? match.id : null;
+}
+
+function getInitialSection(): SectionId {
+  if (typeof window === "undefined") return "coste";
+  return parseSectionHash(window.location.hash) ?? "coste";
+}
 
 function useSectionData<K extends SectionKey>(key: K) {
   const [state, setState] = useState<SectionState<SectionMap[K]>>({
@@ -70,65 +84,11 @@ function useSectionData<K extends SectionKey>(key: K) {
   return { ...state, retry };
 }
 
-function useActiveSection(defaultId: SectionId): [SectionId, (id: SectionId) => void] {
-  const [activeId, setActiveId] = useState<SectionId>(defaultId);
-
-  useEffect(() => {
-    const elements = SECTION_LINKS.map((link) => document.getElementById(link.id)).filter(
-      (el): el is HTMLElement => el !== null,
-    );
-    if (elements.length === 0 || typeof IntersectionObserver === "undefined") {
-      return;
-    }
-
-    const visibleRatios = new Map<string, number>();
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            visibleRatios.set(entry.target.id, entry.intersectionRatio);
-          } else {
-            visibleRatios.delete(entry.target.id);
-          }
-        }
-
-        if (visibleRatios.size === 0) return;
-
-        let bestId: SectionId | null = null;
-        let bestTop = Number.POSITIVE_INFINITY;
-        for (const id of visibleRatios.keys()) {
-          const el = document.getElementById(id);
-          if (!el) continue;
-          const top = Math.abs(el.getBoundingClientRect().top);
-          if (top < bestTop) {
-            bestTop = top;
-            bestId = id as SectionId;
-          }
-        }
-        if (bestId !== null) {
-          setActiveId(bestId);
-        }
-      },
-      {
-        rootMargin: "-15% 0px -55% 0px",
-        threshold: [0, 0.25, 0.5, 0.75, 1],
-      },
-    );
-
-    for (const el of elements) {
-      observer.observe(el);
-    }
-
-    return () => observer.disconnect();
-  }, []);
-
-  return [activeId, setActiveId];
-}
-
 export function App() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
-  const [activeSection, setActiveSection] = useActiveSection("coste");
+  const [activeSection, setActiveSection] = useState<SectionId>(getInitialSection);
+  const [selectedProject, setSelectedProject] = useState<ProjectId | null>(null);
+  const tabRefs = useRef<Partial<Record<SectionId, HTMLButtonElement | null>>>({});
 
   const costs = useSectionData("costs");
   const budgets = useSectionData("budgets");
@@ -144,17 +104,86 @@ export function App() {
     }
   }, [theme]);
 
+  useEffect(() => {
+    const handleHashChange = () => {
+      const next = parseSectionHash(window.location.hash);
+      if (next !== null) {
+        setActiveSection(next);
+      }
+    };
+    window.addEventListener("hashchange", handleHashChange);
+    return () => window.removeEventListener("hashchange", handleHashChange);
+  }, []);
+
+  const selectTab = useCallback((id: SectionId, shouldFocus = false) => {
+    setActiveSection(id);
+    if (typeof window !== "undefined") {
+      window.history.replaceState(null, "", `#${id}`);
+    }
+    const tabEl = tabRefs.current[id];
+    if (tabEl) {
+      if (shouldFocus) {
+        tabEl.focus();
+      }
+      tabEl.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+    }
+  }, []);
+
+  const handleTabKeyDown = useCallback(
+    (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+      const count = SECTION_TABS.length;
+      let targetIndex: number | null = null;
+
+      if (event.key === "ArrowRight") {
+        targetIndex = (index + 1) % count;
+      } else if (event.key === "ArrowLeft") {
+        targetIndex = (index - 1 + count) % count;
+      } else if (event.key === "Home") {
+        targetIndex = 0;
+      } else if (event.key === "End") {
+        targetIndex = count - 1;
+      }
+
+      if (targetIndex === null) return;
+      event.preventDefault();
+      const targetTab = SECTION_TABS[targetIndex];
+      if (targetTab) {
+        selectTab(targetTab.id, true);
+      }
+    },
+    [selectTab],
+  );
+
+  // Proyectos presentes en los datos ya cargados, en el orden en que aparecen.
+  const availableProjects = useMemo(() => {
+    const seen = new Set<ProjectId>();
+    const ordered: ProjectId[] = [];
+    const add = (project: ProjectId) => {
+      if (!seen.has(project)) {
+        seen.add(project);
+        ordered.push(project);
+      }
+    };
+    for (const row of costs.data?.items ?? []) add(row.project);
+    for (const row of budgets.data?.items ?? []) add(row.project);
+    for (const row of fallbacks.data?.items ?? []) add(row.project);
+    for (const row of pii.data?.items ?? []) add(row.project);
+    return ordered;
+  }, [costs.data, budgets.data, fallbacks.data, pii.data]);
+
   const toggleTheme = useCallback(() => {
     setTheme((current) => (current === "dark" ? "light" : "dark"));
   }, []);
 
+  const hasProjectFilter = selectedProject !== null;
+
   return (
     <div className="min-h-screen text-ink">
-      <a href="#contenido" className="skip-link">
+      <a href={`#${activeSection}`} className="skip-link">
         Saltar al contenido
       </a>
 
-      <header className="mx-auto max-w-7xl px-4 pt-7 pb-5 sm:px-6">
+      <header className="mx-auto max-w-7xl px-4 pt-7 pb-3 sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex items-center gap-3">
@@ -178,64 +207,115 @@ export function App() {
           </button>
         </div>
 
-        <nav aria-label="Secciones del panel" className="mt-5">
-          <ul className="glass-panel inline-flex max-w-full flex-wrap items-center gap-1 rounded-2xl p-1 sm:rounded-full">
-            {SECTION_LINKS.map((link) => {
-              const isActive = activeSection === link.id;
-              return (
-                <li key={link.id}>
-                  <a
-                    href={link.href}
-                    aria-current={isActive ? "true" : undefined}
-                    onClick={() => setActiveSection(link.id)}
-                    className="nav-pill-link"
-                  >
-                    {link.label}
-                  </a>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
-
         <KpiStrip
           evalRuns={evalRuns}
           costs={costs}
           budgets={budgets}
           pii={pii}
+          hasProjectFilter={hasProjectFilter}
         />
+
+        {availableProjects.length > 0 && (
+          <div
+            role="group"
+            aria-label="Filtrar por proyecto"
+            className="mt-4 flex flex-wrap items-center gap-2"
+          >
+            <span className="text-note font-medium text-muted">Proyecto:</span>
+            <button
+              type="button"
+              aria-pressed={selectedProject === null}
+              onClick={() => setSelectedProject(null)}
+              className="filter-pill"
+            >
+              Todos
+            </button>
+            {availableProjects.map((project) => (
+              <button
+                key={project}
+                type="button"
+                aria-pressed={selectedProject === project}
+                onClick={() => setSelectedProject(project)}
+                className="filter-pill"
+              >
+                {PROJECT_LABELS[project]}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-4 border-b border-line pb-4">
+          <div
+            role="tablist"
+            aria-label="Secciones del panel"
+            className="tablist-bar glass-panel inline-flex rounded-full p-1"
+          >
+            {SECTION_TABS.map((tab, index) => {
+              const isActive = activeSection === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(el) => {
+                    tabRefs.current[tab.id] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`tab-${tab.id}`}
+                  aria-selected={isActive}
+                  aria-controls={tab.id}
+                  tabIndex={isActive ? 0 : -1}
+                  onClick={() => selectTab(tab.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
+                  className="tab-pill"
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </header>
 
-      <main id="contenido" className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
+      <main className="mx-auto max-w-7xl px-4 pb-12 sm:px-6">
         <CostsSection
           data={costs.data}
           loading={costs.loading}
           error={costs.error}
           onRetry={costs.retry}
+          active={activeSection === "coste"}
+          selectedProject={selectedProject}
         />
         <BudgetsSection
           data={budgets.data}
           loading={budgets.loading}
           error={budgets.error}
           onRetry={budgets.retry}
+          active={activeSection === "presupuesto"}
+          selectedProject={selectedProject}
         />
         <FallbacksSection
           data={fallbacks.data}
           loading={fallbacks.loading}
           error={fallbacks.error}
           onRetry={fallbacks.retry}
+          active={activeSection === "fallback"}
+          selectedProject={selectedProject}
         />
         <EvalRunsSection
           data={evalRuns.data}
           loading={evalRuns.loading}
           error={evalRuns.error}
           onRetry={evalRuns.retry}
+          active={activeSection === "eval-gate"}
+          hasProjectFilter={hasProjectFilter}
         />
         <PiiSection
           data={pii.data}
           loading={pii.loading}
           error={pii.error}
           onRetry={pii.retry}
+          active={activeSection === "datos-personales"}
+          selectedProject={selectedProject}
         />
       </main>
 

@@ -115,3 +115,15 @@ export function formatDateTime(iso: string | null): string {
 export function shortCommit(sha: string): string {
   return sha.slice(0, 7);
 }
+
+/**
+ * Quita el prefijo de proveedor (p. ej. `openrouter/mistralai/`) para mostrar
+ * el nombre del modelo de forma compacta sin perder el valor completo.
+ */
+export function compactModelName(model: string): string {
+  const slashIndex = model.lastIndexOf("/");
+  if (slashIndex === -1 || slashIndex === model.length - 1) {
+    return model;
+  }
+  return model.slice(slashIndex + 1);
+}

@@ -13,8 +13,9 @@ export default tseslint.config(
     plugins: { "jsx-a11y-x": jsxA11yX },
     rules: {
       ...jsxA11yX.configs.strict.rules,
-      // Una región con desplazamiento y nombre propio debe poder recibir el foco para moverla con teclado.
-      "jsx-a11y-x/no-noninteractive-tabindex": ["error", { roles: ["region"] }],
+      // Una región con desplazamiento y nombre propio debe poder recibir el foco para moverla con teclado;
+      // un panel de pestañas también, según el patrón de pestañas de WAI-ARIA (APG).
+      "jsx-a11y-x/no-noninteractive-tabindex": ["error", { roles: ["region", "tabpanel"] }],
     },
   },
 );

@@ -108,3 +108,12 @@ Calculados con la fórmula de WCAG 2.2 sobre el color compuesto real: las capas 
 | claro | line-strong | sq-fail-bg | 4.44 | 3.0 |
 
 Por debajo del mínimo: ninguno
+
+## T14 · Spotlight de las tarjetas de cifras
+
+Peor caso: vidrio + brillo del lienzo + punto más claro del spotlight (`--color-kpi-spotlight`: oscuro `rgba(45,212,191,0.08)`, claro `rgba(12,96,102,0.07)`). Valores del informe del implementador, en la misma fórmula.
+
+| Tema | ink | muted | accent | pass | fail | warn | focus (≥ 3) | line-strong (≥ 3) |
+|---|---|---|---|---|---|---|---|---|
+| oscuro | 12,59 | 7,08 | 7,73 | 8,25 | 5,34 | 8,62 | 9,72 | 3,12 |
+| claro | 14,28 | 6,57 | 6,33 | 6,19 | 5,71 | 5,91 | 6,98 | 4,13 |

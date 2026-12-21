@@ -9,6 +9,7 @@ interface SectionFrameProps {
   loading: boolean;
   error: string | null;
   onRetry: () => void;
+  active: boolean;
   children: ReactNode;
 }
 
@@ -19,16 +20,21 @@ export function SectionFrame({
   loading,
   error,
   onRetry,
+  active,
   children,
 }: SectionFrameProps) {
   const headingId = `${id}-heading`;
+  const tabId = `tab-${id}`;
 
   return (
     <section
       id={id}
-      aria-labelledby={headingId}
+      role="tabpanel"
+      aria-labelledby={tabId}
+      tabIndex={0}
+      hidden={!active}
       aria-busy={loading}
-      className="border-t border-line py-9 scroll-mt-24"
+      className="py-7"
     >
       <div className="mb-5 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 id={headingId} className="text-2xl font-semibold tracking-tight text-ink">

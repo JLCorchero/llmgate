@@ -1,3 +1,5 @@
+import { useEffect, useRef } from "react";
+
 import type {
   BudgetRow,
   BudgetsSection,
@@ -22,6 +24,7 @@ interface KpiStripProps {
   costs: SliceState<CostsSection>;
   budgets: SliceState<BudgetsSection>;
   pii: SliceState<PiiSection>;
+  hasProjectFilter: boolean;
 }
 
 const BUDGET_STATUS_ORDER: Array<BudgetRow["status"]> = ["ok", "warning", "exceeded", null];
@@ -42,6 +45,12 @@ const BUDGET_TEXT_CLASSES: Record<NonNullable<BudgetRow["status"]> | "null", str
 
 const PII_ACTION_ORDER: Array<PiiRow["action"]> = ["mask", "block", "reject"];
 
+const PII_ACTION_PHRASES: Record<PiiRow["action"], { singular: string; plural: string }> = {
+  mask: { singular: "evento enmascarado", plural: "eventos enmascarados" },
+  block: { singular: "evento bloqueado", plural: "eventos bloqueados" },
+  reject: { singular: "evento rechazado", plural: "eventos rechazados" },
+};
+
 function TileStateMessage({ loading, error }: { loading: boolean; error: string | null }) {
   if (loading) {
     return <p className="text-note text-muted">Cargando…</p>;
@@ -61,7 +70,7 @@ function EvalGateTile({ state }: { state: SliceState<EvalRunsSection> }) {
     : null;
 
   return (
-    <div className="glass-panel flex min-w-0 flex-col justify-between gap-2 rounded-lg px-4 py-3.5">
+    <div className="kpi-card glass-panel flex min-w-0 flex-col justify-start gap-2 rounded-lg px-4 py-3.5">
       <p className="text-note font-medium text-muted">Último Eval Gate</p>
       {state.loading || state.error !== null ? (
         <TileStateMessage loading={state.loading} error={state.error} />
@@ -86,7 +95,7 @@ function ExperimentTile({ state }: { state: SliceState<CostsSection> }) {
   const exp = state.data?.experiment ?? null;
 
   return (
-    <div className="glass-panel flex min-w-0 flex-col justify-between gap-2 rounded-lg px-4 py-3.5">
+    <div className="kpi-card glass-panel flex min-w-0 flex-col justify-start gap-2 rounded-lg px-4 py-3.5">
       <p className="text-note font-medium text-muted">Experimento</p>
       {state.loading || state.error !== null ? (
         <TileStateMessage loading={state.loading} error={state.error} />
@@ -117,7 +126,7 @@ function BudgetsTile({ state }: { state: SliceState<BudgetsSection> }) {
   const activeStatuses = BUDGET_STATUS_ORDER.filter((status) => (counts.get(status) ?? 0) > 0);
 
   return (
-    <div className="glass-panel flex min-w-0 flex-col justify-between gap-2 rounded-lg px-4 py-3.5">
+    <div className="kpi-card glass-panel flex min-w-0 flex-col justify-start gap-2 rounded-lg px-4 py-3.5">
       <p className="text-note font-medium text-muted">Presupuesto</p>
       {state.loading || state.error !== null ? (
         <TileStateMessage loading={state.loading} error={state.error} />
@@ -159,47 +168,84 @@ function PiiTile({ state }: { state: SliceState<PiiSection> }) {
     }
   }
   const activeActions = PII_ACTION_ORDER.filter((action) => byAction.has(action));
+  const sortedActions = [...activeActions].sort(
+    (a, b) => (byAction.get(b)?.events ?? 0) - (byAction.get(a)?.events ?? 0),
+  );
+  const primaryAction = sortedActions[0] ?? null;
+  const primaryStats = primaryAction ? (byAction.get(primaryAction) ?? null) : null;
+  const secondaryActions = sortedActions.slice(1);
 
   return (
-    <div className="glass-panel flex min-w-0 flex-col justify-between gap-2 rounded-lg px-4 py-3.5">
+    <div className="kpi-card glass-panel flex min-w-0 flex-col justify-start gap-2 rounded-lg px-4 py-3.5">
       <p className="text-note font-medium text-muted">Datos personales</p>
       {state.loading || state.error !== null ? (
         <TileStateMessage loading={state.loading} error={state.error} />
-      ) : activeActions.length === 0 ? (
+      ) : primaryAction === null || primaryStats === null ? (
         <p className="text-body text-muted">Sin detecciones</p>
       ) : (
-        <ul className="space-y-1">
-          {activeActions.map((action) => {
-            const stats = byAction.get(action) ?? { events: 0, entities: 0 };
-            const evLabel = stats.events === 1 ? "evento" : "eventos";
-            const entLabel = stats.entities === 1 ? "entidad" : "entidades";
-            return (
-              <li key={action} className="tabular text-note text-ink">
-                <span className="font-medium">{PII_ACTION_LABELS[action]}:</span>{" "}
-                <span className="text-muted">
-                  {formatCount(stats.events)} {evLabel} · {formatCount(stats.entities)} {entLabel}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="space-y-1.5">
+          <div className="tabular text-xl font-semibold tracking-tight text-ink">
+            {formatCount(primaryStats.events)}
+          </div>
+          <p className="tabular text-note text-muted">
+            {primaryStats.events === 1
+              ? PII_ACTION_PHRASES[primaryAction].singular
+              : PII_ACTION_PHRASES[primaryAction].plural}{" "}
+            · {formatCount(primaryStats.entities)}{" "}
+            {primaryStats.entities === 1 ? "entidad" : "entidades"}
+          </p>
+          {secondaryActions.length > 0 && (
+            <ul className="space-y-0.5 pt-0.5">
+              {secondaryActions.map((action) => {
+                const stats = byAction.get(action) ?? { events: 0, entities: 0 };
+                return (
+                  <li key={action} className="tabular text-note text-muted">
+                    {PII_ACTION_LABELS[action]}: {formatCount(stats.events)}{" "}
+                    {stats.events === 1 ? "evento" : "eventos"} · {formatCount(stats.entities)}{" "}
+                    {stats.entities === 1 ? "entidad" : "entidades"}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
 /** Franja compacta de cifras construida exclusivamente con los datos ya cargados. */
-export function KpiStrip({ evalRuns, costs, budgets, pii }: KpiStripProps) {
+export function KpiStrip({ evalRuns, costs, budgets, pii, hasProjectFilter }: KpiStripProps) {
+  const regionRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const region = regionRef.current;
+    if (!region) return;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (!(event.target instanceof Element)) return;
+      const card = event.target.closest<HTMLElement>(".kpi-card");
+      if (!card || !region.contains(card)) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--x", `${event.clientX - rect.left}px`);
+      card.style.setProperty("--y", `${event.clientY - rect.top}px`);
+    };
+
+    region.addEventListener("pointermove", handlePointerMove);
+    return () => region.removeEventListener("pointermove", handlePointerMove);
+  }, []);
+
   return (
-    <div
-      aria-label="Resumen de cifras del panel"
-      role="region"
-      className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4"
-    >
-      <EvalGateTile state={evalRuns} />
-      <ExperimentTile state={costs} />
-      <BudgetsTile state={budgets} />
-      <PiiTile state={pii} />
+    <div ref={regionRef} aria-label="Resumen de cifras del panel" role="region" className="mt-5">
+      {hasProjectFilter && (
+        <p className="mb-2 text-note text-muted">Totales de todos los proyectos</p>
+      )}
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <EvalGateTile state={evalRuns} />
+        <ExperimentTile state={costs} />
+        <BudgetsTile state={budgets} />
+        <PiiTile state={pii} />
+      </div>
     </div>
   );
 }

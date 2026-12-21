@@ -10,6 +10,7 @@ import {
 import { ERROR_CATEGORY_LABELS } from "../lib/labels";
 import { OriginBadge, ProvenanceBadge, VerdictBadge } from "./Badges";
 import { FailedCaseIcon } from "./Icons";
+import { ModelName } from "./ModelName";
 
 function buildHeadline(exp: ExperimentResult): string {
   const passed = exp.small.cases_passed;
@@ -100,8 +101,9 @@ function ModelRow({ roleLabel, model, maxCostScale, isReference }: ModelRowProps
     <div className="grid gap-5 border-t border-line py-5 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:items-start">
       <div className="min-w-0">
         <div className="mb-2.5 flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-base font-semibold text-ink wrap-anywhere">
-            {model.model} <span className="text-note font-normal text-muted">({roleLabel})</span>
+          <p className="text-base font-semibold text-ink">
+            <ModelName name={model.model} />{" "}
+            <span className="text-note font-normal text-muted">({roleLabel})</span>
           </p>
           <p className="tabular text-note text-muted whitespace-nowrap">
             {formatCount(model.cases_passed)} de {formatCount(model.cases_total)} casos
@@ -187,9 +189,10 @@ function ModelRow({ roleLabel, model, maxCostScale, isReference }: ModelRowProps
 
 interface ExperimentHeroProps {
   experiment: ExperimentResult | null;
+  hasProjectFilter?: boolean;
 }
 
-export function ExperimentHero({ experiment }: ExperimentHeroProps) {
+export function ExperimentHero({ experiment, hasProjectFilter = false }: ExperimentHeroProps) {
   if (experiment === null) {
     return (
       <div className="glass-panel rounded-lg p-6">
@@ -214,6 +217,9 @@ export function ExperimentHero({ experiment }: ExperimentHeroProps) {
         <VerdictBadge verdict={experiment.verdict} large />
         <OriginBadge origin={experiment.origin} />
         <ProvenanceBadge provenance="experiment" />
+        {hasProjectFilter && (
+          <span className="text-note text-muted">Totales de todos los proyectos</span>
+        )}
       </div>
 
       <h3 className="max-w-3xl text-2xl font-semibold leading-[1.18] tracking-tight text-ink sm:text-[2rem]">
