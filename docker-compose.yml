@@ -77,6 +77,15 @@ services:
       retries: 20
       start_period: 10s
 
+  mcp:
+    profiles: ["mcp"]
+    build:
+      context: .
+      dockerfile: docker/litellm.Dockerfile
+    entrypoint: ["/app/.venv/bin/python3", "-m", "llmgate.mcp"]
+    environment:
+      LLMGATE_READER_PASSWORD: ${LLMGATE_READER_PASSWORD:-}
+
   panel:
     build:
       context: .

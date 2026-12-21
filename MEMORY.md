@@ -1,17 +1,14 @@
 # MEMORY — LLMGate (estado vivo; se sobrescribe, no se acumula · ≤ 150 líneas)
 
-## Foto actual (2026-12-20)
-- Fases 0, 1 y 2 cerradas y fusionadas en `main` (Fase 2: merge `fd61f61`). Repo privado `github.com/JLCorchero/llmgate`.
-- **Fase 2 (Eval Gate):** auditoría `APROBADO CON CONDICIONES`, condiciones resueltas. Detalle en `docs/phases/fase-2/`. Demo en el PR #2 (`FAIL` 7/12): **no fusionar**.
-- Canary: `openrouter/mistralai/ministral-14b-2512`. Primera línea base publicada desde `main` (12/12); el artefacto caduca a los 90 días (2027-03-18). El PR #6 ya se comparó contra ella (`PASS` 12/12); línea base vigente hasta 2027-03-20.
-- Cada push a un PR que toque el gate, y cada fusión que lo toque, lanza un canary de pago (~0,0025 $).
-- Copias locales previas a la limpieza del historial: ramas `backup/fase-2-pre-limpieza` y `backup/demo-pre-limpieza`.
-- **Fase 3: plan v4 aprobado**, en `docs/phases/fase-3/plan.md`, ya en `main`. Dos bloques con parada entre ambos; el experimento de ahorro va en el B.
-- T0b (`make check` en GitHub) fusionado en `main`. T0 hecho en la rama `fase-3a-finops`: observaciones en `docs/phases/fase-3/observaciones-t0.md`.
-- ADR-004 aprobado (2026-12-20). T1 (esquema, migraciones y roles), T2 (dominio `finops`), T3a (registro por petición), T3b (caídas de la base, `docs/guia-caidas-base.md`), T4 (presupuesto por proyecto, `make project-key`), T5 (fallback completo) y T6 (trazas en Phoenix, opcional, `docs/guia-phoenix.md`) hechos. **Bloque A auditado** (`APROBADO CON CONDICIONES`, condición resuelta; `entregable-bloque-a.md`, `auditoria-bloque-a.md`) y fusionado en `main` (PR #6, `8707f91`). **Bloque B abierto** en `fase-3b-panel` (local, sin subir): T7 (contrato de lectura), T8a (casos y criterios registrados) y T8b (`scripts/experiment.sh`) hechos a 0 €. **T8c ejecutado una vez** (2026-12-20, 0,51 $): `FAIL`, pequeño 34/40 frente a 40/40 y ahorro del 98,3 % (`resultado-experimento.md`); no se repite ni se cambian casos o criterios. **T8d ejecutado** (2026-12-20, 0,002 $): todo superado (`resultado-sesion-prueba.md`). **T9 hecho**: migración 0003 (`eval_runs.experiment`), `make import-runs` (idempotente) y `make export-panel` (`dist/panel-export.json`); base local migrada e importada, con copia previa en `dist/backups/` (ignorada por Git). **T10 hecho**: API de solo lectura (servicio `api`, `127.0.0.1:8000`, rol lector, pool de 4; mismas comprobaciones HTTP en pytest y en el smoke). **T11 hecho**: panel (`web/`, servicio `panel` en `127.0.0.1:8088`, `make panel-static` para la demo). **T12, Prompt D: `APTO PARA PUBLICAR`** (0 P0, 0 P1; `prompt-d-panel.md`), sobre el artefacto `dist/release/` del commit `8035011`. **T13 hecho**: capa visual «Telemetry Glass» (tema oscuro por defecto y claro sin persistencia, franja de cifras que cuenta filas pero nunca suma importes, lint `jsx-a11y-x`; contrastes en `t13-contrastes.md`). **T14 hecho**: pestañas APG con hash en la URL, filtro por proyecto (solo filas; agregados sin filtrar y avisados), spotlight CSS y tablas sin recortes a 1024–1440 px. **UI congelada** a petición del usuario. **Prompt D, 2.ª pasada: `APTO PARA PUBLICAR`** (0 P0, 0 P1; `prompt-d-panel-2.md`) sobre `dist/release/` del commit `0aa0571`. **Desplegado** (2026-12-21) en https://llmgate-panel.vercel.app, idéntico a ese artefacto (`despliegue-panel.md`). **Bloque B auditado**: `APROBADO CON CONDICIONES` (1 P1 y 3 P2, corregidos; `auditoria-bloque-b.md`). Vercel sirve aún el artefacto anterior (P1 invisible con datos solo reales); republicar exige Prompt D sobre el cambio y confirmación. Notas de Obsidian actualizadas. **Fase 3 cerrada y fusionada en `main`** (PR #7, `5459898`, 2026-12-21). Siguiente: Fase 4 (servidor MCP de solo lectura), solo con visto bueno del usuario. Pendiente opcional: republicar la demo con la corrección de la franja, repitiendo antes la auditoría de seguridad sobre el cambio. Vercel, push y merge solo con OK del usuario. Para usar modelos reales: `COMPOSE_FILE=docker-compose.yml:docker-compose.experiment.yml`; al acabar, recrear `litellm` con la configuración normal. El panel debe avisar de que las pérdidas solo constan en logs y tolerar presupuestos sin actividad. Cada fusión necesita visto bueno; el gasto real de T8c y T8d, confirmación expresa.
-- Informes `eval-report` de la Fase 2 (8) y primera línea base guardados en `docs/phases/fase-2/informes/`, con manifiesto.
-- OpenRouter: saldo de 13 $ antes de T8c (2026-12-20, dato del usuario), que gastó ~0,51 $. Clave local con límite de 6 $. Cualquier gasto real nuevo necesita su propia autorización.
-- Bloqueado sin visto bueno: merges a `main`, reescribir historial, recarga de OpenRouter.
+## Foto actual (2026-12-21)
+- Fases 0–3 cerradas y fusionadas en `main` (Fase 3: PR #6 `8707f91` y PR #7 `5459898`; regla de commits: PR #8 `b33272e`). Repo privado `github.com/JLCorchero/llmgate`. Detalle de cada fase en `docs/phases/`.
+- **Fase 4 (servidor MCP de solo lectura): hecha en `fase-4-mcp`, local y sin subir.** ADR-005 aceptado. T0 (SDK `mcp==2.3.0`), T1 (contrato `contracts/mcp-tools.json`), T2 (servidor `stdio`, fuentes PostgreSQL y `--export`) y T3 (servicio `mcp` en Compose, `scripts/smoke_mcp.py`, `docs/guia-mcp.md`). Auditoría: `APROBADO CON CONDICIONES` (0 P0, 4 P1, 4 P2), resuelta en `9e9b202` (`docs/phases/fase-4/auditoria.md`). `make check` y `make smoke` en verde. **Siguiente: push y PR a `main`, solo con visto bueno.** Después, el cierre público, que es otra fase y necesita visto bueno para abrirse.
+- **Panel publicado** en https://llmgate-panel.vercel.app (artefacto auditado de `0aa0571`). No incluye la corrección de la franja de cifras (invisible con datos solo reales); republicar exige auditoría de seguridad sobre el cambio y confirmación.
+- Demo del Eval Gate en el PR #2 (`FAIL` 7/12): **no fusionar**. Línea base del canary vigente hasta 2027-03-20; cada push o fusión que toque el gate lanza un canary de pago (~0,0025 $).
+- Experimento de ahorro ejecutado una vez (T8c, 0,51 $, `FAIL` 34/40 frente a 40/40, ahorro del 98,3 %): no se repite ni se cambian casos o criterios.
+- OpenRouter: clave local con límite de 6 $ (quedan ~5,49 $). Cualquier gasto real necesita su propia autorización; recargas, confirmación.
+- Bloqueado sin visto bueno: push, merges a `main`, despliegues en Vercel, reescribir historial y abrir una fase nueva.
+- Para usar modelos reales: `COMPOSE_FILE=docker-compose.yml:docker-compose.experiment.yml`; al acabar, recrear `litellm` con la configuración normal.
 
 ## Reglas clave (resumen; la fuente es AGENTS.md)
 - SDD + TDD v2.3.7: rojo por aserción → revisión → verde; 2 commits por ticket; commits sin nombres de agentes ni modelos.
@@ -48,13 +45,15 @@
 - Fase 0 · diseño y esqueleto — cerrada
 - Fase 1 · PII España — cerrada y fusionada
 - Fase 2 · Eval Gate en CI — cerrada y fusionada
-- Fase 3 · FinOps, fallback, Postgres, Phoenix y panel (re-evaluar módulo UI con Prompt A)
-- Fase 4 · Mini servidor MCP + cierre público
+- Fase 3 · FinOps, fallback, Postgres, Phoenix y panel — cerrada y fusionada
+- Fase 4 · Mini servidor MCP — hecha, pendiente de PR
+- Cierre público — pendiente (fase aparte)
 
 ## Pendientes
 - Carril rápido: aviso de soporte 0 en `pii_eval`; NIE `X0000000`; `hard_negative_fp` mostrado como pp en el informe.
 - Decidir: `pyproject.toml`/`uv.lock` como disparadores del gate.
-- Auditoría del Bloque A: el workflow de T0b y T0 los escribió el Orquestador; revisarlos con especial atención.
+- Smoke intermitente en el paso 11 (logs de `litellm` sin el evento de auditoría; el driver `local` de Docker rota logs): investigar o capturar de forma determinista antes del cierre público.
+- Antes del cierre público: `gitleaks` bloqueante, jerga en 5 mensajes de commit de `main`, `Permissions-Policy`, `make release-check` y no retención de datos en OpenRouter.
 - Vigilar la tasa de falsos rojos del canary (varía entre ejecuciones con `temperature: 0`).
 - Al hacer público el repo: activar `eval-gate` como check obligatorio (D6) y revisar el supuesto del secreto.
 - Pre-release: `eval-full.yml` y su dataset (D2-b).
@@ -69,6 +68,8 @@
 - Deps de la imagen en `docker/requirements-pii.txt` (regenerar desde `uv.lock`); política en la imagen vía `LLMGATE_PII_POLICY`.
 - macOS Intel: sin `presidio-anonymizer` ni `litellm[proxy]` en local; el proxy completo solo corre en la imagen Linux.
 - Presidio: el contexto requiere el componente spaCy `lower_lemma` (anexo de ADR-002).
+- MCP: servidor de bajo nivel (`mcp.server.lowlevel.Server`), no `MCPServer`: este acepta argumentos extra y escribe trazas en `stderr`. Entradas con `strict=True`. `cryptography<49` en `[tool.uv]` porque desde la 49 no hay wheels para macOS Intel.
+- MCP en un cliente: indicar siempre la carpeta del repo (`--project-directory` en Docker, `--directory` en `uv run`).
 
 ## Comandos
 - `make check` · `make smoke` · `make help`

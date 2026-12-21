@@ -1,6 +1,7 @@
 """Test de arquitectura por AST: las capas del gate solo importan lo permitido (ADR-003)."""
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -433,3 +434,95 @@ def test_experiment_reject_frameworks_clock_and_adapters(source: str) -> None:
     package = ("llmgate", "experiment", "application")
     found = check_imports(source, EXPERIMENT_DOMAIN_ROOTS, EXPERIMENT_APPLICATION_PREFIXES, package)
     assert len(found) == 1
+
+
+# --- mcp (Fase 4 · T1, ADR-005; lista blanca tras la auditoría de cierre) -------------------
+
+MCP = ROOT / "src" / "llmgate" / "mcp"
+# Adaptador de entrada fino: solo el SDK, los casos de uso de `readmodels/` y el lector de BD.
+MCP_ROOTS = STDLIB_PURE | {
+    "argparse", "datetime", "json", "logging", "os", "pathlib", "sys", "time",
+    "anyio", "pydantic", "sqlalchemy", "mcp",
+}  # fmt: skip
+MCP_PREFIXES = (
+    "llmgate.mcp",
+    "llmgate.readmodels.application",
+    "llmgate.readmodels.domain",
+    "llmgate.readmodels.ports",
+    "llmgate.readmodels.adapters.postgres_read",
+)
+MCP_VETOED = ("mcp.server.mcpserver", "mcp.server.fastmcp")
+WRITE_SQL = re.compile(r"\b(insert|update|delete|drop|alter|truncate|grant|create)\b\s", re.I)
+
+
+def mcp_violations(
+    source: str, package: tuple[str, ...] = ("llmgate", "mcp"), *, clock: bool = False
+) -> list[str]:
+    """Lista blanca de imports de `mcp/`, más el veto al `MCPServer` de alto nivel (ADR-005).
+
+    `clock=True` solo para `__main__.py`, la raíz de composición que lee el reloj.
+    """
+    found = check_imports(source, MCP_ROOTS, MCP_PREFIXES, package)
+    if clock:
+        found = [item for item in found if not item.endswith("uso de .now")]
+    for node in ast.walk(ast.parse(source)):
+        modules: list[str] = []
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            modules = [node.module or ""]
+        found += [
+            f"L{node.lineno}: {m}"
+            for m in modules
+            if any(m == v or m.startswith(v + ".") for v in MCP_VETOED)
+        ]
+    return found
+
+
+def test_mcp_package_is_a_thin_read_only_adapter() -> None:
+    files = _python_files(MCP)
+    assert len(files) >= 4
+    violations: list[str] = []
+    for path in files:
+        source = path.read_text(encoding="utf-8")
+        found = mcp_violations(source, _package_of(path), clock=path.name == "__main__.py")
+        violations += [f"{path.name}: {item}" for item in found]
+        violations += [f"{path.name}: SQL" for _ in WRITE_SQL.finditer(source)]
+    assert violations == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from fastapi import FastAPI\n",
+        "import llmgate.api.app\n",
+        "from llmgate.finops.adapters import tables\n",
+        "from mcp.server.mcpserver import MCPServer\n",
+        "import socket\n",
+        "from ..api import app\n",
+        "import shutil\n",
+        "import yaml\n",
+        "import importlib\n",
+        'x = __import__("socket")\n',
+        "import subprocess\n",
+        "from llmgate.readmodels.adapters import import_runs\n",
+        "from datetime import datetime\nx = datetime.now()\n",
+    ],
+)
+def test_mcp_rule_rejects_anything_outside_the_allow_list(source: str) -> None:
+    assert len(mcp_violations(source)) >= 1
+
+
+def test_mcp_rule_allows_the_sdk_readmodels_and_relative_imports() -> None:
+    source = (
+        "from mcp import types\nfrom mcp.server.lowlevel import Server\n"
+        "from llmgate.readmodels.application import mcp_summaries\n"
+        "from llmgate.readmodels.adapters.postgres_read import PostgresReadStore\n"
+        "from .tools import TOOLS\nimport anyio\nfrom sqlalchemy.pool import NullPool\n"
+    )
+    assert mcp_violations(source) == []
+
+
+def test_mcp_composition_root_may_read_the_clock() -> None:
+    source = "from datetime import UTC, datetime\nx = datetime.now(UTC)\n"
+    assert mcp_violations(source, clock=True) == []
