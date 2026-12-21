@@ -58,7 +58,7 @@ Cambio de spec no previsto · decisión crítica o irreversible (seguridad, borr
 - **Rápido** (mantenimiento, bugfix, pulido acotado; ≤ 150 líneas, ≤ 2 ficheros, sin contrato ni rutas protegidas): una sola entrega con test de regresión + arreglo. El Orquestador comprueba que el test falla sin el arreglo (`git stash push -- <ficheros_produccion>`), corre suite + smoke + `git diff --stat` y hace un único commit `fix(...)` en rama corta; el merge sigue requiriendo visto bueno. **1 carril = 1 commit.** Sin plan ni pre-revisión; tras ~5 carriles rápidos desde la última auditoría (comprobados en `git log`) o al abrir la siguiente fase completa, lanzar auditoría por lotes.
 
 ### Flujo
-- **Regla de commits:** ningún commit sin lint + formato en verde (incluidos los `test` en rojo); todo otro commit (`feat`, `fix`, `chore`) pasa `make check` completo. **Mensajes de commit sin nombres internos de agentes ni modelos** (solo descripción técnica).
+- **Regla de commits:** ningún commit sin lint + formato en verde (incluidos los `test` en rojo); todo otro commit (`feat`, `fix`, `chore`) pasa `make check` completo. **Mensajes de commit y descripciones de PR sin nombres internos de agentes ni modelos, sin jerga interna de proceso (p. ej., «auditoría de seguridad» en vez de «Prompt D») y nunca con pies `Generated with` ni `Co-Authored-By`** (solo descripción técnica).
 1. **Rojo:** tests (≥1 por CA, con negativos y bordes) + stubs mínimos → fallo por aserción → Entrega 1.
 2. **Revisión del Orquestador:**
    - Todo límite, tope o valor derivado lleva un caso negativo de frontera que caería si se quitara el límite.
