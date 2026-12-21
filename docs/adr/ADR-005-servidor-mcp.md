@@ -1,6 +1,6 @@
 # ADR-005 · Servidor MCP de solo lectura
 
-- **Estado:** **Propuesto** (2026-12-21), pendiente del visto bueno del usuario.
+- **Estado:** **Aceptado** (2026-12-21), con el visto bueno del usuario.
 - **Origen:** plan v2 de la Fase 4 (`docs/phases/fase-4/plan.md`), su pre-revisión (`prerevision-neon-high.md`) y lo comprobado en T0.
 - **Relación:** concreta ADR-001 (SDK oficial `mcp`, tools de solo lectura, 0 €) y ADR-003 (`mcp/` como adaptador de entrada sobre `readmodels/`).
 
