@@ -1,77 +1,103 @@
-# Fase 4 · Servidor MCP de solo lectura: plan (v1)
+# Fase 4 · Servidor MCP de solo lectura: plan (v2)
 
-- **Estado:** borrador del Orquestador (2026-12-21), pendiente de la pre-revisión con Neon `high` y del visto bueno del usuario.
-- **Fuentes:**
-  - SPEC §P4;
-  - ADR-001, que fija el SDK oficial `mcp` y las tools de solo lectura;
-  - ADR-003, con `mcp/` como adaptador de entrada;
-  - las preguntas de desafío de `docs/phases/fase-3/auditoria-bloque-b.md`.
+- **Estado:** v2 del Orquestador (2026-12-21), con la pre-revisión de Neon `high` incorporada (`prerevision-neon-high.md`: 2 P0, 5 P1 y 3 P2). Pendiente del visto bueno del usuario.
+- **Fuentes:** SPEC §P4, ADR-001 (SDK oficial `mcp`, tools de solo lectura), ADR-003 (`mcp/` como adaptador de entrada) y las preguntas de desafío de `docs/phases/fase-3/auditoria-bloque-b.md`.
 - **Reparto:** un solo bloque en la rama `fase-4-mcp`, con auditoría, fusión y parada con visto bueno. Coste: 0 €, sin modelos de pago.
 
-## Objetivo
-Un servidor MCP local que da a un asistente cuatro consultas tipadas sobre los mismos datos que la API y el panel. Reutiliza los casos de uso de `readmodels/` y su lista blanca, y no puede escribir, ejecutar consultas libres ni llamar a modelos.
+## Cambios de la v2 (por hallazgo)
+- **P0.1:**
+  - `mcp` se fija a **2.3.0**, la versión que ya trae la imagen fijada de LiteLLM v1.114.0 (comprobado). Así los tests locales y el contenedor usan la misma versión sin tocar `docker/requirements-pii.txt`.
+  - Se añade `constraint-dependencies = ["cryptography<49"]` en `[tool.uv]`, porque la 49 y siguientes no tienen wheels para macOS Intel. Probado: la 2.3.0 con `cryptography` 48.0.1 funciona con la misma API.
+- **P0.2:** el adaptador cierra la entrada (`additionalProperties: false`) y convierte todo error en una categoría cerrada. Silencia los loggers del SDK y emite una sola línea propia en `stderr`. Se añaden tests en rojo para cada caso (T1).
+- **P1.1:**
+  - «Regresiones» pasa a significar solo veredicto `FAIL` (ver la decisión 5);
+  - la tabla se completa con límites, valores por defecto y enums;
+  - `project` admite `unassigned`.
+- **P1.2:** sin tocar las vistas congeladas. Los resúmenes se calculan sobre las secciones ya proyectadas, de modo que PostgreSQL y el export dan lo mismo por construcción. Solo se añaden DTO nuevos, y el test de arquitectura es de lista blanca.
+- **P1.3:**
+  - el cliente lo arranca con `docker compose run --rm -i -T --no-deps mcp`;
+  - el servicio no tiene `depends_on`;
+  - usa `NullPool`, para no retener conexiones del rol lector, limitado a 5;
+  - el smoke mantiene la sesión abierta durante la caída y limpia el perfil `mcp`.
+- **P1.4:** el contrato congela el `outputSchema` en modo serialización (importes como texto decimal) con las mismas comprobaciones que el contrato de la API.
+- **P1.5:**
+  - `instructions` del servidor y descripciones que marcan las salidas como datos, no instrucciones;
+  - nombres de modelo validados (`^[A-Za-z0-9._:/-]{1,128}$`);
+  - `--export` limitado a 5 MiB y sin reflejar rutas.
+- **P2:**
+  - `destructiveHint=false` explícito;
+  - paridad del smoke con `?limit=100` y sin `window_start`;
+  - se retira la idea de reutilizar estos resúmenes en el panel, porque la UI está congelada.
 
-## Decisiones propuestas (se confirman en ADR-005, T0)
-1. **Transporte `stdio` únicamente.**
-   - Sin HTTP ni puertos nuevos: no hay superficie de red ni proxy público (invariante 7).
-   - El cliente lo arranca con `docker compose run --rm -i mcp`. PostgreSQL sigue sin publicarse en el host.
-2. **Dos fuentes, como la API y el export:**
-   - **PostgreSQL**, con el rol `llmgate_reader` y su instantánea `REPEATABLE READ` de solo lectura;
-   - **un fichero de export ya generado** (`--export dist/panel-export.json`), validado contra el contrato al cargar, para usarlo sin base de datos.
-3. **Versión y dependencia:**
-   - SDK `mcp` fijado a versión exacta (hoy 2.4.0, donde `FastMCP` pasa a llamarse `MCPServer`);
-   - cambio de `pyproject.toml` y `uv.lock` por el Orquestador;
-   - T0 comprueba que no rompe las versiones fijadas de FastAPI, Starlette, anyio, pydantic ni `protobuf`/OpenTelemetry.
-4. **Salidas con forma fija:** modelos pydantic con `extra="forbid"`, publicados como `outputSchema`, con anotaciones `readOnlyHint=true`, `idempotentHint=true` y `openWorldHint=false`.
+## Decisiones (se confirman en ADR-005, T0)
+1. **Transporte `stdio` únicamente.** Sin HTTP ni puertos nuevos. PostgreSQL sigue sin publicarse en el host.
+2. **Dos fuentes:**
+   - **PostgreSQL**, con `llmgate_reader`, instantánea `REPEATABLE READ` de solo lectura y `NullPool`;
+   - **un export ya generado** (`--export`), validado contra el contrato al cargar, para usar el servidor sin Docker ni base.
+   - Límite conocido de la segunda fuente: los presupuestos con ventana móvil (`1d`, `7d` y `30d`) reflejan la fecha del export, no la actual.
+3. **Versiones:**
+   - `mcp==2.3.0` exacto y `cryptography<49` como restricción de `uv`, cambios que hace el Orquestador en `pyproject.toml` y `uv.lock`;
+   - ninguna dependencia ya fijada se mueve, comprobado con 2.4.0 y por repetir con 2.3.0 en T0.
+4. **Salidas fijas:** modelos pydantic con `extra="forbid"`, publicados como `outputSchema`, con las anotaciones `readOnlyHint=true`, `destructiveHint=false`, `idempotentHint=true` y `openWorldHint=false`.
+5. **«Regresiones detectadas» = ejecuciones con veredicto `FAIL` del backend.**
+   - `INCONCLUSIVE` es un fallo de red, cuota o filtro, no una regresión (ADR-003), y se ve en `recent_eval_runs`.
+   - Cada fila dice su `kind`: el experimento es una hipótesis de ahorro, no una regresión de prompt.
+   - Nunca se infiere nada comparando cifras.
 
 ## Las 4 tools (SPEC §P4)
-| Tool | Entrada (cerrada) | Devuelve |
+| Tool | Entrada (cerrada; nada más se acepta) | Devuelve |
 |---|---|---|
-| `spend_and_budgets` | `project?` ∈ {finrag, campaignpilot, llmgate} | Coste conocido y desconocido por origen y presupuestos con su estado, de `readmodels/` |
-| `recent_eval_runs` | `kind?` ∈ {eval_gate, experiment}, `limit` 1–20 (5 por defecto) | Últimas ejecuciones con veredicto, casos, modelos, commit y coste |
-| `failed_eval_runs` | `limit` 1–20 | Ejecuciones con veredicto `FAIL` o `INCONCLUSIVE` del backend (las «regresiones detectadas»). Nunca se infieren comparando cifras |
-| `pii_summary` | `project?` | Eventos y entidades por acción, **separados por origen**. Nunca valores, hashes ni texto |
+| `spend_and_budgets` | `project?` ∈ {finrag, campaignpilot, llmgate, unassigned} | Totales de coste conocido y desconocido **por origen**, y presupuestos con su estado, sin `window_start` |
+| `recent_eval_runs` | `kind?` ∈ {eval_gate, experiment}; `limit` 1–20, 5 por defecto | Últimas ejecuciones: veredicto, casos, modelos, commit y coste |
+| `failed_eval_runs` | `kind?` ∈ {eval_gate, experiment}; `limit` 1–20, 5 por defecto | Solo las de veredicto `FAIL`, con su `kind` |
+| `pii_summary` | `project?` ∈ {finrag, campaignpilot, llmgate, unassigned} | Eventos y entidades por acción (`mask`, `block`, `reject`), **separados por origen**. Nunca valores, hashes ni texto |
 
 - **Reglas comunes de las tools:**
-  - Lo real y lo simulado nunca se suman: cada cifra lleva su `origin`, como en la API.
-  - La agregación vive en `readmodels/application/` y no en el adaptador MCP. Responde a la pregunta 1 de la auditoría del Bloque B: los resúmenes por origen se definen una vez y los reutilizan el MCP y, si hace falta, el panel.
-  - Los errores son cerrados (`unavailable`, `invalid_parameter`), sin el texto original ni la traza.
-  - El log del servidor va a `stderr` y solo guarda el nombre de la tool, la categoría de error y la duración; nunca los argumentos ni los resultados. `stdout` es solo JSON-RPC.
+  - Lo real y lo simulado nunca se suman. Sin filtro de proyecto, los totales incluyen `unassigned` y lo dicen.
+  - La agregación vive en `readmodels/application/` y trabaja sobre las secciones existentes; `mcp/` solo adapta.
+  - Los errores son cerrados (`invalid_parameter`, `unavailable`, `internal`), sin el texto original ni la traza.
+  - `stdout` lleva solo JSON-RPC. En `stderr` va una línea por llamada con la tool, la categoría y la duración; nunca argumentos, resultados, rutas ni IP.
 
 ## Tickets
 ### T0 · Comprobación y ADR-005 (Orquestador)
-- CA1: `mcp` exacto instalado en un entorno desechable; la API real del SDK coincide con la del plan (`MCPServer`, `ToolAnnotations`, cliente en memoria).
-- CA2: `uv lock` no mueve ninguna dependencia fijada de las fases anteriores. Si mueve alguna, la decisión pasa al usuario antes de seguir.
-- CA3: ADR-005 recoge transporte, fuentes, anotaciones, logs y lo que queda fuera, con el visto bueno del usuario.
+- CA1: en un entorno desechable, `mcp==2.3.0` con `cryptography<49` ofrece la API del plan, y la imagen de LiteLLM trae exactamente 2.3.0.
+- CA2: `uv lock` no mueve ninguna dependencia fijada. Si alguna se mueve, se consulta al usuario.
+- CA3: ADR-005 (transporte, fuentes, versiones, anotaciones, errores, logs, «regresión» y lo que queda fuera) con visto bueno del usuario.
 
-### T1 · Contrato MCP congelado (Orquestador, ruta protegida)
-- CA1: las vistas de resumen por origen viven en `readmodels/domain/views.py`; las tablas existentes no cambian.
-- CA2: `contracts/mcp-tools.json` guarda nombre, descripción, `inputSchema`, `outputSchema` y anotaciones de las 4 tools. `make check` falla si el servidor diverge.
-- CA3: tests en rojo (Entrega 1) para:
-  - las cuatro tools;
-  - entradas fuera de rango;
-  - `real` y `simulated` separados;
-  - errores cerrados;
-  - ausencia de campos sensibles;
-  - logs sin argumentos;
-  - un test de arquitectura que impida a `mcp/` importar adaptadores de escritura, `finops/` o `gate/`.
+### T1 · Contrato MCP congelado y tests en rojo (Orquestador, ruta protegida)
+- CA1: DTO nuevos de resumen en `views.py`. No cambian las 5 secciones existentes, `PanelExport`, `openapi.json`, `panel-export.schema.json` ni `web/src/contract.ts`; `make contract` lo comprueba.
+- CA2: `contracts/mcp-tools.json` recoge nombre, descripción, `inputSchema` y `outputSchema` en modo serialización, y anotaciones. `make check` falla si el servidor diverge, si aparece un campo sensible o si algún objeto no lleva `additionalProperties: false`.
+- CA3: tests en rojo (Entrega 1), cada uno con su frontera:
+  - las 4 tools;
+  - `limit` 0, 1, 20 y 21;
+  - `kind` y `project` fuera del enum, y un argumento extra con centinela;
+  - real y simulado separados;
+  - `unassigned`;
+  - solo `FAIL` en `failed_eval_runs`;
+  - errores cerrados ante una excepción inesperada con centinela, sin traza ni centinela en `stderr`;
+  - `stdout` solo con JSON-RPC;
+  - importes como texto decimal y desconocidos como `null`;
+  - nombres de modelo inválidos rechazados;
+  - export de más de 5 MiB o inválido rechazado sin reflejar la ruta;
+  - test de arquitectura de lista blanca para `mcp/`.
 
 ### T2 · Servidor y casos de uso (implementador)
-- CA1: `src/llmgate/mcp/` como adaptador fino sobre `readmodels/`. Los tests en memoria pasan con `InMemoryReadStore` y con la fuente de export.
-- CA2: la misma consulta da las mismas cifras por las dos fuentes.
+- CA1: `src/llmgate/mcp/` es un adaptador fino sobre `readmodels/application/`. Los tests en memoria pasan con `InMemoryReadStore` y con la fuente de export.
+- CA2: la misma consulta da las mismas cifras por las dos fuentes, construidas desde las mismas secciones.
 - CA3: `make check` en verde, sin red ni Docker.
 
 ### T3 · Servicio, smoke y guía
 - CA1: servicio `mcp` en Compose:
   - perfil `mcp`, imagen de `llmgate`;
   - solo `LLMGATE_READER_PASSWORD`;
-  - sin puertos y con el usuario sin root.
+  - sin puertos, sin `depends_on` y sin root.
 - CA2: `make smoke` arranca el servidor por `stdio` contra el PostgreSQL del smoke y comprueba:
-  - que las 4 tools devuelven lo mismo que la API;
-  - que el rol es el lector;
-  - que con PostgreSQL parado responde `unavailable` en menos de 5 s;
-  - que `stderr` no contiene argumentos, IP ni valores.
-- CA3: `docs/guia-mcp.md` explica cómo registrarlo en un cliente MCP local, sus límites y cómo quitarlo.
+  - que las 4 tools coinciden con la API (`?limit=100`, sin `window_start`), incluidas las filas `unassigned`;
+  - que una contraseña inválida falla;
+  - que, con la sesión abierta y PostgreSQL parado, responde `unavailable` en menos de 5 s y se recupera al volver;
+  - que `stderr` no contiene el centinela, IP, contraseñas, PII ni trazas;
+  - que el apagado limpia el perfil `mcp`.
+- CA3: `docs/guia-mcp.md` explica cómo registrarlo en un cliente MCP local, con Docker o con `uv run` y `--export`, sus límites y cómo quitarlo.
 
 **Cierre:**
 - `make check` y `make smoke`;
@@ -81,20 +107,19 @@ Un servidor MCP local que da a un asistente cuatro consultas tipadas sobre los m
 - parada.
 
 ## Fuera de alcance (YAGNI)
-- Transporte HTTP o SSE, autenticación OAuth, despliegue remoto y recursos o prompts MCP.
+- Transporte HTTP o SSE, OAuth, despliegue remoto, y recursos o prompts MCP.
 - Tools que escriban, creen claves, cambien presupuestos o lancen evaluaciones.
-- Consultas libres o SQL, búsqueda de texto y acceso a `llm_events` fila a fila.
-- Republicar la demo de Vercel. Es opcional y va aparte, con la auditoría de seguridad repetida sobre el cambio.
+- Consultas libres, SQL y búsqueda de texto.
+- Cambios en la API, el panel o la demo de Vercel.
 
 ## Riesgos
-- **Instrucciones dentro de los datos:** los nombres de modelo vienen de la configuración, pero acaban en la respuesta que lee un asistente. Las salidas no llevan texto libre de usuarios, y la guía y la descripción de cada tool dicen que los datos no son instrucciones.
-- **Dependencias del SDK:** `mcp` arrastra `starlette`, `uvicorn` y OpenTelemetry. T0 decide antes de escribir código.
-- **`run_number` de los experimentos:** se deriva del segundo UTC; colisionaría si hubiera dos experimentos en el mismo segundo. Se documenta en ADR-005 como límite aceptado (pregunta 2 de la auditoría B).
+- **Instrucciones dentro de los datos:** se mitigan con la validación de nombres de modelo, las `instructions` y descripciones, y salidas sin texto libre.
+- **`run_number` de los experimentos:** se deriva del segundo UTC. Es un límite aceptado y se documenta en ADR-005.
+- **Versiones distintas entre local y la imagen:** algunas dependencias ya difieren (Starlette, pydantic), igual que en la Fase 3. El smoke corre dentro de la imagen y es lo que manda.
 
 ## Después de la Fase 4 (no forma parte de este plan)
-El **cierre público** del proyecto, con visto bueno aparte, incluye:
-- una nueva auditoría de seguridad del repositorio completo, con `gitleaks`;
-- la limpieza prevista en `AGENTS.md`, que también cubre los mensajes de commit con jerga;
-- archivar `AGENTS.md` y `MEMORY.md` en Obsidian.
-
-También queda pendiente la política de no retención de datos de OpenRouter, antes de cualquier tráfico real.
+- **Cierre público del proyecto**, con visto bueno aparte:
+  - nueva auditoría de seguridad del repositorio con `gitleaks`;
+  - la limpieza prevista en `AGENTS.md`;
+  - el archivo en Obsidian.
+- **Antes de cualquier tráfico real:** la política de no retención de datos de OpenRouter.
