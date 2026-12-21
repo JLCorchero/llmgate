@@ -9,6 +9,6 @@
   - `/no-existe.json`, `/api/v1/costs` y `/vercel.json` devuelven 404;
   - el panel carga los datos bajo la CSP real.
 - **Fuera de la publicación:** la API, el proxy, PostgreSQL y Phoenix siguen solo en local.
-- **Actualizar:** se regenera `dist/release/`, se repite la auditoría de seguridad sobre lo que cambie y se publica con la confirmación del usuario.
+- **Actualizar:** se regenera `dist/release/` y `dist/release.sha256` (con la línea `# commit <sha>`), `make release-check` comprueba sin red las huellas, `vercel.json`, el contrato del export y que una compilación limpia reproduce el artefacto; se repite la auditoría de seguridad sobre lo que cambie y se publica con la confirmación del usuario.
 - **Retirar:** desde el panel de Vercel, borrando el proyecto `llmgate-panel`, o con `vercel remove llmgate-panel`.
 - **Republicación del cierre público:** el artefacto nuevo de `dist/release/` (huellas en `dist/release.sha256`, commit `1af2585`) añade la cabecera `Permissions-Policy` y la corrección de la franja de cifras. Se publica tras la auditoría de seguridad del cierre (`docs/phases/cierre/`).

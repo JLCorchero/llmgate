@@ -7,7 +7,7 @@ HAS_PY  := $(wildcard pyproject.toml)
 HAS_WEB := $(wildcard web/package.json)
 HAS_COMPOSE := $(wildcard docker-compose.yml)
 
-.PHONY: help check smoke structure lint format-check test web-check web-install contract panel-static migrate project-key import-runs export-panel
+.PHONY: help check smoke structure lint format-check test web-check web-install contract panel-static release-check migrate project-key import-runs export-panel
 
 help: ## Muestra los comandos disponibles
 	@grep -hE '^[a-zA-Z_-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -84,3 +84,6 @@ panel-static: ## Compila el panel en modo estático y copia dist/panel-export.js
 	VITE_DATA_SOURCE=static npm run build --prefix web
 	cp dist/panel-export.json web/dist/panel-export.json
 	cp deploy/vercel.json web/dist/vercel.json
+
+release-check: panel-static ## Verifica dist/release/ (huellas, vercel.json, contrato y compilación limpia) sin red
+	uv run --frozen python scripts/release_check.py --built web/dist
