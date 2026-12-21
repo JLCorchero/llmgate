@@ -561,3 +561,29 @@ def test_proxy_only_starts_with_provider_key(
 
     assert output.read_text(encoding="utf-8").split() == [expected_output]
     assert calls.exists() is starts_docker
+
+
+# --- Cierre público (C1b): ningún checkout deja credenciales en el runner ---------------------
+
+
+def _checkout_steps(workflow: dict[str, Any]) -> list[dict[str, Any]]:
+    return [
+        step
+        for job in workflow.get("jobs", {}).values()
+        for step in job.get("steps", [])
+        if str(step.get("uses", "")).startswith("actions/checkout@")
+    ]
+
+
+@pytest.mark.parametrize("name", ["check.yml", "eval-gate.yml"])
+def test_every_checkout_disables_persisted_credentials(name: str) -> None:
+    path = WORKFLOW_PATH.parent / name
+    steps = _checkout_steps(yaml.safe_load(path.read_text(encoding="utf-8")))
+    assert steps, f"{name} no tiene checkout"
+    assert all((step.get("with") or {}).get("persist-credentials") is False for step in steps)
+
+
+def test_checkout_rule_rejects_a_missing_setting() -> None:
+    workflow = {"jobs": {"a": {"steps": [{"uses": "actions/checkout@abc", "with": {}}]}}}
+    steps = _checkout_steps(workflow)
+    assert not all((s.get("with") or {}).get("persist-credentials") is False for s in steps)
