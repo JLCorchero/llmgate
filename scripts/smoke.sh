@@ -7,7 +7,7 @@ PROJECT="llmgate-smoke"
 ENV_FILE="$(mktemp)"
 
 cleanup() {
-  docker compose -p "$PROJECT" --profile smoke --profile migrate --env-file "$ENV_FILE" down -v --remove-orphans >/dev/null 2>&1 || true
+  docker compose -p "$PROJECT" --profile smoke --profile migrate --profile mcp --env-file "$ENV_FILE" down -v --remove-orphans >/dev/null 2>&1 || true
   rm -f "$ENV_FILE"
 }
 trap cleanup EXIT
@@ -175,6 +175,17 @@ LLMGATE_READER_PASSWORD="$LLMGATE_READER_PASSWORD" \
 LLMGATE_WRITER_PASSWORD="$LLMGATE_WRITER_PASSWORD" \
 POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
 uv run python scripts/smoke_api.py \
+  --project "$PROJECT" \
+  --env-file "$ENV_FILE" \
+  --api-url "http://127.0.0.1:${API_PORT}"
+
+# Servidor MCP de solo lectura por stdio (Fase 4 · T3).
+docker compose -p "$PROJECT" --profile mcp --env-file "$ENV_FILE" build --quiet mcp
+PYTHONPATH=. \
+LLMGATE_READER_PASSWORD="$LLMGATE_READER_PASSWORD" \
+LLMGATE_WRITER_PASSWORD="$LLMGATE_WRITER_PASSWORD" \
+POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+uv run python scripts/smoke_mcp.py \
   --project "$PROJECT" \
   --env-file "$ENV_FILE" \
   --api-url "http://127.0.0.1:${API_PORT}"
