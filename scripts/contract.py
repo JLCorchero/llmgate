@@ -1,4 +1,5 @@
-"""Genera el contrato versionado: OpenAPI de la API y JSON Schema del export (Fase 3 · T7).
+"""Genera el contrato versionado: OpenAPI de la API, JSON Schema del export (Fase 3 · T7) y
+tools del servidor MCP (Fase 4 · T1).
 
 Uso: `python scripts/contract.py <directorio>`. `make contract` lo actualiza en `contracts/`.
 """
@@ -10,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from llmgate.api.app import create_app
+from llmgate.mcp.tools import TOOLS
 from llmgate.readmodels.domain.views import PanelExport
 from llmgate.readmodels.fakes import InMemoryReadStore
 
@@ -32,6 +34,9 @@ def render() -> dict[str, str]:
     documents = {
         "openapi.json": app.openapi(),
         "panel-export.schema.json": PanelExport.model_json_schema(mode="serialization"),
+        "mcp-tools.json": [
+            tool.model_dump(by_alias=True, exclude_none=True, mode="json") for tool in TOOLS
+        ],
     }
     return {
         name: json.dumps(document, ensure_ascii=False, indent=2, sort_keys=True) + "\n"

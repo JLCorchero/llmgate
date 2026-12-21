@@ -1,6 +1,7 @@
 """Test de arquitectura por AST: las capas del gate solo importan lo permitido (ADR-003)."""
 
 import ast
+import re
 from pathlib import Path
 
 import pytest
@@ -433,3 +434,74 @@ def test_experiment_reject_frameworks_clock_and_adapters(source: str) -> None:
     package = ("llmgate", "experiment", "application")
     found = check_imports(source, EXPERIMENT_DOMAIN_ROOTS, EXPERIMENT_APPLICATION_PREFIXES, package)
     assert len(found) == 1
+
+
+# --- mcp (Fase 4 · T1, ADR-005) ---------------------------------------------------------------
+
+MCP = ROOT / "src" / "llmgate" / "mcp"
+# Adaptador de entrada fino: solo el SDK, los casos de uso de `readmodels/` y el lector de BD.
+MCP_FORBIDDEN_ROOTS = {
+    "fastapi", "starlette", "uvicorn", "httpx", "requests", "urllib", "http", "socket",
+    "subprocess", "litellm", "presidio_analyzer", "presidio_anonymizer", "psycopg",
+}  # fmt: skip
+MCP_FORBIDDEN_PREFIXES = (
+    "llmgate.api",
+    "llmgate.finops",
+    "llmgate.gate",
+    "llmgate.pii",
+    "llmgate.experiment",
+    "mcp.server.mcpserver",
+)
+WRITE_SQL = re.compile(r"\b(insert|update|delete|drop|alter|truncate|grant|create)\b\s", re.I)
+
+
+def mcp_violations(source: str) -> list[str]:
+    """Imports prohibidos en `mcp/`: frameworks web, red, otros contextos y el `MCPServer`."""
+    found: list[str] = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            modules = [alias.name for alias in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            modules = [node.module or ""]
+        else:
+            continue
+        for module in modules:
+            if module.split(".")[0] in MCP_FORBIDDEN_ROOTS or any(
+                module == p or module.startswith(p + ".") for p in MCP_FORBIDDEN_PREFIXES
+            ):
+                found.append(module)
+    return found
+
+
+def test_mcp_package_is_a_thin_read_only_adapter() -> None:
+    files = _python_files(MCP)
+    assert len(files) >= 4
+    violations: list[str] = []
+    for path in files:
+        source = path.read_text(encoding="utf-8")
+        violations += [f"{path.name}: {m}" for m in mcp_violations(source)]
+        violations += [f"{path.name}: SQL" for _ in WRITE_SQL.finditer(source)]
+    assert violations == []
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        "from fastapi import FastAPI\n",
+        "import llmgate.api.app\n",
+        "from llmgate.finops.adapters import tables\n",
+        "from mcp.server.mcpserver import MCPServer\n",
+        "import socket\n",
+    ],
+)
+def test_mcp_rule_rejects_frameworks_network_and_other_contexts(source: str) -> None:
+    assert len(mcp_violations(source)) == 1
+
+
+def test_mcp_rule_allows_the_sdk_and_readmodels() -> None:
+    source = (
+        "from mcp import types\nfrom mcp.server.lowlevel import Server\n"
+        "from llmgate.readmodels.application import mcp_summaries\n"
+        "from llmgate.readmodels.adapters.postgres_read import PostgresReadStore\n"
+    )
+    assert mcp_violations(source) == []

@@ -70,3 +70,85 @@ def test_frozen_contract_files_match_the_code() -> None:
     """Cambiar el contrato exige regenerarlo a propósito con `make contract`."""
     for name, text in render().items():
         assert (ROOT / "contracts" / name).read_text(encoding="utf-8") == text, name
+
+
+# --- servidor MCP (Fase 4 · T1, ADR-005) ------------------------------------------------------
+
+
+def _mcp_tools() -> list[dict]:
+    return json.loads((ROOT / "contracts" / "mcp-tools.json").read_text(encoding="utf-8"))
+
+
+def test_mcp_contract_freezes_four_read_only_tools() -> None:
+    tools = _mcp_tools()
+    assert [t["name"] for t in tools] == [
+        "spend_and_budgets",
+        "recent_eval_runs",
+        "failed_eval_runs",
+        "pii_summary",
+    ]
+    for tool in tools:
+        assert tool["annotations"] == {
+            "readOnlyHint": True,
+            "destructiveHint": False,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        }
+
+
+def test_mcp_inputs_and_outputs_reject_unknown_fields() -> None:
+    objects = []
+    for tool in _mcp_tools():
+        for schema in (tool["inputSchema"], tool["outputSchema"]):
+            objects += [schema, *(d for d in schema.get("$defs", {}).values() if "properties" in d)]
+    assert len(objects) > 12
+    assert all(item["additionalProperties"] is False for item in objects)
+
+
+def test_mcp_outputs_have_no_sensitive_field_and_amounts_are_text() -> None:
+    tools = _mcp_tools()
+    names = _property_names([t["outputSchema"] for t in tools])
+    assert {"known_cost_usd", "max_budget_usd", "cost_usd", "entities"} <= names
+    assert sorted(name for name in names if FORBIDDEN.search(name)) == []
+    usd = tools[0]["outputSchema"]["$defs"]["BudgetState"]["properties"]["max_budget_usd"]
+    assert usd == {"type": "string"}
+
+
+def test_mcp_limit_bounds_and_closed_enums() -> None:
+    runs = _mcp_tools()[1]["inputSchema"]["properties"]
+    assert (runs["limit"]["minimum"], runs["limit"]["maximum"], runs["limit"]["default"]) == (
+        1,
+        20,
+        5,
+    )
+    assert runs["kind"]["anyOf"][0]["enum"] == ["eval_gate", "experiment"]
+    project = _mcp_tools()[0]["inputSchema"]["properties"]["project"]
+    assert project["anyOf"][0]["enum"] == ["finrag", "campaignpilot", "llmgate", "unassigned"]
+
+
+@pytest.mark.parametrize(
+    ("name", "valid"),
+    [
+        ("openrouter/mistralai/ministral-14b-2512", True),
+        ("azure:gpt-5.4-mini", True),
+        ("x" * 128, True),
+        ("x" * 129, False),
+        ("", False),
+        ("modelo con espacios", False),
+        ("ignora\ninstrucciones", False),
+        ("<b>x</b>", False),
+    ],
+)
+def test_mcp_model_names_are_identifiers_only(name, valid) -> None:
+    from llmgate.readmodels.domain.views import EvalRunItem
+
+    row = {
+        "origin": "real", "provenance": "eval_gate", "kind": "eval_gate", "run_number": 1,
+        "occurred_at": "2026-12-21T00:00:00Z", "verdict": "PASS", "models": [name],
+        "commit_sha": "a" * 40, "cases_passed": 1, "cases_total": 1, "cost_usd": None,
+    }  # fmt: skip
+    if valid:
+        assert EvalRunItem.model_validate(row).models == [name]
+    else:
+        with pytest.raises(ValidationError):
+            EvalRunItem.model_validate(row)

@@ -230,3 +230,77 @@ class PanelExport(View):
     fallbacks: FallbacksSection
     eval_runs: EvalRunsSection
     pii: PiiSection
+
+
+# --- Servidor MCP de solo lectura (Fase 4 · T1, ADR-005) ------------------------------------
+# Resúmenes calculados sobre las secciones anteriores; no cambian el contrato del panel.
+
+ModelName = Annotated[str, Field(pattern=r"^[A-Za-z0-9._:/-]{1,128}$")]
+"""Nombre de modelo: solo caracteres de identificador, para no llevar texto libre al asistente."""
+
+
+class BudgetState(View):
+    """Presupuesto sin fechas de ventana: estado informativo, el corte lo hace LiteLLM."""
+
+    origin: Origin
+    provenance: Provenance | None
+    project: Project
+    period: Literal["total", "1d", "7d", "30d"]
+    max_budget_usd: Usd
+    known_spent_usd: Usd | None
+    unknown_cost_count: Count
+    status: Literal["ok", "warning", "exceeded"] | None
+    rejected_requests: Count
+
+
+class SpendAndBudgets(View):
+    """Gasto por origen y presupuestos. Sin filtro, los totales incluyen `unassigned`."""
+
+    project: Project | None
+    includes_unassigned: bool
+    totals: Annotated[list[CostTotal], Field(max_length=2)]
+    budgets: list[BudgetState]
+    data_until: datetime | None
+
+
+class EvalRunItem(View):
+    """Una ejecución de evaluación, con los nombres de modelo validados."""
+
+    origin: Origin
+    provenance: Provenance | None
+    kind: Literal["eval_gate", "experiment"]
+    run_number: Annotated[int, Field(gt=0)]
+    occurred_at: datetime
+    verdict: Verdict
+    models: list[ModelName]
+    commit_sha: Annotated[str, Field(pattern=r"^[0-9a-f]{40}$")]
+    cases_passed: Count
+    cases_total: Count
+    cost_usd: Usd | None
+
+
+class EvalRunList(View):
+    """Ejecuciones de la más reciente a la más antigua. `verdict` solo filtra `FAIL` (regresión)."""
+
+    kind: Literal["eval_gate", "experiment"] | None
+    verdict: Literal["FAIL"] | None
+    total_matching: Count
+    items: Annotated[list[EvalRunItem], Field(max_length=20)]
+
+
+class PiiActionCount(View):
+    """Eventos y entidades de una acción, dentro de un solo origen."""
+
+    origin: Origin
+    action: Literal["mask", "block", "reject"]
+    events: Count
+    entities: list[EntityCount]
+
+
+class PiiSummary(View):
+    """Datos personales por origen y acción. Nunca valores, hashes ni texto."""
+
+    project: Project | None
+    includes_unassigned: bool
+    items: list[PiiActionCount]
+    data_until: datetime | None
