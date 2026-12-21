@@ -1,6 +1,6 @@
 # Cierre público de LLMGate · Plan v2
 
-- **Estado:** v2 (2026-12-21). Incorpora la pre-revisión (`prerevision.md`: APROBADO CON CONDICIONES, 2 P0, 3 P1 y 2 P2) y las decisiones D1–D4 del usuario. Pendiente de las decisiones D5–D8 y de aprobación.
+- **Estado:** v2 (2026-12-21). Incorpora la pre-revisión (`prerevision.md`: APROBADO CON CONDICIONES, 2 P0, 3 P1 y 2 P2) y las decisiones D1–D4 del usuario. Decisiones D1–D8 tomadas; pendiente de aprobación.
 - **Objetivo:**
   - publicar el repo en GitHub con una portada limpia y verificable, sin secretos ni datos personales;
   - sin romper nada de lo fusionado;
@@ -51,6 +51,11 @@
 - Captura temprana solo si se demuestra rotación real de logs.
 - **CA:** test rojo sin el arreglo y verde con él, y 3 ejecuciones seguidas de `make smoke` en verde.
 
+### C1b · `persist-credentials: false` en `eval-gate.yml` (D8; ruta de infraestructura)
+- En los dos `actions/checkout`, igual que en `check.yml`.
+- Test en `tests/infra/test_workflows.py` que lo exija en todos los checkout de los dos workflows.
+- **CA:** test rojo sin el cambio. Coste aceptado: un canary de ~0,0025 $ en el PR y otro al fusionar.
+
 ### C2 · Panel: `Permissions-Policy` y artefacto nuevo (sin desplegar todavía)
 - **Valor de la cabecera**, idéntico en `deploy/vercel.json` y en nginx (con `always`): `camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=()`.
 - **Comprobaciones:**
@@ -75,7 +80,7 @@
   - `calibracion-prompt-a.md` y `encargo-prompt-a.md`.
 - **Nota de publicación** de una línea en la cabecera de cada auditoría o pre-revisión editada: «se neutralizaron nombres internos de herramientas y rutas locales sin alterar hallazgos ni conclusiones».
 - `docs/phases/fase-3/despliegue-panel.md` al día con el artefacto nuevo.
-- `LICENSE` según D5.
+- `LICENSE` MIT (D5), con el titular y el año.
 - **CA:**
   - `make check` en verde;
   - un script, sin red, que compruebe que ningún enlace `.md` relativo está roto;
@@ -119,11 +124,10 @@
 - **D3 · La demo se republica** con `Permissions-Policy` y la corrección de la franja.
 - **D4 · Solo el escaneo único** de C0, sin job nuevo en CI.
 
-## Decisiones pendientes
-- **D5 · Licencia.**
-- **D6 · Workflows de forks:** aprobación obligatoria para todos los colaboradores externos.
-- **D7 · Historial de Actions:** purgar o solo muestrear.
-- **D8 · `persist-credentials: false` en `eval-gate.yml`:** cuesta un canary de ~0,0025 $ al fusionar.
+- **D5 · Licencia MIT.**
+- **D6 · Workflows de forks:** aprobación obligatoria para todos los colaboradores externos. Se configura en la puerta de C6.3, con OK.
+- **D7 · Historial de Actions:** muestrear artefactos, logs y textos de los PR. Solo se purga lo que aparezca interno, consultándolo antes de borrar.
+- **D8 · `persist-credentials: false`** en `eval-gate.yml` (C1b).
 
 ## Fuera de alcance
 - Los pendientes de carril rápido de PII (aviso de soporte 0, NIE `X0000000`, `hard_negative_fp`): van al README como siguientes pasos.
