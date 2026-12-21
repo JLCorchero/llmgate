@@ -587,3 +587,18 @@ def test_checkout_rule_rejects_a_missing_setting() -> None:
     workflow = {"jobs": {"a": {"steps": [{"uses": "actions/checkout@abc", "with": {}}]}}}
     steps = _checkout_steps(workflow)
     assert not all((s.get("with") or {}).get("persist-credentials") is False for s in steps)
+
+
+# --- Cierre público (auditoría de publicación, P2.3): check.yml con las mismas garantías ---------
+
+
+def _load_check_workflow() -> dict[str, Any]:
+    return yaml.safe_load((WORKFLOW_PATH.parent / "check.yml").read_text(encoding="utf-8"))
+
+
+def test_check_workflow_triggers_permissions_and_pinning() -> None:
+    wf = _load_check_workflow()
+    validate_triggers(wf)
+    validate_permissions(wf)
+    validate_pinned_actions(wf)
+    assert all("permissions" not in job for job in wf["jobs"].values())

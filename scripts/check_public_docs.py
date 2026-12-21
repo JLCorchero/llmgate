@@ -15,7 +15,8 @@ SELF = "scripts/check_public_docs.py"
 # Nombres de herramientas y agentes del flujo interno, rutas locales y notas privadas.
 INTERNAL = re.compile(
     r"Orquestador|(?-i:Prompt [A-D])\b|\bNeon\b|\bHelium\b|\bHaiku\b|\bHydrogen\b|Antigravity"
-    r"|\bOrca\b|Obsidian|/Users/|LLMOps liger|wesk|MEMORY\.md|Gemini 4|Opus 5",
+    r"|\bOrca\b|Obsidian|/Users/|/home/|C:\\Users|LLMOps liger|wesk|MEMORY\.md|Gemini 4|Opus 5"
+    r"|\bCodex\b|\bCarbon\b",
     re.IGNORECASE,
 )
 SKIP = {SELF, "tests/infra/test_public_docs.py", "uv.lock", "web/package-lock.json", ".gitignore"}
@@ -38,8 +39,13 @@ TEXT_SUFFIXES = {
     ".ini",
     ".example",
     "",
+    ".Dockerfile",
+    ".sql",
+    ".jsonl",
+    ".mako",
 }
-MD_LINK = re.compile(r"\]\(([^)\s#]+\.md)(?:#[^)]*)?\)")
+# Enlaces Markdown relativos (ficheros o carpetas); se ignoran URLs, anclas y correos.
+MD_LINK = re.compile(r"\]\((?!https?://|mailto:|#)([^)\s#]+)(?:#[^)]*)?\)")
 
 
 def tracked() -> list[str]:
@@ -70,7 +76,7 @@ def check(files: list[str], root: Path = ROOT) -> list[str]:
             for target in MD_LINK.findall(text):
                 if "://" in target:
                     continue
-                if not (path.parent / target).resolve().is_file():
+                if not (path.parent / target).resolve().exists():
                     problems.append(f"{rel}: enlace roto a {target}")
     return problems
 

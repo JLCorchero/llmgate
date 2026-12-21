@@ -88,7 +88,7 @@
 ### C4 · Contexto operativo fuera del repo (coordinación)
 - Archivo privado `LLMGate — Archivo operativo (AGENTS y MEMORY).md`, con el formato de los otros proyectos: Prompt 1, Prompt 2 y copias íntegras.
 - `AGENTS.md` público de 20 a 25 líneas, agnóstico.
-- `git rm notas de estado`, con las notas de estado, `.claude/`, `.agents/`, `opencode.json` y `skills-lock.json` en `.gitignore`.
+- El fichero de estado operativo sale del repo (`git rm`) y se ignora, junto con `.claude/`, `.agents/`, `opencode.json` y `skills-lock.json` en `.gitignore`.
 - `check_skeleton.sh` deja de exigir las notas de estado.
 - **CA:** `make check` en verde.
 
@@ -104,20 +104,21 @@
 ### C6 · Publicación (cada paso con visto bueno expreso)
 1. **Demo:** despliegue en Vercel del artefacto auditado y comprobación de que lo servido coincide con `dist/release.sha256` y lleva las cabeceras.
 2. **Fusión:** PR de `cierre-publico` y fusión en `main`.
-3. **Puerta remota, bloqueante:**
-   - `git ls-remote origin`: solo `main` y `demo/eval-gate-rojo`, sin tags ni Releases;
-   - muestreo de los logs y artefactos de Actions, y de los textos de los PR #1–#10;
-   - *Settings → Actions*: aprobación obligatoria de los workflows de todos los colaboradores externos (D6).
+3. **Puerta remota, bloqueante (ampliada por la auditoría de publicación, P1):**
+   - borrar `origin/cierre-publico` tras la fusión; `git ls-remote origin` solo con `main` y `demo/eval-gate-rojo`, sin tags ni Releases. Nunca `git push --all` ni `--mirror` (hay `refs/original/` locales);
+   - listado **exhaustivo** con `gh` de todos los runs y artefactos de Actions; lo ajeno a la línea base vigente y al PR #2 se purga solo con visto bueno (D7);
+   - textos de los PR #1–#10, Issues y descripción y URL del repositorio, sin notas internas;
+   - *Settings → Actions*: aprobación obligatoria de los workflows de todos los colaboradores externos (D6), activa **antes** de C6.4.
 4. **Visibilidad pública.** Irreversible en la práctica: forks, clones e índices.
-5. **Protección de `main`:** `check` y `eval-gate` como checks obligatorios. Un PR de fork que toque el gate termina en `INCONCLUSIVE` por falta de secreto: 0 € de gasto externo y fusión bloqueada hasta validarlo en una rama interna.
+5. **Protección de `main`, inmediatamente después de C6.4:** `check` y `eval-gate` como checks obligatorios. Un PR de fork que toque el gate termina en `INCONCLUSIVE` por falta de secreto: 0 € de gasto externo y fusión bloqueada hasta validarlo en una rama interna.
 6. **Comprobación final:** el PR #2 enlazado en el README se ve en rojo.
-7. **Cierre de las notas:** el diario y el stack privadas se cierran, con la frase final.
+7. **Cierre de las notas:** las notas privadas del proyecto (diario y stack) se cierran, con la frase final.
 
 ## Decisiones del usuario (2026-12-21)
 - **D1 · `docs/phases/` se queda, con nombres neutros:**
   - «revisor» en lugar de los nombres de modelos;
-  - «coordinación» en lugar de «coordinación»;
-  - «auditoría de seguridad» en lugar de «auditoría de seguridad»;
+  - el rol de coordinación en lugar del nombre interno del agente que coordina;
+  - «auditoría de seguridad» en lugar del nombre interno de esa revisión;
   - sin rutas locales.
 - **D2 · El historial no se reescribe.**
 - **D3 · La demo se republica** con `Permissions-Policy` y la corrección de la franja.
