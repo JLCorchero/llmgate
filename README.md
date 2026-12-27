@@ -28,7 +28,7 @@ FinRAG y CampaignPilot llaman a modelos externos con tres riesgos que nadie vigi
 
 ```mermaid
 flowchart LR
-    P[FinRAG / CampaignPilot<br/>LLM_BASE_URL opcional] --> L[LiteLLM Proxy]
+    P[FinRAG / CampaignPilot<br/>conexión local opcional] --> L[LiteLLM Proxy]
     L --> G[Guardrail PII<br/>default_on]
     G --> M[Proveedores<br/>OpenRouter]
     L --> C[Callback de coste]
@@ -143,6 +143,8 @@ Para el entorno local, `docker compose up -d --wait` levanta PostgreSQL, el prox
 ## Limitaciones
 
 - **Datasets sintéticos:** las métricas de PII validan las reglas, no el rendimiento en texto real. No se detectan nombres propios ni direcciones.
+- **Formatos no detectados:** DNI con puntos, NIE e IBAN con guiones y teléfonos con `0034` y guiones ([ADR-002](docs/adr/ADR-002-pii-espana-eval-gate.md)).
+- **Conexión con los proyectos:** FinRAG y CampaignPilot todavía llaman directamente a su proveedor. Conectarlos exige un cambio en su código ([guía](docs/guia-conexion-proyectos.md)).
 - **Panel publicado:** es una foto estática; la API y el panel en vivo solo corren en local.
 - **Experimento de ahorro:** se ejecutó una vez, con 40 casos; indica una tendencia, no una garantía.
 - **Canary:** tiene margen de un solo caso y el modelo varía entre ejecuciones incluso con `temperature: 0`.
