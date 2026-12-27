@@ -21,7 +21,7 @@ LLMGate es **opcional**: FinRAG y CampaignPilot funcionan igual sin él, y sus d
    - `PROJECT` es uno de `finrag`, `campaignpilot` o `llmgate`.
    - `PERIOD` es uno de `total`, `1d`, `7d` o `30d`.
    - La clave se guarda en `.keys/finrag.key`, que está ignorado por Git. No la copies en otro repositorio ni en notas.
-4. **En el proyecto cliente**, sin cambiar su código, apunta su cliente compatible con OpenAI al proxy:
+4. **En el proyecto cliente**, apunta su cliente compatible con OpenAI al proxy. Hoy FinRAG y CampaignPilot tienen fija en el código la dirección del proveedor, así que antes hay que hacerla configurable. Los nombres de abajo son un ejemplo:
    ```bash
    LLM_BASE_URL=http://127.0.0.1:4000/v1
    LLM_API_KEY=<contenido de .keys/finrag.key>
@@ -31,7 +31,7 @@ LLMGate es **opcional**: FinRAG y CampaignPilot funcionan igual sin él, y sus d
 5. **Comprueba** que una petición responde y que aparece en el panel, en `http://127.0.0.1:8088`.
 
 ## Volver atrás
-1. En el proyecto cliente, **quita `LLM_BASE_URL`** y vuelve a su clave y modelo de siempre. A partir de ahí llama directamente al proveedor, como antes.
+1. En el proyecto cliente, **quita la dirección del proxy** (`LLM_BASE_URL` en el ejemplo) y vuelve a su clave y modelo de siempre. A partir de ahí llama directamente al proveedor, como antes.
 2. **Borra la clave virtual** en LiteLLM (`/key/delete` con la clave maestra) y su fichero en `.keys/`. Si el proxy está apagado, la clave no sirve de nada fuera de esta máquina.
 3. Si no lo vas a usar más, ejecuta `docker compose down`. La base conserva el historial. Para borrarlo, además, `docker compose down -v` (irreversible).
 
