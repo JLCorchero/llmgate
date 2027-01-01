@@ -118,6 +118,8 @@ def pii_summary(export: PanelExport, *, project: Project | None) -> PiiSummary:
 def _project_totals(rows) -> list[CostTotal]:
     by_origin: dict[str, list[CostRow]] = defaultdict(list)
     for row in rows:
+        if row.upper_bound:
+            continue
         by_origin[row.origin].append(row)
     result: list[CostTotal] = []
     for origin in sorted(by_origin):

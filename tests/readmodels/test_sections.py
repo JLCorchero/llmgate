@@ -170,7 +170,29 @@ def test_eval_gate_cost_comes_only_from_its_reports_and_is_an_upper_bound() -> N
     assert (row.source, row.upper_bound, row.project) == ("eval_runs", True, "llmgate")
     assert (row.records, row.known_cost_usd, row.unknown_cost_count) == (3, Decimal("0.0050"), 1)
     assert (row.input_tokens, row.output_tokens, row.median_latency_ms) == (None, None, None)
-    assert section.totals[0].known_cost_usd == Decimal("0.0050")
+    assert section.totals == []
+    assert section.data_until == T0 + HOUR
+
+
+def test_totals_exclude_gate_bounds_and_unknowns_and_keep_data_until() -> None:
+    store = InMemoryReadStore(
+        llm=[_event(1, origin="real", project="finrag", cost_usd=Decimal("0.10"), occurred_at=T0)],
+        runs=[
+            _run(1, origin="real", occurred_at=T0 + HOUR, cost_usd=Decimal("0.0025")),
+            _run(2, origin="real", occurred_at=T0 + 2 * HOUR, cost_usd=None),
+            _run(3, origin="simulated", occurred_at=T0 + 3 * HOUR, cost_usd=Decimal("0.05")),
+        ],
+    )
+    section = sections.costs(store)
+    assert [(t.origin, t.known_cost_usd, t.unknown_cost_count) for t in section.totals] == [
+        ("real", Decimal("0.10"), 0)
+    ]
+    gate_rows = [row for row in section.items if row.upper_bound]
+    assert [(row.origin, row.known_cost_usd, row.unknown_cost_count) for row in gate_rows] == [
+        ("real", Decimal("0.0025"), 1),
+        ("simulated", Decimal("0.05"), 0),
+    ]
+    assert section.data_until == T0 + 3 * HOUR
 
 
 def test_real_and_simulated_costs_are_never_added() -> None:

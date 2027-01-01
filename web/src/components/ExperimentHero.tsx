@@ -229,7 +229,7 @@ export function ExperimentHero({ experiment, hasProjectFilter = false }: Experim
       <p className="mt-3 max-w-3xl text-body text-muted">
         Comparación del {formatDateTime(experiment.occurred_at)} sobre commit{" "}
         <code className="font-commit text-note text-ink">{shortCommit(experiment.commit_sha)}</code>.
-        Cada cuadrado es un caso; los fallidos van al final porque el informe no dice cuáles fueron.
+        Cada cuadrado es un caso; los fallidos van al final.
         Las dos barras de coste usan la misma escala.
       </p>
 
