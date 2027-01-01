@@ -909,16 +909,22 @@ class _NotCopyable:
 
 
 class _SpyEngine:
-    """Envoltorio de `PiiEngine` que registra cada texto enviado a `analyze`."""
+    """Envoltorio de `PiiEngine` que registra cada texto que se analiza."""
 
     def __init__(self, inner: PiiEngine) -> None:
         self._inner = inner
         self.policy = inner.policy
         self.analyzed: list[str] = []
 
-    def analyze(self, text: str) -> list[Any]:
+    def candidates(self, text: str) -> list[Any]:
         self.analyzed.append(text)
-        return self._inner.analyze(text)
+        return self._inner.candidates(text)
+
+    def audited_spans(self, candidates: list[Any]) -> list[Any]:
+        return self._inner.audited_spans(candidates)
+
+    def blocks(self, entity: str) -> bool:
+        return self._inner.blocks(entity)
 
     def apply_policy(self, text: str, spans: list[Any]) -> Any:
         return self._inner.apply_policy(text, spans)

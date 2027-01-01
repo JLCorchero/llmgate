@@ -27,7 +27,7 @@ from llmgate.pii.audit import (
     json_logger_sink,
     load_salt,
 )
-from llmgate.pii.engine import PiiEngine, load_policy
+from llmgate.pii.engine import DetectedSpan, PiiEngine, load_policy
 
 SUPPORTED_CALL_TYPES = frozenset({"completion", "acompletion", "embedding", "aembedding"})
 EMBEDDING_CALL_TYPES = frozenset({"embedding", "aembedding"})
@@ -45,6 +45,10 @@ ALLOWED_TOOL_CALL_KEYS = frozenset({"id", "type", "function"})
 TOOL_CALL_TYPE = "function"
 ALLOWED_FUNCTION_KEYS = frozenset({"name", "arguments"})
 MAX_JSON_DEPTH = 32
+# ADR-006, C.1: longitud máxima de un email; un dato válido no atraviesa un tramo interior mayor.
+MAX_INTERIOR_LENGTH = 320
+# Primero sin separador: un dato visto de las dos formas se registra con el valor sin espacio.
+PART_SEPARATORS = ("", " ")
 # Prefiltro léxico (contrato §1): exacto para las 6 entidades v1 (ADR-002).
 MIN_SCANNABLE_LENGTH = 6
 MIN_DIGITS_WITHOUT_AT = 7
@@ -344,6 +348,78 @@ def _may_contain_pii(text: str) -> bool:
     return sum(ch.isdigit() for ch in text) >= MIN_DIGITS_WITHOUT_AT
 
 
+def _put_unique(target: dict[str, Any], key: str, value: Any) -> None:
+    """Si dos claves quedan iguales al enmascararse, se perdería un valor: se rechaza."""
+    if key in target:
+        raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
+    target[key] = value
+
+
+def _analyze_joined_parts(
+    texts: list[str], engine: PiiEngine
+) -> tuple[list[list[DetectedSpan]], list[tuple[str, str]]]:
+    """Analiza las partes de un `content` sueltas y unidas (ADR-006, C.1).
+
+    Devuelve los candidatos de cada parte y los datos partidos como (entidad, valor unido).
+    """
+
+    def _candidates(text: str) -> list[DetectedSpan]:
+        return engine.candidates(text) if _may_contain_pii(text) else []
+
+    own = [_candidates(text) for text in texts]
+    merged = [list(spans) for spans in own]
+    seen = [{(s.start, s.end, s.entity) for s in spans} for spans in own]
+    # Datos partidos: (entidad, inicio, fin, valor), con posiciones sobre la unión sin separador.
+    crossing: list[tuple[str, int, int, str]] = []
+    filled = [k for k, text in enumerate(texts) if text]
+    offsets = [0]
+    for k in filled:
+        offsets.append(offsets[-1] + len(texts[k]))
+    count = len(filled)
+    for separator in PART_SEPARATORS:
+        for i in range(count):
+            for j in range(i + 2, count + 1):
+                interior = offsets[j - 1] - offsets[i + 1]
+                if (i, j) != (0, count) and interior > MAX_INTERIOR_LENGTH:
+                    continue
+                joined = separator.join(texts[k] for k in filled[i:j])
+                found = _candidates(joined)
+                if not found:
+                    continue
+                # Inicio de cada parte del tramo dentro del texto unido.
+                starts = [offsets[n] - offsets[i] + (n - i) * len(separator) for n in range(i, j)]
+                for span in found:
+                    if any(
+                        o.entity == span.entity
+                        and span.start <= s + o.start
+                        and s + o.end <= span.end
+                        for n, s in zip(range(i, j), starts, strict=True)
+                        for o in own[filled[n]]
+                    ):
+                        continue
+                    n = max(m for m in range(i, j) if starts[m - i] <= span.start)
+                    k, s = filled[n], starts[n - i]
+                    if span.end <= s + len(texts[k]):
+                        local = DetectedSpan(span.start - s, span.end - s, span.entity, span.score)
+                        if (local.start, local.end, local.entity) not in seen[k]:
+                            seen[k].add((local.start, local.end, local.entity))
+                            merged[k].append(local)
+                        continue
+                    # Posiciones sin separadores: restar los que quedan antes de cada extremo.
+                    begin = offsets[i] + span.start - (n - i) * len(separator)
+                    last = max(m for m in range(i, j) if starts[m - i] < span.end)
+                    end = offsets[i] + span.end - (last - i) * len(separator)
+                    crossing.append((span.entity, begin, end, joined[span.start : span.end]))
+
+    # De los que se solapan y son del mismo tipo cuenta el más largo; a igualdad, el primero.
+    kept: list[tuple[str, int, int, str]] = []
+    for entity, begin, end, value in sorted(crossing, key=lambda c: c[1] - c[2]):
+        if not any(e == entity and begin < b and a < end for e, a, b, _ in kept):
+            kept.append((entity, begin, end, value))
+    kept.sort(key=lambda c: (c[1], c[2], c[0]))
+    return merged, [(entity, value) for entity, _, _, value in kept]
+
+
 def _redact_json_value(value: Any, scan_fn: Callable[[str], str], depth: int = 1) -> Any:
     """Enmascara recursivamente claves y valores de un JSON puro (devuelve estructuras nuevas).
 
@@ -362,7 +438,7 @@ def _redact_json_value(value: Any, scan_fn: Callable[[str], str], depth: int = 1
     for key, item in value.items():
         if not isinstance(key, str):
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-        redacted[scan_fn(key)] = _redact_json_value(item, scan_fn, depth + 1)
+        _put_unique(redacted, scan_fn(key), _redact_json_value(item, scan_fn, depth + 1))
     return redacted
 
 
@@ -417,7 +493,7 @@ def _redact_requester_metadata(
     for key, item in value.items():
         if not isinstance(key, str):
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
-        merged[scan_fn(key)] = _scan_metadata_value(key, item, scan_fn)
+        _put_unique(merged, scan_fn(key), _scan_metadata_value(key, item, scan_fn))
     return merged
 
 
@@ -439,8 +515,8 @@ def _redact_metadata(metadata: Any, scan_fn: Callable[[str], str]) -> Any:
         masked_value = _scan_metadata_value(key, value, scan_fn)
         masked_key = scan_fn(key)
         client_metadata[key] = value
+        _put_unique(redacted, masked_key, masked_value)
         masked_client_metadata[masked_key] = masked_value
-        redacted[masked_key] = masked_value
 
     for key, value in metadata.items():
         if key == REQUESTER_METADATA_KEY:
@@ -480,7 +556,9 @@ def _validate_cache_control(cache_control: Any) -> None:
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
 
-def _redact_content(content: Any, scan_fn: Callable[[str], str]) -> Any:
+def _redact_content(
+    content: Any, scan_fn: Callable[[str], str], scan_parts: Callable[[list[str]], list[str]]
+) -> Any:
     """Valida y enmascara `content` (`str`, lista de partes `text` o `None`).
 
     `image_url` y cualquier otra parte se rechazan en v1 (contrato §3).
@@ -498,7 +576,9 @@ def _redact_content(content: Any, scan_fn: Callable[[str], str]) -> Any:
         if not set(part).issubset(ALLOWED_TEXT_PART_KEYS) or not isinstance(part.get("text"), str):
             raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
         _validate_cache_control(part.get("cache_control"))
-        part["text"] = scan_fn(part["text"])
+    redacted = scan_parts([part["text"] for part in content])
+    for part, text in zip(content, redacted, strict=True):
+        part["text"] = text
     return content
 
 
@@ -526,7 +606,9 @@ def _redact_function_object(fn: Any, scan_fn: Callable[[str], str]) -> None:
         fn["arguments"] = _redact_arguments(fn["arguments"], scan_fn)
 
 
-def _redact_message(message: Any, scan_fn: Callable[[str], str]) -> None:
+def _redact_message(
+    message: Any, scan_fn: Callable[[str], str], scan_parts: Callable[[list[str]], list[str]]
+) -> None:
     """Valida por lista blanca y enmascara los campos textuales de un mensaje."""
     if not isinstance(message, dict):
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
@@ -536,7 +618,7 @@ def _redact_message(message: Any, scan_fn: Callable[[str], str]) -> None:
         raise PiiBlockedError(UNSUPPORTED_ERROR_CODE)
 
     if "content" in message:
-        message["content"] = _redact_content(message["content"], scan_fn)
+        message["content"] = _redact_content(message["content"], scan_fn, scan_parts)
 
     for field in ("name", "refusal", "tool_call_id"):
         _scan_optional_str(message, field, scan_fn)
@@ -681,20 +763,33 @@ def _redact_request_impl(
     value_hashes: list[str] = []
     blocked_entities: set[str] = set()
 
+    def _audit(entity: str, value: str) -> None:
+        value_hashes.append(hash_value(value, salt))
+        counts[entity] = counts.get(entity, 0) + 1
+
+    def _apply(text: str, candidates: list[DetectedSpan]) -> str:
+        if not candidates:
+            return text
+        for span in engine.audited_spans(candidates):
+            _audit(span.entity, text[span.start : span.end])
+            if engine.blocks(span.entity):
+                blocked_entities.add(span.entity)
+        result = engine.apply_policy(text, candidates)
+        return text if result.text is None else result.text
+
     def _scan_text(text: str) -> str:
         if not _may_contain_pii(text):
             return text
-        spans = engine.analyze(text)
-        if not spans:
-            return text
-        for span in spans:
-            value_hashes.append(hash_value(text[span.start : span.end], salt))
-            if engine.policy.entities[span.entity].action == "block":
-                blocked_entities.add(span.entity)
-        result = engine.apply_policy(text, spans)
-        for entity, count in result.counts.items():
-            counts[entity] = counts.get(entity, 0) + count
-        return text if result.text is None else result.text
+        return _apply(text, engine.candidates(text))
+
+    def _scan_parts(texts: list[str]) -> list[str]:
+        candidates, split_values = _analyze_joined_parts(texts, engine)
+        redacted = [_apply(text, spans) for text, spans in zip(texts, candidates, strict=True)]
+        for entity, value in split_values:
+            # Un dato partido rechaza la petición aunque la acción de la entidad sea `mask`.
+            _audit(entity, value)
+            blocked_entities.add(entity)
+        return redacted
 
     if is_embedding:
         raw_input = data["input"]
@@ -704,7 +799,7 @@ def _redact_request_impl(
             cloned["input"] = [_scan_text(item) for item in raw_input]
     else:
         for message in cloned["messages"]:
-            _redact_message(message, _scan_text)
+            _redact_message(message, _scan_text, _scan_parts)
         if "stop" in data:
             cloned["stop"] = _redact_stop(data["stop"], _scan_text)
         for key in ("tools", "tool_choice", "response_format"):
