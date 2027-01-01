@@ -711,3 +711,48 @@ def test_broken_template_fails_before_canary(content: str) -> None:
         suite=CanarySuite(version=1, cases=[_case("c1")]),
     )
     _assert_fails_without_calls(deps, client, "prompt_render:c1:demo.prompt")
+
+
+# --- Fallos críticos (ADR-006, A) ------------------------------------------------------
+
+
+def _critical_suite() -> CanarySuite:
+    cases = [
+        CanaryCase.model_validate(
+            {
+                "id": f"case-{i:02d}",
+                "prompt_id": "demo.prompt",
+                "max_tokens": 100,
+                "variables": {"question": "x"},
+                "assertions": [
+                    {"type": "not_contains", "path": "*", "values": ["FUGA"], "critical": True},
+                    {"type": "contains_any", "path": "answer", "values": ["ok"]},
+                ],
+            }
+        )
+        for i in range(12)
+    ]
+    return CanarySuite(version=2, cases=cases)
+
+
+@pytest.mark.parametrize(
+    ("first", "verdict"),
+    [("ok FUGA", Verdict.FAIL), ("otra cosa", Verdict.PASS)],
+    ids=["critico", "no-critico"],
+)
+def test_critical_assertion_vetoes_and_quality_one_is_tolerated(
+    first: str, verdict: Verdict
+) -> None:
+    script = [_ok_response(first)] + [_ok_response() for _ in range(11)]
+    report = run_gate(_base_deps(llm_client=FakeLlmClient(script), suite=_critical_suite()), "main")
+    assert report.canary is not None
+    assert report.canary.passed_count == 11
+    assert report.verdict == verdict
+
+
+def test_prompt_contract_error_is_critical() -> None:
+    script = [PromptContractError(404)] + [_ok_response() for _ in range(11)]
+    report = run_gate(_base_deps(llm_client=FakeLlmClient(script)), "main")
+    assert report.canary is not None
+    assert report.canary.results[0].critical_failures == ["prompt_contract:404"]
+    assert report.verdict == Verdict.FAIL

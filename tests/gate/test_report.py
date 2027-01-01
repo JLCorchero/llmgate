@@ -348,3 +348,44 @@ def test_one_new_content_filtered_failure_is_within_tolerance_but_fails_the_cana
     assert comparison.newly_failing_cases == ["caso-10"]
     assert comparison.within_tolerance is True
     assert canary_verdict(summary, 11, comparison) == Verdict.FAIL
+
+
+# --- Fallos críticos (ADR-006, A) ------------------------------------------------------
+
+
+def _with_critical(others: int, aborted: str | None = None) -> CanarySummary:
+    """Un caso con fallo crítico y `others` casos correctos."""
+    leak = CaseResult(
+        case_id="fuga",
+        status="scored",
+        passed=False,
+        failed_assertions=["no_pii:*"],
+        critical_failures=["no_pii:*"],
+    )
+    rest = [scored(f"caso-{i:02d}", True) for i in range(others)]
+    return CanarySummary(results=[leak, *rest], charged_usd=0.01, aborted_reason=aborted)
+
+
+@pytest.mark.parametrize("others", [11, 12])
+def test_a_single_critical_failure_vetoes_whatever_the_pass_count(others: int) -> None:
+    summary = _with_critical(others)
+    comparison = compare_with_baseline({}, summary, None, ZERO_TOLERANCE)
+    assert summary.passed_count == others
+    assert canary_verdict(summary, 11, comparison) == Verdict.FAIL
+
+
+def test_critical_failure_wins_over_inconclusive() -> None:
+    summary = _with_critical(11, aborted="infra:network")
+    comparison = compare_with_baseline({}, summary, None, ZERO_TOLERANCE)
+    assert canary_verdict(summary, 11, comparison) == Verdict.FAIL
+
+
+def test_non_critical_failure_is_still_tolerated() -> None:
+    summary = summary_of(*[True] * 11, False)
+    comparison = compare_with_baseline({}, summary, None, ZERO_TOLERANCE)
+    assert canary_verdict(summary, 11, comparison) == Verdict.PASS
+
+
+def test_saved_report_without_critical_failures_is_still_valid() -> None:
+    old = {"case_id": "a", "status": "scored", "passed": False, "failed_assertions": ["no_pii:*"]}
+    assert CaseResult.model_validate(old).critical_failures == []

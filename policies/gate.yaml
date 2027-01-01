@@ -29,7 +29,7 @@ canary:
   cases_file: evals/canary/cases.yaml
   min_cases_pass: 11              # umbral absoluto: 11 de 12 casos (además de la tolerancia frente a main)
   max_tokens_per_case: 400        # ningún caso puede pedir más
-  assertion_types: [json_schema, equals, contains_any, not_contains, max_chars, array_includes, max_items, no_pii]
+  assertion_types: [json_schema, equals, contains_any, not_contains, max_chars, array_includes, max_items, no_pii, quantity]
   # CostBreaker (ADR-003): cota de entrada conservadora y reconciliación con el coste real.
   input_token_estimate:
     bytes_per_token: 2            # ceil(bytes_utf8 / 2): nunca chars / 4

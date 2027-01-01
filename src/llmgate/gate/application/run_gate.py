@@ -185,6 +185,7 @@ def _run_canary_sequential(
                     status="scored",
                     passed=False,
                     failed_assertions=[f"prompt_contract:{outcome.status}"],
+                    critical_failures=[f"prompt_contract:{outcome.status}"],
                 )
             )
         elif isinstance(outcome, InfraError):

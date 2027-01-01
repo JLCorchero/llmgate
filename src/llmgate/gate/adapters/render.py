@@ -115,6 +115,15 @@ def _canary_block(canary: CanarySummary, worst_case_usd: float) -> list[_Block]:
             for result in canary.results
         )
         blocks.append(_Table(("Caso", "Estado", "Aserciones fallidas"), rows))
+    critical = [
+        f"{result.case_id} ({', '.join(result.critical_failures)})"
+        for result in canary.results
+        if result.critical_failures
+    ]
+    if critical:
+        blocks.append(
+            _Para(f"Fallos críticos, suspenden el gate por sí solos: {'; '.join(critical)}.")
+        )
     blocks.append(
         _Para(
             f"Coste: {_num(canary.charged_usd, 6)} USD cargados frente a "

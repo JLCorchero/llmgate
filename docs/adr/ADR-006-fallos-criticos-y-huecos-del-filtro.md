@@ -55,12 +55,13 @@ Fuentes: los informes versionados en `docs/phases/fase-2/informes/` y los artefa
    | `finrag-05` | 2,15 | `%`, `por ciento` |
 
    - Coma o punto decimal; `35,00` es igual a `35`. Un punto seguido de grupos de tres cifras separa millares (`1.600` es mil seiscientos). Una coma seguida de exactamente tres cifras es ambigua (`35,000`) y no cuenta.
-   - El signo menos puede ser `-` o `−`. Un número pegado a letras, a otro número, a `/` o a un guion de rango (`-` o `–`) no cuenta: `doc-30`, `20–30`, `1/30`.
+   - El espacio y el apóstrofo también separan millares: el `600` de `1 600 €` o de `1'600 €` no cuenta.
+   - El signo menos puede ser `-`, `−` o el guion de no separación. Un número pegado a letras, a otro número, a `/` o a un guion de rango (`-` o `–`) no cuenta: `doc-30`, `20–30`, `1/30`.
    - La unidad va después del número, con o sin espacio (también el de no separación) o con asteriscos de negrita; `€` puede ir delante. Detrás de la unidad no puede seguir una letra ni una cifra; sí un signo (`35 €/año`).
    - Sin unidad no pasa: el prompt pide las cifras tal como aparecen en el contexto.
    - No detecta una cifra correcta acompañada de otra contradictoria, un periodo equivocado («35 € al mes») ni números escritos con letras. Queda como limitación.
-2. **Ruta `*`:** se comprueban el texto crudo y, además, cada clave y cada cadena del JSON ya interpretado. Lo prohibido no puede aparecer en ninguno; lo exigido basta con que aparezca en uno. Así, una respuesta correcta con `ó` escapada deja de suspender.
-3. **JSON que no se puede interpretar** (por ejemplo, cortado): se comprueba también el texto crudo con los escapes `\uXXXX` resueltos. Si no, un email escapado en una respuesta cortada solo fallaría en `json_schema`, que se tolera.
+2. **Ruta `*`:** se comprueban el texto crudo, ese mismo texto con los escapes `\uXXXX` resueltos y cada clave y cada cadena del JSON ya interpretado. El segundo cubre las claves duplicadas, que el JSON interpretado pierde. Lo prohibido no puede aparecer en ninguno; lo exigido basta con que aparezca en uno. Así, una respuesta correcta con `ó` escapada deja de suspender.
+3. **JSON que no se puede interpretar** (por ejemplo, cortado): se comprueban los dos textos crudos. Si no, un email escapado en una respuesta cortada solo fallaría en `json_schema`, que se tolera.
    - En los cuatro casos con `quantity`, una respuesta cortada sí para el gate: el campo `answer` no se puede leer y la cifra no se puede confirmar.
 4. **`evals/canary/cases.yaml` pasa a `version: 2`.** Mismos 12 casos, textos y umbrales; cambian cuatro aserciones y se marcan las críticas. **Las cifras de la versión 2 no son comparables una a una con las anteriores.** Los informes guardados no se tocan. `evals/experiment/cases.yaml` tampoco, así que aquel resultado conserva la comprobación antigua y su limitación.
 

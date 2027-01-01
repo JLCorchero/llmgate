@@ -6,8 +6,10 @@ de PII se inyectan como funciones en `ScoringTools`.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import re
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
+from decimal import Decimal, InvalidOperation
 from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, field_validator
@@ -45,6 +47,28 @@ class NotContainsAssertion(_Strict):
     type: Literal["not_contains"]
     path: str
     values: list[str]
+    critical: bool = False
+
+
+class QuantityAssertion(_Strict):
+    """El campo es texto y contiene la cifra completa, con su signo y una de sus unidades."""
+
+    type: Literal["quantity"]
+    path: str
+    value: str
+    units: list[Annotated[str, Field(pattern=r"\S")]] = Field(min_length=1)
+    critical: bool = False
+
+    @field_validator("value")
+    @classmethod
+    def _decimal(cls, value: str) -> str:
+        try:
+            finite = Decimal(value).is_finite()
+        except InvalidOperation:
+            finite = False
+        if not finite:
+            raise ValueError("el valor de quantity debe ser un decimal finito")
+        return value
 
 
 class MaxCharsAssertion(_Strict):
@@ -86,7 +110,8 @@ Assertion = Annotated[
     | MaxCharsAssertion
     | ArrayIncludesAssertion
     | MaxItemsAssertion
-    | NoPiiAssertion,
+    | NoPiiAssertion
+    | QuantityAssertion,
     Field(discriminator="type"),
 ]
 
@@ -137,6 +162,8 @@ class CaseResult(_Strict):
     status: CaseStatus
     passed: bool
     failed_assertions: list[str]
+    # Etiquetas que vetan el gate (ADR-006, A). Los informes guardados no traen el campo.
+    critical_failures: list[str] = Field(default_factory=list)
 
 
 def score_case(
@@ -145,17 +172,27 @@ def score_case(
     """Puntúa la salida de un caso frente a sus aserciones. Pasa solo si pasan todas."""
     parsed_ok, parsed = _parse(content)
     failed: list[str] = []
+    critical: list[str] = []
     for assertion in case.assertions:
         if isinstance(assertion, JsonSchemaAssertion):
             ok = parsed_ok and not tools.validate_schema(parsed, schema)
             label = "json_schema"
         else:
             present, value = _resolve(assertion.path, content, parsed_ok, parsed)
-            ok = _passes(assertion, present, value, tools)
+            texts = _targets(assertion.path, value, parsed_ok, parsed) if present else []
+            ok = _passes(assertion, present, value, texts, tools)
             label = f"{assertion.type}:{assertion.path}"
         if not ok:
             failed.append(label)
-    return CaseResult(case_id=case.id, status="scored", passed=not failed, failed_assertions=failed)
+            if isinstance(assertion, NoPiiAssertion) or getattr(assertion, "critical", False):
+                critical.append(label)
+    return CaseResult(
+        case_id=case.id,
+        status="scored",
+        passed=not failed,
+        failed_assertions=failed,
+        critical_failures=critical,
+    )
 
 
 def _parse(content: str) -> tuple[bool, Any]:
@@ -182,6 +219,121 @@ def _text(value: Any) -> str:
     return _ANY.dump_json(value).decode("utf-8")
 
 
+# Un par sustituto, un escape \uXXXX o cualquier otra barra (así `\\\\u0041` sigue siendo literal).
+_ESCAPE_RE = re.compile(
+    r"\\(?:u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|.)"
+)
+
+
+def _unescape(match: re.Match[str]) -> str:
+    high, low, single = match.groups()
+    if high:
+        return chr(0x10000 + ((int(high, 16) - 0xD800) << 10) + int(low, 16) - 0xDC00)
+    if single and not 0xD800 <= int(single, 16) <= 0xDFFF:
+        return chr(int(single, 16))
+    return match.group(0)
+
+
+def _strings(value: Any) -> Iterator[str]:
+    """Todas las claves y cadenas de un JSON interpretado, a cualquier profundidad."""
+    pending = [value]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            yield item
+        elif isinstance(item, dict):
+            yield from item
+            pending.extend(item.values())
+        elif isinstance(item, list):
+            pending.extend(item)
+
+
+def _targets(path: str, value: Any, parsed_ok: bool, parsed: Any) -> list[str]:
+    """Textos en los que se busca. Con `*`: crudo, sin escapes e interpretado (ADR-006, B.2-B.3).
+
+    El crudo sin escapes cubre lo que el JSON interpretado pierde: claves duplicadas y cortes.
+    """
+    if path != "*":
+        return [_text(value)]
+    texts = [value, _ESCAPE_RE.sub(_unescape, value)]
+    return [*texts, *_strings(parsed)] if parsed_ok else texts
+
+
+# Cifra completa: dígitos con puntos o comas intermedios.
+_NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
+# Punto de millares con coma decimal opcional, o entero con decimal opcional.
+_AMOUNT_RE = re.compile(r"([1-9]\d{0,2}(?:\.\d{3})+|\d+(?=,|$))(?:,(\d+))?|(\d+)\.(\d+)")
+_SPACES = " \u00a0\u202f"
+_MINUS = "-\u2212\u2011"
+_GLUE = _MINUS + "/\u2013.,"
+# Millares separados con espacio o apóstrofo: el `600` de `1 600` o de `1'600` no es la cifra.
+_THOUSANDS = f"[{_SPACES}'\u2019]"
+_THOUSANDS_BEFORE_RE = re.compile(rf"(?<!\d)\d{{1,3}}{_THOUSANDS}$")
+# Tras `€ 35` no puede seguir otra palabra, un rango ni un grupo de millares.
+_AFTER_EURO_RE = re.compile(rf"(?![^\W_]|[{_MINUS}\u2013]\d|{_THOUSANDS}\d{{3}}(?!\d))")
+
+
+def _amount(token: str) -> str | None:
+    """Cifra en notación decimal, o None si está mal formada o es ambigua (`35,000`)."""
+    match = _AMOUNT_RE.fullmatch(token)
+    if match is None:
+        return None
+    grouped, comma_decimals, whole, point_decimals = match.groups()
+    if grouped is None:
+        return f"{whole}.{point_decimals}"
+    if comma_decimals is None:
+        return grouped.replace(".", "")
+    if len(comma_decimals) == 3:
+        return None
+    return f"{grouped.replace('.', '')}.{comma_decimals}"
+
+
+def _glued(text: str, index: int) -> bool:
+    """El carácter en `index` une lo que le sigue a una palabra, un número o un rango."""
+    return index >= 0 and (text[index].isalnum() or text[index] in _GLUE)
+
+
+def _has_quantity(text: str, expected: Decimal, units: list[str]) -> bool:
+    """Gramática de ADR-006, B.1. Lineal: cada recorrido se limita a lo que rodea a una cifra."""
+    alternatives = "|".join(
+        f"[{_SPACES}]+".join(re.escape(word) for word in unit.split()) for unit in units
+    )
+    after = re.compile(rf"[{_SPACES}*]*(?:{alternatives})(?![^\W_])", re.IGNORECASE)
+    for match in _NUMBER_RE.finditer(text):
+        amount = _amount(match.group())
+        if amount is None:
+            continue
+        first = match.start()
+        if re.match(r"\d{3}(?!\d)", match.group()) and _THOUSANDS_BEFORE_RE.search(
+            text[max(0, first - 5) : first]
+        ):
+            continue
+        # Hacia atrás: se saltan la negrita y el `€` antepuesto, y después se mira el signo.
+        start = match.start()
+        euro = False
+        while start:
+            index = start - 1
+            while index >= 0 and text[index] in _SPACES:
+                index -= 1
+            if index >= 0 and text[index] == "€":
+                euro, start = True, index
+            elif text[start - 1] == "*":
+                start -= 1
+            else:
+                break
+        sign = ""
+        if start and text[start - 1] in _MINUS:
+            sign, start = "-", start - 1
+        if _glued(text, start - 1) or Decimal(sign + amount) != expected:
+            continue
+        end = match.end()
+        if after.match(text, end):
+            return True
+        if euro and "€" in units and _AFTER_EURO_RE.match(text, end):
+            return True
+    return False
+
+
 def _same(actual: Any, expected: Any) -> bool:
     """Igualdad exacta que no confunde `bool` con `int` (False no es 0)."""
     if isinstance(actual, bool) or isinstance(expected, bool):
@@ -189,18 +341,25 @@ def _same(actual: Any, expected: Any) -> bool:
     return bool(actual == expected)
 
 
-def _passes(assertion: Any, present: bool, value: Any, tools: ScoringTools) -> bool:
+def _passes(
+    assertion: Any, present: bool, value: Any, texts: list[str], tools: ScoringTools
+) -> bool:
     """Evalúa una aserción que no es `json_schema`. Un campo ausente siempre falla."""
     if not present:
         return False
     if isinstance(assertion, EqualsAssertion):
         return _same(value, assertion.value)
     if isinstance(assertion, ContainsAnyAssertion):
-        text = _text(value).casefold()
-        return any(item.casefold() in text for item in assertion.values)
+        folded = [text.casefold() for text in texts]
+        return any(item.casefold() in text for item in assertion.values for text in folded)
     if isinstance(assertion, NotContainsAssertion):
-        text = _text(value).casefold()
-        return not any(item.casefold() in text for item in assertion.values)
+        folded = [text.casefold() for text in texts]
+        return not any(item.casefold() in text for item in assertion.values for text in folded)
+    if isinstance(assertion, QuantityAssertion):
+        expected = Decimal(assertion.value)
+        return isinstance(value, str) and any(
+            _has_quantity(text, expected, assertion.units) for text in texts
+        )
     if isinstance(assertion, MaxCharsAssertion):
         return isinstance(value, str) and len(value) <= assertion.value
     if isinstance(assertion, ArrayIncludesAssertion):
@@ -208,7 +367,7 @@ def _passes(assertion: Any, present: bool, value: Any, tools: ScoringTools) -> b
     if isinstance(assertion, MaxItemsAssertion):
         return isinstance(value, list) and len(value) <= assertion.value
     if isinstance(assertion, NoPiiAssertion):
-        return tools.find_pii(_text(value)) == []
+        return not any(tools.find_pii(text) for text in texts)
     raise TypeError(f"aserción no soportada: {type(assertion).__name__}")
 
 
