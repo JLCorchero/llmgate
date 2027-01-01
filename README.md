@@ -71,6 +71,8 @@ flowchart LR
 
 Estos resultados son de la versión 1 de los casos. La versión 2 comprueba las cifras completas y suspende siempre ante una fuga de datos, una instrucción colada o una cifra equivocada ([ADR-006](docs/adr/ADR-006-fallos-criticos-y-huecos-del-filtro.md)), así que no son comparables uno a uno.
 
+En una batería de 12 respuestas malas elegidas a propósito, el gate aprobaba las 12 y ahora ninguna; los controles correctos siguen pasando. Son casos elegidos, no una tasa general de detección ([tabla completa](docs/phases/freno/resultado.md)).
+
 Cada ejecución del *canary* cuesta unos 0,0025 $. En `main`, `check` y `eval-gate` son checks obligatorios.
 
 ### Coste, presupuesto y fallback (sesión real de prueba)
