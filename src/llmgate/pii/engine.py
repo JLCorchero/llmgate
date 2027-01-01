@@ -4,7 +4,7 @@ Los modelos de política viven aquí para que `recognizers.py` los importe sin c
 `PiiEngine` importa `recognizers` de forma diferida (dentro de `__init__`).
 """
 
-from bisect import bisect_left, insort
+from bisect import bisect_left
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -85,18 +85,16 @@ def _overlaps(a: DetectedSpan, b: DetectedSpan) -> bool:
     return a.start < b.end and b.start < a.end
 
 
-def is_free(accepted: list[DetectedSpan], span: DetectedSpan) -> bool:
-    """Si `span` no se solapa con ninguno. `accepted` va ordenada y no tiene solapes."""
-    at = bisect_left(accepted, span)
-    return not any(_overlaps(span, near) for near in accepted[max(0, at - 1) : at + 1])
-
-
 def add_if_free(accepted: list[DetectedSpan], span: DetectedSpan) -> bool:
-    """Inserta `span` en su sitio si no se solapa con ninguno; devuelve si ha entrado."""
-    free = is_free(accepted, span)
-    if free:
-        insort(accepted, span)
-    return free
+    """Inserta `span` si no se solapa con ninguno; devuelve si ha entrado.
+
+    `accepted` va ordenada y no tiene solapes: basta con mirar los dos vecinos.
+    """
+    at = bisect_left(accepted, span)
+    if any(_overlaps(span, near) for near in accepted[max(0, at - 1) : at + 1]):
+        return False
+    accepted.insert(at, span)
+    return True
 
 
 def _resolve_overlaps(candidates: list[DetectedSpan]) -> list[DetectedSpan]:

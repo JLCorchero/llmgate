@@ -422,3 +422,11 @@ def test_combining_candidates_is_not_quadratic(engine: PiiEngine, parts: tuple[s
 
     # Con coste proporcional, 4 veces más partes cuestan unas 4 veces más; cuadrático, 16.
     assert min(cost(2000) for _ in range(2)) < 9 * min(cost(500) for _ in range(3))
+
+
+def test_a_phone_that_only_touches_a_split_value_keeps_its_own_hash(engine: PiiEngine) -> None:
+    # El partido «678 15 01 26» comparte solo «678» con el teléfono completo: se registran los dos.
+    with pytest.raises(PiiBlockedError) as exc:
+        redact_request(_parts("Tel.", "612 345 678", "15 01 26"), "completion", engine, SALT)
+    assert exc.value.event is not None
+    assert hash_value("612 345 678", SALT) in exc.value.event.value_hashes

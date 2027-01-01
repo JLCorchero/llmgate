@@ -28,7 +28,7 @@ from llmgate.pii.audit import (
     json_logger_sink,
     load_salt,
 )
-from llmgate.pii.engine import DetectedSpan, PiiEngine, add_if_free, is_free, load_policy
+from llmgate.pii.engine import DetectedSpan, PiiEngine, add_if_free, load_policy
 
 SUPPORTED_CALL_TYPES = frozenset({"completion", "acompletion", "embedding", "aembedding"})
 EMBEDDING_CALL_TYPES = frozenset({"embedding", "aembedding"})
@@ -438,9 +438,11 @@ def _analyze_joined_parts(
 
     merged = [list(spans) for spans in own]
     for n, local in contextual:
-        # Lo que ya forma parte de un dato partido del mismo tipo no se cuenta otra vez.
+        # Lo que queda entero dentro de un dato partido del mismo tipo no se cuenta otra vez.
         place = replace(local, start=offsets[n] + local.start, end=offsets[n] + local.end)
-        if is_free(kept.get(local.entity, []), place):
+        same = kept.get(local.entity, [])
+        at = bisect_right(same, place.start, key=lambda c: c.start) - 1
+        if at < 0 or same[at].end < place.end:
             merged[filled[n]].append(local)
     return merged, [(span.entity, value) for span, value in split]
 
