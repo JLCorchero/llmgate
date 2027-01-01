@@ -40,7 +40,7 @@ flowchart LR
     CI[eval-gate.yml] --> D[Gate determinista] --> K[Canary con tope] --> PR[Comentario y check<br/>obligatorio en el PR]
 ```
 
-- **Gateway y PII:** LiteLLM fijado por digest con una imagen derivada que incluye Presidio y el guardrail en proceso (`pre_call`, `default_on: true`). Cubre `content`, argumentos de `tool_calls`, mensajes de herramienta y entradas de embeddings, y deja intactos `response_format`, `tools` y `tool_choice`. La auditoría solo guarda tipo de entidad, recuento, acción y hash salado.
+- **Gateway y PII:** LiteLLM fijado por digest con una imagen derivada que incluye Presidio y el guardrail en proceso (`pre_call`, `default_on: true`). Cubre `content`, argumentos de `tool_calls`, mensajes de herramienta, entradas de embeddings, `tools`, `tool_choice`, `response_format` y los metadatos del cliente. Rechaza un dato repartido entre partes consecutivas de un mensaje. La auditoría solo guarda tipo de entidad, recuento, acción y hash salado.
 - **Eval Gate en CI:** `eval-gate.yml` corre en cada PR y en cada push a `main` que toque prompts, evaluación, políticas o el propio gate. Primero el gate sin LLM y después el *canary* por OpenRouter prepago, con tope aplicado por LiteLLM y por un cortacircuitos propio.
 - **Persistencia, presupuesto, fallback y trazas:** PostgreSQL con dos bases (`litellm` y `llmgate`), presupuestos con `max_budget` que corta, fallback verificado ante caída del proveedor y OpenTelemetry hacia Arize Phoenix local.
 - **API y panel:** FastAPI de solo lectura con un contrato congelado (`contracts/openapi.json` y `contracts/panel-export.schema.json`) y panel en React, Vite, TypeScript y Tailwind. Cada cifra indica si es real o simulada y de dónde procede.
@@ -68,6 +68,10 @@ flowchart LR
 |---|---|
 | 1.0.1 (el bueno) | `PASS` 11/12 y 12/12 |
 | 1.1.0, empeorado a propósito ([PR #2](https://github.com/JLCorchero/llmgate/pull/2)) | `FAIL` 7/12, check en rojo |
+
+Estos resultados son de la versión 1 de los casos. La versión 2 comprueba las cifras completas y suspende siempre si falla una comprobación crítica: datos personales (3 casos), instrucción colada (1), cifra equivocada (4) o un prompt que el proveedor rechaza ([ADR-006](docs/adr/ADR-006-fallos-criticos-y-huecos-del-filtro.md)), así que no son comparables uno a uno.
+
+En una batería de 12 respuestas malas elegidas a propósito, el gate aprobaba las 12 y ahora ninguna; los controles correctos siguen pasando. Son casos elegidos, no una tasa general de detección ([tabla completa](docs/phases/freno/resultado.md)).
 
 Cada ejecución del *canary* cuesta unos 0,0025 $. En `main`, `check` y `eval-gate` son checks obligatorios.
 
@@ -106,6 +110,7 @@ El modelo pequeño ahorra mucho más de lo exigido, pero no alcanza la calidad r
 | [ADR-003](docs/adr/ADR-003-arquitectura-hexagonal-fases-2-4.md) | Arquitectura hexagonal ligera para el gate, FinOps, API, export y MCP |
 | [ADR-004](docs/adr/ADR-004-persistencia-telemetria.md) | Persistencia en PostgreSQL y telemetría con OpenTelemetry y Phoenix |
 | [ADR-005](docs/adr/ADR-005-servidor-mcp.md) | Servidor MCP de solo lectura |
+| [ADR-006](docs/adr/ADR-006-fallos-criticos-y-huecos-del-filtro.md) | Fallos críticos del Eval Gate y huecos del filtro |
 
 ## Coste y despliegue
 
@@ -127,13 +132,13 @@ Requisitos: Docker con Compose, Python 3.12 con [`uv`](https://docs.astral.sh/uv
 ```bash
 cp .env.example .env     # solo nombres de variables; nada es obligatorio para los tests
 make web-install         # dependencias fijadas del panel
-make check               # lint, formato, unos 2.180 tests, estructura y panel; sin red, 0 €
+make check               # lint, formato, unos 2.400 tests, estructura y panel; sin red, 0 €
 make smoke               # compose real con proveedor falso local, entorno temporal y limpieza
 ```
 
 `make check` incluye un comprobador de higiene de publicación (sin red) que falla ante rutas locales o enlaces rotos. `make smoke` levanta PostgreSQL, LiteLLM, la API, el panel, Phoenix y el servidor MCP en un proyecto de Compose propio, verifica PII, presupuesto, fallback, caídas de la base y MCP, y lo borra todo al terminar.
 
-Para el entorno local, `docker compose up -d --wait` levanta PostgreSQL, el proxy (`http://127.0.0.1:4000`), la API y el panel (`http://127.0.0.1:8088`) con el `.env` local; Phoenix y el servidor MCP van en perfiles opcionales. Guías:
+Para el entorno local, con el `.env` completo y las migraciones aplicadas (`make migrate`), `docker compose up -d --wait` levanta PostgreSQL, el proxy (`http://127.0.0.1:4000`), la API y el panel (`http://127.0.0.1:8088`); Phoenix y el servidor MCP van en perfiles opcionales. Guías:
 
 - Conectar FinRAG o CampaignPilot: [`docs/guia-conexion-proyectos.md`](docs/guia-conexion-proyectos.md)
 - Trazas en Phoenix: [`docs/guia-phoenix.md`](docs/guia-phoenix.md)
@@ -143,11 +148,13 @@ Para el entorno local, `docker compose up -d --wait` levanta PostgreSQL, el prox
 ## Limitaciones
 
 - **Datasets sintéticos:** las métricas de PII validan las reglas, no el rendimiento en texto real. No se detectan nombres propios ni direcciones.
+- **Plantillas repetidas:** 25 de los 42 textos de `test` con datos personales comparten plantilla con `calibration`, así que `test` no es del todo independiente.
+- **Datos repartidos entre partes de un mensaje:** si una mitad de un email ya es un email válido (`juan.garcia.` + `a@example.com`), se enmascara esa mitad y el resto queda visible. Hay otros casos raros, y algún rechazo de más, en [ADR-006](docs/adr/ADR-006-fallos-criticos-y-huecos-del-filtro.md).
 - **Formatos no detectados:** DNI con puntos, NIE e IBAN con guiones y teléfonos con `0034` y guiones ([ADR-002](docs/adr/ADR-002-pii-espana-eval-gate.md)).
 - **Conexión con los proyectos:** FinRAG y CampaignPilot todavía llaman directamente a su proveedor. Conectarlos exige un cambio en su código ([guía](docs/guia-conexion-proyectos.md)).
 - **Panel publicado:** es una foto estática; la API y el panel en vivo solo corren en local.
 - **Experimento de ahorro:** se ejecutó una vez, con 40 casos; indica una tendencia, no una garantía.
-- **Canary:** tiene margen de un solo caso y el modelo varía entre ejecuciones incluso con `temperature: 0`.
+- **Canary:** tolera un solo caso fallido, y ninguno si el fallo es crítico; el modelo varía entre ejecuciones incluso con `temperature: 0`.
 - **Siguientes pasos:** medir PII con texto real anonimizado, avisar cuando una entidad tenga soporte 0 en el dataset, tratar el NIE `X0000000`, separar los falsos positivos de *hard negatives* y automatizar el dataset completo del gate antes de cada versión.
 
 ## Estructura

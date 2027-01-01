@@ -54,7 +54,11 @@ export function CostsSection({
               )}
             </div>
             {data.totals.length === 0 ? (
-              <p className="text-body text-muted">No hay totales de coste registrados.</p>
+              <p className="text-body text-muted">
+                {allItems.length > 0
+                  ? "No hay gasto registrado por petición. Las cotas del Eval Gate están en el detalle."
+                  : "No hay totales de coste registrados."}
+              </p>
             ) : (
               <div
                 className={
@@ -84,7 +88,8 @@ export function CostsSection({
               </div>
             )}
             <p className="mt-2.5 text-note text-muted">
-              Los datos reales y simulados nunca se suman entre sí.
+              Gasto registrado por petición. Las ejecuciones del Eval Gate van aparte, en el
+              detalle, como cota máxima. Los datos reales y simulados nunca se suman entre sí.
             </p>
           </div>
 

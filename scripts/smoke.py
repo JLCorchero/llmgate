@@ -510,6 +510,36 @@ def run_smoke(
             f"Paso 5 (block): mock-llm recibió {len(recorded)} peticiones (esperado 0)"
         )
 
+    # 5b. DNI partido en dos partes de un mensaje -> 4xx pii_blocked, sin trozos y 0 reqs.
+    _reset_mock(mock_url)
+    halves = (RAW_DNI[:5], RAW_DNI[5:])
+    status, _, raw = _http_json(
+        f"{litellm_url}/v1/chat/completions",
+        method="POST",
+        payload={
+            "model": "mock-chat",
+            "messages": [
+                {
+                    "role": "user",
+                    "content": [
+                        {"type": "text", "text": f"Mi DNI es {halves[0]}"},
+                        {"type": "text", "text": halves[1]},
+                    ],
+                }
+            ],
+        },
+        headers=auth_headers,
+    )
+    if not (400 <= status < 500):
+        raise AssertionError(f"Paso 5b: esperado 4xx, recibido {status}: {raw}")
+    if "pii_blocked" not in raw:
+        raise AssertionError(f"Paso 5b: falta pii_blocked en cuerpo: {raw}")
+    if any(half in raw for half in halves):
+        raise AssertionError(f"Paso 5b: trozo de DNI filtrado en respuesta de error: {raw}")
+    recorded = _get_mock_requests(mock_url)
+    if len(recorded) != 0:
+        raise AssertionError(f"Paso 5b: mock-llm recibió {len(recorded)} peticiones (esperado 0)")
+
     # 6. stream: true sin stream_options y con DNI -> 200, SSE con [DONE] y contenido;
     #    mock-llm recibe <ES_DNI> y stream=true (regresión de _litellm_stream_usage_injected).
     _reset_mock(mock_url)

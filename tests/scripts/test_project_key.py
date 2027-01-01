@@ -351,7 +351,7 @@ def _run_make(
     log_file.unlink(missing_ok=True)
     fake_docker = bin_dir / "docker"
     fake_docker.write_text(
-        f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{log_file}"\n'
+        f'#!/bin/sh\nprintf "%s\\n" "$@" >> "{log_file}"\ncat > "{tmp_path}/stdin.py"\n'
         f'printf "%s" "{stdout}"\nexit {exit_code}\n',
         encoding="utf-8",
     )
@@ -386,8 +386,12 @@ def test_make_project_key_writes_private_file_and_never_overwrites(tmp_path: Pat
     assert rc == 0, output
     assert ISSUED_KEY not in output
     # El servicio `litellm` ya recibe los secretos y la configuración: no viajan como argumento.
-    assert "litellm" in args
-    assert "--no-deps" in args
+    # Se ejecuta en el proxy que está en marcha: uno nuevo usaría siempre el catálogo simulado.
+    assert args[:4] == ["compose", "exec", "-T", "litellm"]
+    # El script no está en la imagen: viaja por la entrada estándar.
+    assert args[args.index("litellm") + 2] == "-"
+    script = (ROOT / "scripts" / "project_key.py").read_text(encoding="utf-8")
+    assert (tmp_path / "stdin.py").read_text(encoding="utf-8") == script
     assert not [arg for arg in args if "MASTER_KEY" in arg or "PASSWORD" in arg]
     models_at = args.index("--models")
     assert args[models_at + 1 : models_at + 3] == ["mock-primary", "mock-secondary"]

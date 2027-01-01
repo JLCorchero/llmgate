@@ -4,6 +4,8 @@ Aquí viven las reglas que comparten la API, el export y el MCP:
 
 - Cada gasto tiene una sola fuente. El Eval Gate se cuenta desde sus informes (`eval_runs`), que
   guardan una cota; todo lo demás, también el experimento, desde `llm_events`.
+- Los totales por origen (`totals`) suman solo el gasto registrado en `llm_events`; las cotas del
+  Eval Gate quedan aparte en su fila de `items` con `upper_bound=True` (ADR-006, Decisión D).
 - Nunca se suman datos reales y simulados.
 - Un valor desconocido es nulo y se cuenta aparte.
 """
@@ -57,7 +59,7 @@ def costs(store: ReadStore, *, limit: int | None = None, offset: int = 0) -> Cos
     rows.sort(key=lambda row: (*_attribution_key(row), row.models, row.source))
 
     amounts: dict[str, list[Decimal | None]] = defaultdict(list)
-    for item in (*events, *gate_runs):
+    for item in events:
         amounts[item.origin].append(item.cost_usd)
     latest = max(experiments, key=lambda run: (run.occurred_at, run.run_number), default=None)
     return CostsSection(

@@ -108,7 +108,9 @@ def compare_with_baseline(
 
 
 def canary_verdict(summary: CanarySummary, min_cases_pass: int, comparison: Comparison) -> Verdict:
-    """INCONCLUSIVE si hay error de infra; PASS si cumple umbral y tolerancia; si no, FAIL."""
+    """FAIL si hay fallo crítico; INCONCLUSIVE si falla la infra; si no, umbral y tolerancia."""
+    if any(result.critical_failures for result in summary.results):
+        return Verdict.FAIL
     if summary.has_infra_error:
         return Verdict.INCONCLUSIVE
     if summary.passed_count >= min_cases_pass and comparison.within_tolerance:

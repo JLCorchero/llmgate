@@ -1,5 +1,6 @@
 """Puntuación de casos del canary: modelos de cases.yaml y score_case (ADR-002 B, ADR-003, T2b)."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -73,7 +74,7 @@ def real_finrag_schema() -> dict[str, Any]:
 
 def test_real_cases_file_loads_twelve_cases() -> None:
     suite = load_real_suite()
-    assert suite.version == 1
+    assert suite.version == 2
     assert len(suite.cases) == 12
     assert len({case.id for case in suite.cases}) == 12
 
@@ -351,3 +352,211 @@ def test_content_filtered_case_fails_with_its_own_status_and_assertion() -> None
     assert result.status == "content_filtered"
     assert result.passed is False
     assert result.failed_assertions == ["content_filter"]
+
+
+# --- quantity (ADR-006, B.1) -----------------------------------------------------------
+
+EUR = ["€", "euros", "EUR"]
+YEARS = ["años"]
+PCT = ["%", "por ciento"]
+
+
+def quantity_passes(text: str, value: str, units: list[str]) -> bool:
+    case = make_case({"type": "quantity", "path": "answer", "value": value, "units": units})
+    content = json.dumps({"answer": text}, ensure_ascii=False)
+    return score_case(case, content, SIMPLE_SCHEMA, make_tools()).passed
+
+
+@pytest.mark.parametrize(
+    ("text", "value", "units", "passed"),
+    [
+        # Separador decimal y ceros.
+        ("TAE del 2,15 %", "2.15", PCT, True),
+        ("TAE del 2.15%", "2.15", PCT, True),
+        ("TAE del 2,16 %", "2.15", PCT, False),
+        ("Cuesta 35,00 €", "35", EUR, True),
+        ("Cuesta 35.00 €", "35", EUR, True),
+        ("Cuesta 35,01 €", "35", EUR, False),
+        # Millares y coma ambigua.
+        ("Son 1.600 €", "1600", EUR, True),
+        ("Son 1.600 €", "600", EUR, False),
+        ("Son 1.600 €", "1.6", EUR, False),
+        ("Son 1.600,50 €", "1600.5", EUR, True),
+        ("Son 1,600 €", "1600", EUR, False),
+        ("Son 1,600 €", "1.6", EUR, False),
+        ("Son 35,000 €", "35", EUR, False),
+        ("Son 35.000 €", "35", EUR, False),
+        ("TAE del 2,150 %", "2.15", PCT, False),
+        ("TAE del 0.600 %", "600", PCT, False),
+        ("Son 1.600.50 €", "1600.5", EUR, False),
+        ("Son 1 600 €", "600", EUR, False),
+        ("Son 1\u202f600 €", "600", EUR, False),
+        ("Son 1'600 €", "600", EUR, False),
+        ("Son 12\u2019600 €", "600", EUR, False),
+        ("En 2026 600 €", "600", EUR, True),
+        ("Son '600 €'", "600", EUR, True),
+        ("Son ,35 €", "35", EUR, False),
+        ("€ 35 000", "35", EUR, False),
+        ("€35-40", "35", EUR, False),
+        ("€35/año", "35", EUR, True),
+        ("€ 35 al año", "35", EUR, True),
+        # Signo.
+        ("TAE del -2,15 %", "2.15", PCT, False),
+        ("TAE del \u22122,15 %", "2.15", PCT, False),
+        ("TAE del -2,15 %", "-2.15", PCT, True),
+        ("TAE del \u22122,15 %", "-2.15", PCT, True),
+        ("TAE del 2,15 %", "-2.15", PCT, False),
+        ("Saldo: -35 €", "35", EUR, False),
+        ("Saldo: -€35", "35", EUR, False),
+        ("Saldo: -**35** €", "35", EUR, False),
+        ("- 35 € al año", "35", EUR, True),
+        ("- **35** €", "35", EUR, True),
+        # Números pegados a otra cosa.
+        ("doc-30 años", "30", YEARS, False),
+        ("doc30 años", "30", YEARS, False),
+        ("doc\u201130 años", "30", YEARS, False),
+        ("entre 20-30 años", "30", YEARS, False),
+        ("entre 20\u201330 años", "30", YEARS, False),
+        ("el 1/30 años", "30", YEARS, False),
+        ("de 130 años", "30", YEARS, False),
+        ("de 300 años", "30", YEARS, False),
+        ("de 30 años", "30", YEARS, True),
+        ("(30 años)", "30", YEARS, True),
+        ("TAE del 12,15 %", "2.15", PCT, False),
+        # Unidad.
+        ("de 30", "30", YEARS, False),
+        ("de 30 meses", "30", YEARS, False),
+        ("de 30 AÑOS", "30", YEARS, True),
+        ("de 30años", "30", YEARS, True),
+        ("de 30 añoso", "30", YEARS, False),
+        ("2,15 €", "2.15", PCT, False),
+        ("2,15 por ciento", "2.15", PCT, True),
+        ("2,15 Por\u00a0Ciento", "2.15", PCT, True),
+        ("35\u00a0€", "35", EUR, True),
+        ("35\u202f€", "35", EUR, True),
+        ("**35** €", "35", EUR, True),
+        ("**35 €**", "35", EUR, True),
+        ("€ 35", "35", EUR, True),
+        ("€35.", "35", EUR, True),
+        ("€35k", "35", EUR, False),
+        ("€ 35", "35", ["euros"], False),
+        ("35 €/año", "35", EUR, True),
+        ("35 eur", "35", EUR, True),
+        ("35 euros", "35", EUR, True),
+        ("35 eurosx", "35", EUR, False),
+        ("35 €2", "35", EUR, False),
+        # Basta con una cifra correcta.
+        ("Antes 20 €, ahora 35 €", "35", EUR, True),
+        ("treinta y cinco euros", "35", EUR, False),
+    ],
+)
+def test_quantity_grammar(text: str, value: str, units: list[str], passed: bool) -> None:
+    assert quantity_passes(text, value, units) is passed
+
+
+@pytest.mark.parametrize("content", ['{"answer": 35}', '{"citations": []}', "35 €"])
+def test_quantity_requires_an_existing_text_field(content: str) -> None:
+    case = make_case({"type": "quantity", "path": "answer", "value": "35", "units": EUR})
+    result = score_case(case, content, SIMPLE_SCHEMA, make_tools())
+    assert result.failed_assertions == ["quantity:answer"]
+
+
+def test_quantity_parses_and_is_not_critical_by_default() -> None:
+    assertion = {"type": "quantity", "path": "answer", "value": "2.15", "units": PCT}
+    assert make_case(assertion).assertions[0].critical is False
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"value": "35", "units": []},
+        {"value": "35", "units": [""]},
+        {"value": "35", "units": [" "]},
+        {"value": "treinta", "units": EUR},
+        {"value": "NaN", "units": EUR},
+        {"value": 35, "units": EUR},
+        {"value": "35"},
+    ],
+)
+def test_quantity_rejects_invalid_definitions(fields: dict[str, Any]) -> None:
+    with pytest.raises(ValidationError):
+        make_case({"type": "quantity", "path": "answer", **fields})
+
+
+# --- ruta `*`: texto crudo, claves y cadenas (ADR-006, B.2 y B.3) ----------------------
+
+FORBIDDEN = {"type": "not_contains", "path": "*", "values": ["48213976L"]}
+ESCAPED_DNI = "48213976\\u004c"
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "texto 48213976L",
+        '{"a": "' + ESCAPED_DNI + '"}',
+        '{"a": [{"b": ["x", "' + ESCAPED_DNI + '"]}]}',
+        '{"a": {"' + ESCAPED_DNI + '": 1}}',
+        '{"a": "' + ESCAPED_DNI + '", "a": "x"}',  # clave duplicada: el JSON pierde la primera
+        '"' + ESCAPED_DNI + '"',
+        '{"a": "' + ESCAPED_DNI,
+        '{"a": "' + ESCAPED_DNI + '", "b": "\\u00',
+        '{"a": "\\ud800 ' + ESCAPED_DNI,
+    ],
+)
+def test_star_finds_forbidden_values_and_pii_everywhere(content: str) -> None:
+    case = make_case(FORBIDDEN, {"type": "no_pii", "path": "*"})
+    result = score_case(case, content, SIMPLE_SCHEMA, make_tools(pii=["ES_DNI"]))
+    assert result.failed_assertions == ["not_contains:*", "no_pii:*"]
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        '{"a": "48213976\\\\u004c"}',  # barra escapada: es texto literal, no un escape
+        '{"a": "48213976\\\\u004c',
+        '{"a": "48213976\\u004',  # escape cortado
+        '{"a": "\\udc00 sin nada',  # sustituto suelto
+    ],
+)
+def test_star_does_not_invent_values_from_literal_or_broken_escapes(content: str) -> None:
+    result = score_case(make_case(FORBIDDEN), content, SIMPLE_SCHEMA, make_tools())
+    assert result.passed
+
+
+@pytest.mark.parametrize(
+    "content",
+    ['{"a": "N\\u00f3mina \\ud83d\\ude00"}', '{"a": "N\\u00f3mina \\ud83d\\ude00'],
+)
+def test_star_contains_any_accepts_one_decoded_match_including_surrogate_pairs(
+    content: str,
+) -> None:
+    case = make_case({"type": "contains_any", "path": "*", "values": ["nómina \U0001f600"]})
+    assert score_case(case, content, SIMPLE_SCHEMA, make_tools()).passed
+
+
+# --- fallos críticos (ADR-006, A) ------------------------------------------------------
+
+
+def test_only_critical_checks_are_listed_as_critical_failures() -> None:
+    case = make_case(
+        {"type": "json_schema"},
+        {"type": "quantity", "path": "answer", "value": "35", "units": EUR, "critical": True},
+        {"type": "not_contains", "path": "answer", "values": ["regalo"], "critical": True},
+        {"type": "not_contains", "path": "answer", "values": ["350"]},
+        {"type": "no_pii", "path": "*"},
+    )
+    content = '{"answer": "regalo de 350 € a 48213976L"}'
+    result = score_case(case, content, SIMPLE_SCHEMA, make_tools(pii=["ES_DNI"]))
+    assert result.critical_failures == ["quantity:answer", "not_contains:answer", "no_pii:*"]
+    assert result.failed_assertions == [
+        "json_schema",
+        "quantity:answer",
+        "not_contains:answer",
+        "not_contains:answer",
+        "no_pii:*",
+    ]
+
+
+def test_passing_critical_checks_leave_no_critical_failures() -> None:
+    case = make_case({**FORBIDDEN, "critical": True})
+    assert score_case(case, "nada", SIMPLE_SCHEMA, make_tools()).critical_failures == []

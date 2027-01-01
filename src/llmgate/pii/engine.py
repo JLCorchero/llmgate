@@ -4,6 +4,7 @@ Los modelos de política viven aquí para que `recognizers.py` los importe sin c
 `PiiEngine` importa `recognizers` de forma diferida (dentro de `__init__`).
 """
 
+from bisect import bisect_left
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -75,17 +76,45 @@ class PolicyResult:
     counts: dict[str, int]
 
 
+def _priority(span: DetectedSpan) -> tuple[float, int, int, int, str]:
+    """Orden de preferencia entre candidatos: -score, -longitud, inicio, fin, entidad."""
+    return (-span.score, -(span.end - span.start), span.start, span.end, span.entity)
+
+
+def _overlaps(a: DetectedSpan, b: DetectedSpan) -> bool:
+    return a.start < b.end and b.start < a.end
+
+
+def add_if_free(accepted: list[DetectedSpan], span: DetectedSpan) -> bool:
+    """Inserta `span` si no se solapa con ninguno; devuelve si ha entrado.
+
+    `accepted` va ordenada y no tiene solapes: basta con mirar los dos vecinos.
+    """
+    at = bisect_left(accepted, span)
+    if any(_overlaps(span, near) for near in accepted[max(0, at - 1) : at + 1]):
+        return False
+    accepted.insert(at, span)
+    return True
+
+
 def _resolve_overlaps(candidates: list[DetectedSpan]) -> list[DetectedSpan]:
-    """Acepta candidatos por orden (-score, -longitud, inicio, fin, entidad) sin solapes."""
-    ordered = sorted(
-        candidates,
-        key=lambda c: (-c.score, -(c.end - c.start), c.start, c.end, c.entity),
-    )
+    """Acepta candidatos por orden de preferencia sin solapes."""
     accepted: list[DetectedSpan] = []
-    for candidate in ordered:
-        if all(candidate.end <= a.start or a.end <= candidate.start for a in accepted):
-            accepted.append(candidate)
-    return sorted(accepted, key=lambda s: (s.start, s.end, s.entity))
+    for candidate in sorted(candidates, key=_priority):
+        add_if_free(accepted, candidate)
+    return accepted
+
+
+def _overlap_groups(candidates: list[DetectedSpan]) -> list[tuple[int, int, DetectedSpan]]:
+    """Grupos de solape transitivo: (inicio, fin, candidato que va primero en preferencia)."""
+    groups: list[tuple[int, int, DetectedSpan]] = []
+    for span in sorted(candidates):
+        if groups and span.start < groups[-1][1]:
+            start, end, best = groups[-1]
+            groups[-1] = (start, max(end, span.end), min(best, span, key=_priority))
+        else:
+            groups.append((span.start, span.end, span))
+    return groups
 
 
 class PiiEngine:
@@ -98,34 +127,57 @@ class PiiEngine:
         self.policy = policy
         self._analyzer = recognizers.build_analyzer(policy)
 
-    def analyze(self, text: str) -> list[DetectedSpan]:
-        """Detecta entidades, filtra por umbral de su política y resuelve solapes."""
+    def candidates(self, text: str) -> list[DetectedSpan]:
+        """Candidatos que superan el umbral de su política, antes de resolver solapes."""
         results = self._analyzer.analyze(
             text=text, language=self.policy.language, entities=list(ENTITIES)
         )
-        candidates = [
+        return [
             DetectedSpan(start=r.start, end=r.end, entity=r.entity_type, score=r.score)
             for r in results
             if r.score >= self.policy.entities[r.entity_type].score_threshold
         ]
-        return _resolve_overlaps(candidates)
 
-    def apply_policy(self, text: str, spans: list[DetectedSpan]) -> PolicyResult:
-        """Aplica la política: `block` prevalece sobre `mask`; si no, sustituye por placeholder."""
+    def analyze(self, text: str) -> list[DetectedSpan]:
+        """Candidatos sin solapes."""
+        return _resolve_overlaps(self.candidates(text))
+
+    def blocks(self, entity: str) -> bool:
+        """Indica si la política de la entidad es `block`."""
+        return self.policy.entities[entity].action == "block"
+
+    def audited_spans(self, candidates: list[DetectedSpan]) -> list[DetectedSpan]:
+        """Lo que se audita: las ganadoras del solape y las entidades `block` que perdían."""
+        audited = _resolve_overlaps(candidates)
+        # Por entidad: dos `block` distintas que pierden en el mismo sitio se registran las dos.
+        for entity in sorted({c.entity for c in candidates if self.blocks(c.entity)}):
+            known = [w for w in audited if w.entity == entity]
+            for span in sorted((c for c in candidates if c.entity == entity), key=_priority):
+                if add_if_free(known, span):
+                    audited.append(span)
+        return sorted(audited)
+
+    def apply_policy(self, text: str, candidates: list[DetectedSpan]) -> PolicyResult:
+        """Aplica la política a los candidatos, que pueden solaparse.
+
+        `block` prevalece aunque la entidad pierda el solape. Al enmascarar, cada grupo de
+        solapados se sustituye entero por un solo marcador.
+        """
+        spans = self.audited_spans(candidates)
         if not spans:
             return PolicyResult(action="allow", text=text, counts={})
         counts: dict[str, int] = {}
         for span in spans:
             counts[span.entity] = counts.get(span.entity, 0) + 1
-        if any(self.policy.entities[span.entity].action == "block" for span in spans):
+        if any(self.blocks(span.entity) for span in spans):
             return PolicyResult(action="block", text=None, counts=counts)
         # De derecha a izquierda: los offsets de los spans anteriores no cambian.
         redacted = text
-        for span in sorted(spans, key=lambda s: s.start, reverse=True):
-            placeholder = self.policy.entities[span.entity].placeholder
-            redacted = redacted[: span.start] + placeholder + redacted[span.end :]
+        for start, end, best in reversed(_overlap_groups(candidates)):
+            placeholder = self.policy.entities[best.entity].placeholder
+            redacted = redacted[:start] + placeholder + redacted[end:]
         return PolicyResult(action="mask", text=redacted, counts=counts)
 
     def redact(self, text: str) -> PolicyResult:
         """Analiza y aplica la política en un solo paso."""
-        return self.apply_policy(text, self.analyze(text))
+        return self.apply_policy(text, self.candidates(text))

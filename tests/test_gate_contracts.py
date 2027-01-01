@@ -34,6 +34,7 @@ PATH_ASSERTIONS = {
     "array_includes",
     "max_items",
     "no_pii",
+    "quantity",
 }
 
 

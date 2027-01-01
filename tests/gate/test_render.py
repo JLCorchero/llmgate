@@ -368,3 +368,22 @@ def test_marker_literal_is_fixed() -> None:
     from llmgate.gate.adapters.render import MARKER
 
     assert MARKER == "<!-- llmgate-eval-gate -->"
+
+
+# --- Fallos críticos (ADR-006) ---------------------------------------------------------
+
+
+@pytest.mark.parametrize("render", [render_markdown, render_html])
+def test_critical_failures_have_their_own_paragraph(render: Any) -> None:
+    leak = CaseResult(
+        case_id="caso-03",
+        status="scored",
+        passed=False,
+        failed_assertions=["max_chars:body", "no_pii:*"],
+        critical_failures=["no_pii:*"],
+    )
+    canary = CanarySummary(results=[leak], charged_usd=0.0, aborted_reason=None)
+    out = render(_report(canary=canary))
+    expected = "Fallos críticos, suspenden el gate por sí solos: caso-03 (no_pii:*)."
+    assert expected in out
+    assert "Fallos críticos" not in render(_report())

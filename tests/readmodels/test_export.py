@@ -148,8 +148,8 @@ def test_export_counts_experiment_cost_only_once() -> None:
     export = build_export(_populated_store(), now=NOW)
     real_totals = [t for t in export.costs.totals if t.origin == "real"]
     assert len(real_totals) == 1
-    # 0.50 (llm_events del experimento) + 0.0025 (eval_gate), nunca 1.0025.
-    assert real_totals[0].known_cost_usd == Decimal("0.5025")
+    # 0.50 (llm_events del experimento); la cota de eval_gate (0.0025) va aparte en su fila.
+    assert real_totals[0].known_cost_usd == Decimal("0.50")
 
 
 def test_populated_and_empty_exports_validate_against_json_schema() -> None:
