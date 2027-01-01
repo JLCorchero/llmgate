@@ -8,27 +8,46 @@ LLMGate es **opcional**: FinRAG y CampaignPilot funcionan igual sin él, y sus d
 - **Panel:** el coste, los presupuestos y la PII de cada proyecto aparecen ahí.
 
 ## Conectar (en local)
-1. **Arranca LLMGate:** `docker compose up -d --wait`. El proxy queda en `http://127.0.0.1:4000` y el panel en `http://127.0.0.1:8088`.
-2. **Configura modelos reales.** La configuración normal solo trae modelos simulados (`mock-*`). Para usar modelos de pago, y solo con el gasto confirmado por el usuario, hace falta un proveedor de prepago con tope y su clave en `.env` (`OPENROUTER_API_KEY`). Con eso, arranca el proxy con la configuración de modelos reales:
+Ejecuta los pasos en orden, desde la raíz del repositorio.
+
+1. **Prepara el `.env` antes del primer arranque.** PostgreSQL crea sus usuarios con estas contraseñas solo la primera vez, cuando su volumen está vacío.
+   ```bash
+   cp .env.example .env
+   ```
+   Rellena estas variables. Para cada secreto, usa un valor distinto de `openssl rand -hex 16`:
+
+   | Variable | Valor |
+   |---|---|
+   | `LITELLM_MASTER_KEY` | `sk-` seguido de un secreto |
+   | `LITELLM_SALT_KEY`, `PII_HASH_SALT` | Un secreto cada una. No las cambies después |
+   | `POSTGRES_USER` | Un nombre, por ejemplo `llmgate_admin` |
+   | `POSTGRES_PASSWORD`, `LLMGATE_WRITER_PASSWORD`, `LLMGATE_READER_PASSWORD` | Un secreto cada una |
+   | `LITELLM_DATABASE_URL` | `postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@postgres:5432/litellm` |
+   | `LLMGATE_DATABASE_URL` | `postgresql://<POSTGRES_USER>:<POSTGRES_PASSWORD>@postgres:5432/llmgate` |
+
+2. **Aplica las migraciones:** `make migrate`. Construye la imagen, arranca PostgreSQL y crea las tablas de LLMGate. Sin ellas no se pueden emitir claves ni registrar el gasto. Repítelo cada vez que actualices el repositorio.
+3. **Arranca LLMGate:** `docker compose up -d --build --wait`. El proxy queda en `http://127.0.0.1:4000` y el panel en `http://127.0.0.1:8088`.
+4. **Configura modelos reales.** La configuración normal solo trae modelos simulados (`mock-*`). Para usar modelos de pago, y solo con el gasto confirmado por el usuario, hace falta un proveedor de prepago con tope y su clave en `.env` (`OPENROUTER_API_KEY`). Con eso, arranca el proxy con la configuración de modelos reales:
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.experiment.yml up -d --wait litellm
    ```
    Al terminar, vuelve a la configuración normal con `docker compose up -d --wait --force-recreate litellm`.
-3. **Crea la clave del proyecto**, con su tope:
+5. **Crea la clave del proyecto**, con su tope y con el proxy en marcha:
    ```bash
    make project-key PROJECT=finrag BUDGET=1.00 PERIOD=30d MODELS="ministral-14b-2512"
    ```
+   - `MODELS` solo admite modelos de la configuración con la que está arrancado el proxy en ese momento: los reales, tras el paso 4; si no, los simulados, como `mock-chat`.
    - `PROJECT` es uno de `finrag`, `campaignpilot` o `llmgate`.
    - `PERIOD` es uno de `total`, `1d`, `7d` o `30d`.
    - La clave se guarda en `.keys/finrag.key`, que está ignorado por Git. No la copies en otro repositorio ni en notas.
-4. **En el proyecto cliente**, apunta su cliente compatible con OpenAI al proxy. Hoy FinRAG y CampaignPilot tienen fija en el código la dirección del proveedor, así que antes hay que hacerla configurable. Los nombres de abajo son un ejemplo:
+6. **En el proyecto cliente**, apunta su cliente compatible con OpenAI al proxy. Hoy FinRAG y CampaignPilot tienen fija en el código la dirección del proveedor, así que antes hay que hacerla configurable. Los nombres de abajo son un ejemplo:
    ```bash
    LLM_BASE_URL=http://127.0.0.1:4000/v1
    LLM_API_KEY=<contenido de .keys/finrag.key>
    LLM_MODEL=ministral-14b-2512
    ```
    Si el proyecto usa otros nombres para estas variables, usa los suyos. Basta con la URL base, la clave y un nombre de modelo que exista en el proxy.
-5. **Comprueba** que una petición responde y que aparece en el panel, en `http://127.0.0.1:8088`.
+7. **Comprueba** que una petición responde y que aparece en el panel, en `http://127.0.0.1:8088`.
 
 ## Volver atrás
 1. En el proyecto cliente, **quita la dirección del proxy** (`LLM_BASE_URL` en el ejemplo) y vuelve a su clave y modelo de siempre. A partir de ahí llama directamente al proveedor, como antes.

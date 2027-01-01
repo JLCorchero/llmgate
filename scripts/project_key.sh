@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Emite una clave virtual de proyecto en el servicio `litellm` sin exponer secretos.
+# Emite una clave virtual de proyecto sin exponer secretos. Se ejecuta dentro del proxy que está en
+# marcha, para validar los modelos contra su configuración; el script entra por la entrada estándar.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
@@ -38,11 +39,8 @@ if [[ "${#MODEL_ARGS[@]}" -eq 0 ]]; then
 fi
 
 CMD=(
-  docker compose run --rm --no-deps -T
-  -v "${REPO_ROOT}/scripts/project_key.py:/app/scripts/project_key.py:ro"
-  --entrypoint /app/.venv/bin/python3
-  litellm
-  /app/scripts/project_key.py
+  docker compose exec -T litellm
+  /app/.venv/bin/python3 -
   --project "$PROJECT"
 )
 if [[ -n "$PROVENANCE" ]]; then
@@ -66,7 +64,7 @@ cleanup() {
 trap cleanup EXIT
 
 rc=0
-"${CMD[@]}" >"$TMP_FILE" || rc=$?
+"${CMD[@]}" <"${REPO_ROOT}/scripts/project_key.py" >"$TMP_FILE" || rc=$?
 if [[ "$rc" -ne 0 ]]; then
   exit "$rc"
 fi
