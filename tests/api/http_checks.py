@@ -116,6 +116,8 @@ def check_real_and_simulated_not_summed(client: HttpClient) -> None:
             continue
         amount = Decimal(row["known_cost_usd"] or "0")
         expected[row["origin"]] = expected.get(row["origin"], Decimal("0")) + amount
-    assert set(expected) == {"real", "simulated"}
+    # Hay filas de los dos orígenes; un origen que solo tiene cotas del gate no lleva total.
+    assert {row["origin"] for row in body["items"]} == {"real", "simulated"}
+    assert expected, "se esperaba al menos un origen con gasto registrado"
     totals = {total["origin"]: Decimal(total["known_cost_usd"] or "0") for total in body["totals"]}
     assert totals == expected

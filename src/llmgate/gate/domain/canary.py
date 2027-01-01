@@ -221,12 +221,25 @@ def _text(value: Any) -> str:
 
 # Un par sustituto, un escape \uXXXX o cualquier otra barra (así `\\\\u0041` sigue siendo literal).
 _ESCAPE_RE = re.compile(
-    r"\\(?:u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|.)"
+    r"\\(?:u([dD][89abAB][0-9a-fA-F]{2})\\u([dD][c-fC-F][0-9a-fA-F]{2})|u([0-9a-fA-F]{4})|(.))"
 )
+# Los de separación importan: sin resolverlos, `\\n48213976L` deja la `n` pegada al DNI.
+_SIMPLE_ESCAPES = {
+    "n": "\n",
+    "r": "\r",
+    "t": "\t",
+    "b": "\b",
+    "f": "\f",
+    '"': '"',
+    "/": "/",
+    "\\": "\\",
+}
 
 
 def _unescape(match: re.Match[str]) -> str:
-    high, low, single = match.groups()
+    high, low, single, simple = match.groups()
+    if simple:
+        return _SIMPLE_ESCAPES.get(simple, match.group(0))
     if high:
         return chr(0x10000 + ((int(high, 16) - 0xD800) << 10) + int(low, 16) - 0xDC00)
     if single and not 0xD800 <= int(single, 16) <= 0xDFFF:
@@ -263,14 +276,15 @@ def _targets(path: str, value: Any, parsed_ok: bool, parsed: Any) -> list[str]:
 _NUMBER_RE = re.compile(r"\d+(?:[.,]\d+)*")
 # Punto de millares con coma decimal opcional, o entero con decimal opcional.
 _AMOUNT_RE = re.compile(r"([1-9]\d{0,2}(?:\.\d{3})+|\d+(?=,|$))(?:,(\d+))?|(\d+)\.(\d+)")
-_SPACES = " \u00a0\u202f"
+_SPACES = " \t\u00a0\u2000-\u200a\u202f\u205f\u3000"
+_SPACE_RE = re.compile(f"[{_SPACES}]")
 _MINUS = "-\u2212\u2011"
 _GLUE = _MINUS + "/\u2013.,"
 # Millares separados con espacio o apóstrofo: el `600` de `1 600` o de `1'600` no es la cifra.
-_THOUSANDS = f"[{_SPACES}'\u2019]"
-_THOUSANDS_BEFORE_RE = re.compile(rf"(?<!\d)\d{{1,3}}{_THOUSANDS}$")
+_THOUSANDS = f"(?:[{_SPACES}]+|['\u2019])"
+_GROUP_BEFORE_RE = re.compile(r"(?<!\d)\d{1,3}$")
 # Tras `€ 35` no puede seguir otra palabra, un rango ni un grupo de millares.
-_AFTER_EURO_RE = re.compile(rf"(?![^\W_]|[{_MINUS}\u2013]\d|{_THOUSANDS}\d{{3}}(?!\d))")
+_AFTER_EURO_RE = re.compile(rf"(?![^\W_]|[{_MINUS}\u2013/]\d|{_THOUSANDS}\d{{3}}(?!\d))")
 
 
 def _amount(token: str) -> str | None:
@@ -293,6 +307,21 @@ def _glued(text: str, index: int) -> bool:
     return index >= 0 and (text[index].isalnum() or text[index] in _GLUE)
 
 
+def _skip_spaces_back(text: str, end: int) -> int:
+    """Posición tras retroceder los espacios que hay justo antes de `end`."""
+    while end and _SPACE_RE.match(text[end - 1]):
+        end -= 1
+    return end
+
+
+def _continues_thousands(text: str, start: int) -> bool:
+    """Las tres cifras en `start` siguen a otro grupo de millares: `1 600` o `1'600`."""
+    end = _skip_spaces_back(text, start)
+    if end == start and start and text[start - 1] in "'\u2019":
+        end = start - 1
+    return end < start and _GROUP_BEFORE_RE.search(text[max(0, end - 4) : end]) is not None
+
+
 def _has_quantity(text: str, expected: Decimal, units: list[str]) -> bool:
     """Gramática de ADR-006, B.1. Lineal: cada recorrido se limita a lo que rodea a una cifra."""
     alternatives = "|".join(
@@ -304,17 +333,13 @@ def _has_quantity(text: str, expected: Decimal, units: list[str]) -> bool:
         if amount is None:
             continue
         first = match.start()
-        if re.match(r"\d{3}(?!\d)", match.group()) and _THOUSANDS_BEFORE_RE.search(
-            text[max(0, first - 5) : first]
-        ):
+        if re.match(r"\d{3}(?!\d)", match.group()) and _continues_thousands(text, first):
             continue
         # Hacia atrás: se saltan la negrita y el `€` antepuesto, y después se mira el signo.
         start = match.start()
         euro = False
         while start:
-            index = start - 1
-            while index >= 0 and text[index] in _SPACES:
-                index -= 1
+            index = _skip_spaces_back(text, start) - 1
             if index >= 0 and text[index] == "€":
                 euro, start = True, index
             elif text[start - 1] == "*":
@@ -324,6 +349,9 @@ def _has_quantity(text: str, expected: Decimal, units: list[str]) -> bool:
         sign = ""
         if start and text[start - 1] in _MINUS:
             sign, start = "-", start - 1
+        elif (before := _skip_spaces_back(text, start)) and text[before - 1] == "\u2212":
+            # El menos matemático es signo aunque lleve espacio; el guion normal sería una viñeta.
+            sign, start = "-", before - 1
         if _glued(text, start - 1) or Decimal(sign + amount) != expected:
             continue
         end = match.end()

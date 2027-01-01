@@ -209,3 +209,15 @@ def test_pii_by_project(project, expected) -> None:
     result = summaries.pii_summary(make_export(), project=project)
     assert result.includes_unassigned is (project == "unassigned")
     assert [(i.origin, i.action, i.events) for i in result.items] == expected
+
+
+def test_all_projects_ignore_totals_from_an_older_export() -> None:
+    # Un export anterior a ADR-006 trae las cotas del gate ya sumadas en `costs.totals`.
+    export = make_export()
+    inflated = [
+        t.model_copy(update={"known_cost_usd": (t.known_cost_usd or Decimal(0)) + 1})
+        for t in export.costs.totals
+    ]
+    costs = export.costs.model_copy(update={"totals": inflated})
+    old = export.model_copy(update={"costs": costs})
+    assert summaries.spend_and_budgets(old, project=None).totals == export.costs.totals

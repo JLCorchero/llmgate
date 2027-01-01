@@ -12,9 +12,9 @@ Ejecuta los pasos en orden, desde la raíz del repositorio.
 
 1. **Prepara el `.env` antes del primer arranque.** PostgreSQL crea sus usuarios con estas contraseñas solo la primera vez, cuando su volumen está vacío.
    ```bash
-   cp .env.example .env
+   [ -e .env ] || install -m 600 .env.example .env
    ```
-   Rellena estas variables. Para cada secreto, usa un valor distinto de `openssl rand -hex 16`:
+   Así solo tu usuario puede leerlo y no se pisa uno que ya exista. Rellena estas variables. Para cada secreto, usa un valor distinto de `openssl rand -hex 16`:
 
    | Variable | Valor |
    |---|---|
@@ -31,7 +31,6 @@ Ejecuta los pasos en orden, desde la raíz del repositorio.
    ```bash
    docker compose -f docker-compose.yml -f docker-compose.experiment.yml up -d --wait litellm
    ```
-   Al terminar, vuelve a la configuración normal con `docker compose up -d --wait --force-recreate litellm`.
 5. **Crea la clave del proyecto**, con su tope y con el proxy en marcha:
    ```bash
    make project-key PROJECT=finrag BUDGET=1.00 PERIOD=30d MODELS="ministral-14b-2512"
@@ -48,6 +47,7 @@ Ejecuta los pasos en orden, desde la raíz del repositorio.
    ```
    Si el proyecto usa otros nombres para estas variables, usa los suyos. Basta con la URL base, la clave y un nombre de modelo que exista en el proxy.
 7. **Comprueba** que una petición responde y que aparece en el panel, en `http://127.0.0.1:8088`.
+8. **Cuando dejes de usar modelos reales**, vuelve a la configuración normal: `docker compose up -d --wait --force-recreate litellm`.
 
 ## Volver atrás
 1. En el proyecto cliente, **quita la dirección del proxy** (`LLM_BASE_URL` en el ejemplo) y vuelve a su clave y modelo de siempre. A partir de ahí llama directamente al proveedor, como antes.

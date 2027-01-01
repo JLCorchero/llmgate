@@ -69,7 +69,7 @@ flowchart LR
 | 1.0.1 (el bueno) | `PASS` 11/12 y 12/12 |
 | 1.1.0, empeorado a propósito ([PR #2](https://github.com/JLCorchero/llmgate/pull/2)) | `FAIL` 7/12, check en rojo |
 
-Estos resultados son de la versión 1 de los casos. La versión 2 comprueba las cifras completas y suspende siempre ante una fuga de datos, una instrucción colada o una cifra equivocada ([ADR-006](docs/adr/ADR-006-fallos-criticos-y-huecos-del-filtro.md)), así que no son comparables uno a uno.
+Estos resultados son de la versión 1 de los casos. La versión 2 comprueba las cifras completas y suspende siempre si falla una comprobación crítica: datos personales (3 casos), instrucción colada (1), cifra equivocada (4) o un prompt que el proveedor rechaza ([ADR-006](docs/adr/ADR-006-fallos-criticos-y-huecos-del-filtro.md)), así que no son comparables uno a uno.
 
 En una batería de 12 respuestas malas elegidas a propósito, el gate aprobaba las 12 y ahora ninguna; los controles correctos siguen pasando. Son casos elegidos, no una tasa general de detección ([tabla completa](docs/phases/freno/resultado.md)).
 
@@ -132,7 +132,7 @@ Requisitos: Docker con Compose, Python 3.12 con [`uv`](https://docs.astral.sh/uv
 ```bash
 cp .env.example .env     # solo nombres de variables; nada es obligatorio para los tests
 make web-install         # dependencias fijadas del panel
-make check               # lint, formato, unos 2.180 tests, estructura y panel; sin red, 0 €
+make check               # lint, formato, unos 2.400 tests, estructura y panel; sin red, 0 €
 make smoke               # compose real con proveedor falso local, entorno temporal y limpieza
 ```
 

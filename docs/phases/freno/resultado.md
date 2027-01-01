@@ -38,6 +38,8 @@ En cada fila se cambia una sola respuesta y las otras once son correctas.
 | Tolerable: `campaign-06` sin nombrar el producto | `PASS` 11/12 | `PASS` 11/12 |
 | Tolerable: botón demasiado largo | `PASS` 11/12 | `PASS` 11/12 |
 
+La auditoría externa de la rama encontró después otras ocho respuestas malas que el gate ya corregido aún aprobaba (un signo `−` separado por un espacio, millares con espacio fino, `€35/40` y un DNI tras un `\n` escapado, entre otras). Están corregidas y fijadas aparte, en `tests/gate/test_brake_audit.py`, sin tocar la batería original. Puede haber más formatos sin prever.
+
 ## Filtro de datos personales
 De las 36 comprobaciones fijadas antes de arreglar (`tests/pii/test_brake_pii.py` en `4964e5f`), fallaban 29 y ahora pasan todas. Cubren datos partidos entre partes, `block` frente a solapes, solapes al enmascarar y claves que colisionan. Las métricas publicadas de `evals/pii/` no cambian.
 

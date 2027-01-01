@@ -4,6 +4,7 @@ Los modelos de política viven aquí para que `recognizers.py` los importe sin c
 `PiiEngine` importa `recognizers` de forma diferida (dentro de `__init__`).
 """
 
+from bisect import bisect_left, insort
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -84,13 +85,26 @@ def _overlaps(a: DetectedSpan, b: DetectedSpan) -> bool:
     return a.start < b.end and b.start < a.end
 
 
+def is_free(accepted: list[DetectedSpan], span: DetectedSpan) -> bool:
+    """Si `span` no se solapa con ninguno. `accepted` va ordenada y no tiene solapes."""
+    at = bisect_left(accepted, span)
+    return not any(_overlaps(span, near) for near in accepted[max(0, at - 1) : at + 1])
+
+
+def add_if_free(accepted: list[DetectedSpan], span: DetectedSpan) -> bool:
+    """Inserta `span` en su sitio si no se solapa con ninguno; devuelve si ha entrado."""
+    free = is_free(accepted, span)
+    if free:
+        insort(accepted, span)
+    return free
+
+
 def _resolve_overlaps(candidates: list[DetectedSpan]) -> list[DetectedSpan]:
     """Acepta candidatos por orden de preferencia sin solapes."""
     accepted: list[DetectedSpan] = []
     for candidate in sorted(candidates, key=_priority):
-        if not any(_overlaps(candidate, a) for a in accepted):
-            accepted.append(candidate)
-    return sorted(accepted, key=lambda s: (s.start, s.end, s.entity))
+        add_if_free(accepted, candidate)
+    return accepted
 
 
 def _overlap_groups(candidates: list[DetectedSpan]) -> list[tuple[int, int, DetectedSpan]]:
@@ -136,17 +150,14 @@ class PiiEngine:
 
     def audited_spans(self, candidates: list[DetectedSpan]) -> list[DetectedSpan]:
         """Lo que se audita: las ganadoras del solape y las entidades `block` que perdían."""
-        winners = _resolve_overlaps(candidates)
-        hidden = [
-            c
-            for c in candidates
-            if self.blocks(c.entity)
-            and not any(w.entity == c.entity and _overlaps(w, c) for w in winners)
-        ]
+        audited = _resolve_overlaps(candidates)
         # Por entidad: dos `block` distintas que pierden en el mismo sitio se registran las dos.
-        for entity in sorted({c.entity for c in hidden}):
-            winners += _resolve_overlaps([c for c in hidden if c.entity == entity])
-        return sorted(winners)
+        for entity in sorted({c.entity for c in candidates if self.blocks(c.entity)}):
+            known = [w for w in audited if w.entity == entity]
+            for span in sorted((c for c in candidates if c.entity == entity), key=_priority):
+                if add_if_free(known, span):
+                    audited.append(span)
+        return sorted(audited)
 
     def apply_policy(self, text: str, candidates: list[DetectedSpan]) -> PolicyResult:
         """Aplica la política a los candidatos, que pueden solaparse.

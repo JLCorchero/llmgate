@@ -28,10 +28,9 @@ Kind = Literal["eval_gate", "experiment"]
 
 def spend_and_budgets(export: PanelExport, *, project: Project | None) -> SpendAndBudgets:
     """Totales de coste por origen y presupuestos, de un proyecto o de todos."""
-    totals = (
-        list(export.costs.totals)
-        if project is None
-        else _project_totals(row for row in export.costs.items if row.project == project)
+    # Desde las filas también sin filtro: un export antiguo trae las cotas del gate en `totals`.
+    totals = _project_totals(
+        row for row in export.costs.items if project is None or row.project == project
     )
     budgets = [
         BudgetState(

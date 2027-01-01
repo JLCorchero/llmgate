@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import re
+import time
 from pathlib import Path
 from typing import Any
 
@@ -384,3 +387,38 @@ def test_different_messages_are_not_joined(engine: PiiEngine) -> None:
 def test_losing_candidates_do_not_change_a_single_value(engine: PiiEngine, entity: str) -> None:
     value = "".join(SPLITS[entity])
     assert _texts(engine, f"Dato: {value} fin") == [f"Dato: <{entity}> fin"]
+
+
+def test_a_split_phone_is_not_counted_again_by_its_context(engine: PiiEngine) -> None:
+    # Con espacio cruza con el prefijo; sin él, la segunda parte ya es un teléfono por contexto.
+    with pytest.raises(PiiBlockedError) as exc:
+        redact_request(_parts("Mi móvil +34 ", "612345678"), "completion", engine, SALT)
+    assert exc.value.event is not None
+    assert exc.value.event.counts == {"ES_PHONE": 1}
+    assert exc.value.event.value_hashes == (hash_value("+34 612345678", SALT),)
+
+
+class _LinearEngine(PiiEngine):
+    """Detector trivial de DNI: aísla el coste del código que combina los candidatos."""
+
+    def __init__(self, inner: PiiEngine) -> None:
+        self.__dict__.update(inner.__dict__)
+
+    def candidates(self, text: str) -> list[DetectedSpan]:
+        found = re.finditer(r"\b\d{8}L\b", text)
+        return [DetectedSpan(m.start(), m.end(), "ES_DNI", 1.0) for m in found]
+
+
+@pytest.mark.parametrize("parts", [(" 48213976L ",), (" 48213", "976L ")], ids=["whole", "split"])
+def test_combining_candidates_is_not_quadratic(engine: PiiEngine, parts: tuple[str, ...]) -> None:
+    linear = _LinearEngine(engine)
+
+    def cost(pairs: int) -> float:
+        data = _parts(*parts * pairs)
+        start = time.process_time()
+        with contextlib.suppress(PiiBlockedError):
+            redact_request(data, "completion", linear, SALT)
+        return time.process_time() - start
+
+    # Con coste proporcional, 4 veces más partes cuestan unas 4 veces más; cuadrático, 16.
+    assert min(cost(2000) for _ in range(2)) < 9 * min(cost(500) for _ in range(3))

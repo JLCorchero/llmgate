@@ -5,8 +5,9 @@ import copy
 import json
 import os
 import re
+from bisect import bisect_left, bisect_right
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -27,7 +28,7 @@ from llmgate.pii.audit import (
     json_logger_sink,
     load_salt,
 )
-from llmgate.pii.engine import DetectedSpan, PiiEngine, load_policy
+from llmgate.pii.engine import DetectedSpan, PiiEngine, add_if_free, is_free, load_policy
 
 SUPPORTED_CALL_TYPES = frozenset({"completion", "acompletion", "embedding", "aembedding"})
 EMBEDDING_CALL_TYPES = frozenset({"embedding", "aembedding"})
@@ -357,6 +358,16 @@ def _put_unique(target: dict[str, Any], key: str, value: Any) -> None:
     target[key] = value
 
 
+def _contains_own(span: DetectedSpan, own: list[DetectedSpan], shift: int) -> bool:
+    """Si `span` contiene entero un candidato del mismo tipo de una parte que empieza en `shift`."""
+    at = bisect_left(own, span.start - shift, key=lambda o: o.start)
+    while at < len(own) and own[at].start + shift < span.end:
+        if own[at].entity == span.entity and own[at].end + shift <= span.end:
+            return True
+        at += 1
+    return False
+
+
 def _analyze_joined_parts(
     texts: list[str], engine: PiiEngine
 ) -> tuple[list[list[DetectedSpan]], list[tuple[str, str]]]:
@@ -368,11 +379,11 @@ def _analyze_joined_parts(
     def _candidates(text: str) -> list[DetectedSpan]:
         return engine.candidates(text) if _may_contain_pii(text) else []
 
-    own = [_candidates(text) for text in texts]
-    merged = [list(spans) for spans in own]
+    own = [sorted(_candidates(text)) for text in texts]
     seen = [{(s.start, s.end, s.entity) for s in spans} for spans in own]
-    # Datos partidos: (entidad, inicio, fin, valor), con posiciones sobre la unión sin separador.
-    crossing: list[tuple[str, int, int, str]] = []
+    # Posiciones sobre la unión sin separador. Datos partidos con su valor y hallazgos de contexto.
+    crossing: list[tuple[DetectedSpan, str]] = []
+    contextual: list[tuple[int, DetectedSpan]] = []
     filled = [k for k, text in enumerate(texts) if text]
     offsets = [0]
     for k in filled:
@@ -394,35 +405,44 @@ def _analyze_joined_parts(
                 # Inicio de cada parte del tramo dentro del texto unido.
                 starts = [offsets[n] - offsets[i] + (n - i) * len(separator) for n in range(i, j)]
                 for span in found:
+                    # Partes que toca el candidato: de `first` a `last`.
+                    first = i + bisect_right(starts, span.start) - 1
+                    last = i + bisect_left(starts, span.end) - 1
                     if any(
-                        o.entity == span.entity
-                        and span.start <= s + o.start
-                        and s + o.end <= span.end
-                        for n, s in zip(range(i, j), starts, strict=True)
-                        for o in own[filled[n]]
+                        _contains_own(span, own[filled[n]], starts[n - i])
+                        for n in range(first, last + 1)
                     ):
                         continue
-                    n = max(m for m in range(i, j) if starts[m - i] <= span.start)
-                    k, s = filled[n], starts[n - i]
-                    if span.end <= s + len(texts[k]):
-                        local = DetectedSpan(span.start - s, span.end - s, span.entity, span.score)
+                    if first == last:
+                        k, s = filled[first], starts[first - i]
+                        local = replace(span, start=span.start - s, end=span.end - s)
                         if (local.start, local.end, local.entity) not in seen[k]:
                             seen[k].add((local.start, local.end, local.entity))
-                            merged[k].append(local)
+                            contextual.append((first, local))
                         continue
                     # Posiciones sin separadores: restar los que quedan antes de cada extremo.
-                    begin = offsets[i] + span.start - (n - i) * len(separator)
-                    last = max(m for m in range(i, j) if starts[m - i] < span.end)
+                    begin = offsets[i] + span.start - (first - i) * len(separator)
                     end = offsets[i] + span.end - (last - i) * len(separator)
-                    crossing.append((span.entity, begin, end, joined[span.start : span.end]))
+                    crossing.append(
+                        (replace(span, start=begin, end=end), joined[span.start : span.end])
+                    )
 
-    # De los que se solapan y son del mismo tipo cuenta el más largo; a igualdad, el primero.
-    kept: list[tuple[str, int, int, str]] = []
-    for entity, begin, end, value in sorted(crossing, key=lambda c: c[1] - c[2]):
-        if not any(e == entity and begin < b and a < end for e, a, b, _ in kept):
-            kept.append((entity, begin, end, value))
-    kept.sort(key=lambda c: (c[1], c[2], c[0]))
-    return merged, [(entity, value) for entity, _, _, value in kept]
+    # De los partidos que se solapan y son del mismo tipo cuenta el más largo; a igualdad, el
+    # primero.
+    kept: dict[str, list[DetectedSpan]] = {}
+    split: list[tuple[DetectedSpan, str]] = []
+    for span, value in sorted(crossing, key=lambda c: c[0].start - c[0].end):
+        if add_if_free(kept.setdefault(span.entity, []), span):
+            split.append((span, value))
+    split.sort(key=lambda c: (c[0].start, c[0].end, c[0].entity))
+
+    merged = [list(spans) for spans in own]
+    for n, local in contextual:
+        # Lo que ya forma parte de un dato partido del mismo tipo no se cuenta otra vez.
+        place = replace(local, start=offsets[n] + local.start, end=offsets[n] + local.end)
+        if is_free(kept.get(local.entity, []), place):
+            merged[filled[n]].append(local)
+    return merged, [(span.entity, value) for span, value in split]
 
 
 def _redact_json_value(value: Any, scan_fn: Callable[[str], str], depth: int = 1) -> Any:

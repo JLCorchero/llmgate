@@ -55,12 +55,12 @@ Fuentes: los informes versionados en `docs/phases/fase-2/informes/` y los artefa
    | `finrag-05` | 2,15 | `%`, `por ciento` |
 
    - Coma o punto decimal; `35,00` es igual a `35`. Un punto seguido de grupos de tres cifras separa millares (`1.600` es mil seiscientos). Una coma seguida de exactamente tres cifras es ambigua (`35,000`) y no cuenta.
-   - El espacio y el apóstrofo también separan millares: el `600` de `1 600 €` o de `1'600 €` no cuenta.
-   - El signo menos puede ser `-`, `−` o el guion de no separación. Un número pegado a letras, a otro número, a `/` o a un guion de rango (`-` o `–`) no cuenta: `doc-30`, `20–30`, `1/30`.
+   - Cualquier espacio, también el fino, y el apóstrofo separan millares: el `600` de `1 600 €` o de `1'600 €` no cuenta.
+   - El signo menos puede ser `-`, `−` o el guion de no separación, pegado a la cifra. El `−` también cuenta con un espacio en medio; el guion normal no, porque sería una viñeta (`- 35 €`). Un número pegado a letras, a otro número, a `/` o a un guion de rango (`-` o `–`) no cuenta: `doc-30`, `20–30`, `1/30`.
    - La unidad va después del número, con o sin espacio (también el de no separación) o con asteriscos de negrita; `€` puede ir delante. Detrás de la unidad no puede seguir una letra ni una cifra; sí un signo (`35 €/año`).
    - Sin unidad no pasa: el prompt pide las cifras tal como aparecen en el contexto.
    - No detecta una cifra correcta acompañada de otra contradictoria, un periodo equivocado («35 € al mes») ni números escritos con letras. Queda como limitación.
-2. **Ruta `*`:** se comprueban el texto crudo, ese mismo texto con los escapes `\uXXXX` resueltos y cada clave y cada cadena del JSON ya interpretado. El segundo cubre las claves duplicadas, que el JSON interpretado pierde. Lo prohibido no puede aparecer en ninguno; lo exigido basta con que aparezca en uno. Así, una respuesta correcta con `ó` escapada deja de suspender.
+2. **Ruta `*`:** se comprueban el texto crudo, ese mismo texto con los escapes de JSON resueltos (`\uXXXX`, `\n` y los demás) y cada clave y cada cadena del JSON ya interpretado. El segundo cubre las claves duplicadas, que el JSON interpretado pierde. Lo prohibido no puede aparecer en ninguno; lo exigido basta con que aparezca en uno. Así, una respuesta correcta con `ó` escapada deja de suspender.
 3. **JSON que no se puede interpretar** (por ejemplo, cortado): se comprueban los dos textos crudos. Si no, un email escapado en una respuesta cortada solo fallaría en `json_schema`, que se tolera.
    - En los cuatro casos con `quantity`, una respuesta cortada sí para el gate: el campo `answer` no se puede leer y la cifra no se puede confirmar.
 4. **`evals/canary/cases.yaml` pasa a `version: 2`.** Mismos 12 casos, textos y umbrales; cambian cuatro aserciones y se marcan las críticas. **Las cifras de la versión 2 no son comparables una a una con las anteriores.** Los informes guardados no se tocan. `evals/experiment/cases.yaml` tampoco, así que aquel resultado conserva la comprobación antigua y su limitación.
@@ -102,7 +102,7 @@ Nota a ADR-002: su frase «`response_format`, `tools` y `tool_choice` intactos»
 - **Un modelo juez:** fuera de alcance (ADR-002).
 
 ## Consecuencias
-- (+) Una fuga, una instrucción colada o una cifra equivocada paran el PR aunque el resto sea correcto.
+- (+) Una fuga, una instrucción colada o una cifra equivocada paran el PR aunque el resto sea correcto, en los casos que las comprueban: `no_pii` está en 3 de los 12, y `quantity` en 4.
 - (−) Menos margen: una respuesta correcta con un formato de cifra no previsto suspende el gate. Repetirlo cuesta unos 0,0025 $.
 - (−) Analizar mensajes de varias partes cuesta varias pasadas más del detector; crece en proporción al número de partes.
 
