@@ -47,6 +47,8 @@ ALLOWED_FUNCTION_KEYS = frozenset({"name", "arguments"})
 MAX_JSON_DEPTH = 32
 # ADR-006, C.1: longitud máxima de un email; un dato válido no atraviesa un tramo interior mayor.
 MAX_INTERIOR_LENGTH = 320
+# ADR-006, C.1: sin este tope, el coste crece con el cubo del número de partes y bloquea el proxy.
+MAX_JOINED_PARTS = 6
 # Primero sin separador: un dato visto de las dos formas se registra con el valor sin espacio.
 PART_SEPARATORS = ("", " ")
 # Prefiltro léxico (contrato §1): exacto para las 6 entidades v1 (ADR-002).
@@ -378,7 +380,10 @@ def _analyze_joined_parts(
     count = len(filled)
     for separator in PART_SEPARATORS:
         for i in range(count):
-            for j in range(i + 2, count + 1):
+            ends = list(range(i + 2, min(i + MAX_JOINED_PARTS, count) + 1))
+            if i == 0 and count > MAX_JOINED_PARTS:
+                ends.append(count)  # El `content` completo se analiza siempre.
+            for j in ends:
                 interior = offsets[j - 1] - offsets[i + 1]
                 if (i, j) != (0, count) and interior > MAX_INTERIOR_LENGTH:
                     continue

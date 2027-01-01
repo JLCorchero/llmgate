@@ -257,6 +257,30 @@ def test_run_is_skipped_only_above_320_interior_characters(
     assert "".join(parts) in spy.analyzed
 
 
+# IBAN en trozos, pegado a otros textos: solo se ve en el tramo exacto, no en el `content` entero.
+IBAN_PIECES = ("ES91", "2100", "0418", "4502", "0005", "1332")
+
+
+def test_a_value_split_in_six_parts_is_rejected(engine: PiiEngine) -> None:
+    with pytest.raises(PiiBlockedError):
+        redact_request(_parts("Hola", *IBAN_PIECES, "gracias"), "completion", engine, SALT)
+
+
+def test_known_limit_a_value_split_in_seven_parts(engine: PiiEngine) -> None:
+    # Límite aceptado en ADR-006, C.1: se unen como mucho 6 partes seguidas.
+    pieces = (*IBAN_PIECES[:-1], "13", "32")
+    assert _texts(engine, "Hola", *pieces, "gracias") == ["Hola", *pieces, "gracias"]
+    # Sin textos pegados, el `content` completo sí lo ve.
+    with pytest.raises(PiiBlockedError):
+        redact_request(_parts(*pieces), "completion", engine, SALT)
+
+
+def test_many_short_parts_cost_a_linear_number_of_analyses(engine: PiiEngine) -> None:
+    spy = _RecordingEngine(engine)
+    redact_request(_parts(*["4821"] * 40), "completion", spy, SALT)
+    assert len(spy.analyzed) <= 40 * 2 * 5 + 2
+
+
 def test_joined_text_that_cannot_contain_pii_is_not_analyzed(engine: PiiEngine) -> None:
     spy = _RecordingEngine(engine)
     redact_request(_parts("hola", "que tal"), "completion", spy, SALT)

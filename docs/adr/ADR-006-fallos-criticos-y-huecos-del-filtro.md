@@ -67,7 +67,8 @@ Fuentes: los informes versionados en `docs/phases/fase-2/informes/` y los artefa
 
 ## Decisión C · Filtro de datos personales (completa ADR-002, Decisión A)
 1. **Partes consecutivas:** además de analizar cada parte, se analiza el texto unido de las partes de un mismo `content`.
-   - **Qué se une:** cada tramo de dos o más partes consecutivas, una vez sin separador y otra con un espacio. Las partes vacías (`""`) no cuentan; las de solo espacios, sí. Un tramo se omite si sus partes interiores suman más de 320 caracteres: es la longitud máxima de un email, así que un dato válido no puede atravesarlas enteras. El `content` completo se analiza siempre.
+   - **Qué se une:** cada tramo de entre 2 y 6 partes consecutivas, una vez sin separador y otra con un espacio. Las partes vacías (`""`) no cuentan; las de solo espacios, sí. Un tramo se omite si sus partes interiores suman más de 320 caracteres: es la longitud máxima de un email, así que un dato válido no puede atravesarlas enteras. El `content` completo se analiza siempre.
+   - **Por qué un tope de 6:** sin él, 100 partes de 4 caracteres tardaban 9,4 s y bloqueaban el proxy; con él, 0,02 s. En el caso más lento medido (300 partes de 4 cifras), 1 s: el coste sigue creciendo con el número de partes, pero de forma proporcional.
    - **Qué se hace con cada candidato** que supera su umbral, antes de resolver solapes:
      1. si una parte ya contiene un dato del mismo tipo que queda **entero** dentro del candidato, no hay nada nuevo: ya se enmascara;
      2. si no, y ocupa más de una parte, la petición se rechaza con `pii_blocked`;
@@ -80,6 +81,7 @@ Fuentes: los informes versionados en `docs/phases/fase-2/informes/` y los artefa
    **Límites aceptados:**
    - Si una mitad de un email ya es un email válido (`juan.garcia.` + `a@example.com`), se enmascara esa mitad y queda visible el resto. No se distingue de un texto normal pegado a un email (`Hola` + `ana@example.com`). Consta también en el README.
    - Dos textos normales que juntos forman un dato válido se rechazan: `Lote 4821` + `3976L`, o un teléfono seguido de una fecha en cifras sueltas (`Tel. 612 345 678` + `15 01 26`). No se distinguen de un dato partido de verdad.
+   - No se detecta un dato partido en 7 o más trozos y pegado a otros textos. Sin textos pegados, lo ve el análisis del `content` completo.
    - No se detecta un dato partido en tres o más partes que necesita un espacio en una unión y ninguno en otra (`Contacto:` + `61234` + `5678`), ni el que solo se reconoce por un contexto situado antes de un tramo omitido por longitud y que además está partido.
    - Quedan fuera los datos repartidos entre mensajes, entradas de embeddings o valores JSON.
 2. **`block` prevalece:** se decide con todos los candidatos que superan su umbral, antes de resolver solapes.
@@ -102,9 +104,10 @@ Nota a ADR-002: su frase «`response_format`, `tools` y `tool_choice` intactos»
 ## Consecuencias
 - (+) Una fuga, una instrucción colada o una cifra equivocada paran el PR aunque el resto sea correcto.
 - (−) Menos margen: una respuesta correcta con un formato de cifra no previsto suspende el gate. Repetirlo cuesta unos 0,0025 $.
-- (−) Analizar mensajes de varias partes cuesta varias pasadas más del detector; se mide en T2.
+- (−) Analizar mensajes de varias partes cuesta varias pasadas más del detector; crece en proporción al número de partes.
 
 ## Decisiones cerradas el 2027-01-01
 - **D1.** `quantity` es crítica: una cifra equivocada suspende siempre. Sin ello, el gate seguiría dando `PASS` a una TAE del 12,15 % cuando fuera el único fallo.
 - **D2.** `json_schema` no es crítica: un JSON que no cumple el esquema se tolera una vez.
 - **D3.** Datos partidos: se aprueba la regla de C.1 (contenido en vez de solapado, y tramos con y sin espacio), que sustituye a la primera propuesta.
+- **D4.** Se unen como mucho 6 partes seguidas.
