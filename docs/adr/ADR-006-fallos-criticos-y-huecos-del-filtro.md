@@ -66,18 +66,20 @@ Fuentes: los informes versionados en `docs/phases/fase-2/informes/` y los artefa
 
 ## Decisión C · Filtro de datos personales (completa ADR-002, Decisión A)
 1. **Partes consecutivas:** además de analizar cada parte, se analiza el texto unido de las partes de un mismo `content`.
-   - **Qué se une:** cada tramo de dos o más partes consecutivas, una vez sin separador y otra con un espacio. Las partes vacías no cuentan. Un tramo se omite si sus partes interiores suman más de 320 caracteres, la longitud máxima de un email: ningún dato puede atravesarlas enteras. El `content` completo se analiza siempre.
+   - **Qué se une:** cada tramo de dos o más partes consecutivas, una vez sin separador y otra con un espacio. Las partes vacías (`""`) no cuentan; las de solo espacios, sí. Un tramo se omite si sus partes interiores suman más de 320 caracteres: es la longitud máxima de un email, así que un dato válido no puede atravesarlas enteras. El `content` completo se analiza siempre.
    - **Qué se hace con cada candidato** que supera su umbral, antes de resolver solapes:
      1. si una parte ya contiene un dato del mismo tipo que queda **entero** dentro del candidato, no hay nada nuevo: ya se enmascara;
      2. si no, y ocupa más de una parte, la petición se rechaza con `pii_blocked`;
-     3. si no, cae entero en una parte y se suma a los candidatos de esa parte, con las mismas reglas de `block` y de solapes (puntos 2 y 3). Cubre el teléfono sin prefijo cuya palabra de contexto está en otra parte («Mi móvil» + «612345678»).
+     3. si no, cae entero en una parte y se suma a los candidatos de esa parte, sin repetirlo y con las mismas reglas de `block` y de solapes (puntos 2 y 3). Cubre el teléfono sin prefijo cuya palabra de contexto está en otra parte («Mi móvil» + «612345678»).
+   - **Orden:** primero las uniones sin separador y después las que llevan espacio. Un mismo dato visto en varios tramos cuenta una sola vez.
    - **Por qué contenido y no solapado:** con solape bastaba que la primera parte pareciera un dato completo para dejar pasar el resto (`X0000006-Y` + `4829173S`). Y sin el espacio, `Mi movil` + `612345678` se convierte en una sola palabra y no se detecta.
 
    Comprobado con un prototipo sobre el detector real: rechaza todas las divisiones en dos partes de un DNI, NIE, IBAN, CIF y teléfono de ejemplo, y ninguno de 756 cortes normales entre palabras de los textos de `calibration`.
 
    **Límites aceptados:**
    - Si una mitad de un email ya es un email válido (`juan.garcia.` + `a@example.com`), se enmascara esa mitad y queda visible el resto. No se distingue de un texto normal pegado a un email (`Hola` + `ana@example.com`). Consta también en el README.
-   - Dos textos normales que juntos forman un dato válido se rechazan (`Lote 4821` + `3976L`).
+   - Dos textos normales que juntos forman un dato válido se rechazan: `Lote 4821` + `3976L`, o un teléfono seguido de una fecha en cifras sueltas (`Tel. 612 345 678` + `15 01 26`). No se distinguen de un dato partido de verdad.
+   - No se detecta un dato partido en tres o más partes que necesita un espacio en una unión y ninguno en otra (`Contacto:` + `61234` + `5678`), ni el que solo se reconoce por un contexto situado antes de un tramo omitido por longitud y que además está partido.
    - Quedan fuera los datos repartidos entre mensajes, entradas de embeddings o valores JSON.
 2. **`block` prevalece:** se decide con todos los candidatos que superan su umbral, antes de resolver solapes.
 3. **Solapes al enmascarar:** se cubre la extensión completa del grupo solapado con un solo marcador, el de la entidad que gana hoy. `analyze()` no cambia, así que las métricas publicadas de `evals/pii/` tampoco. El arreglo va en el camino que usa el guardrail, no solo en `redact()`.
